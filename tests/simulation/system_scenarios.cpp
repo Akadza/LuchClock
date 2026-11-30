@@ -276,6 +276,31 @@ int main(){
  cfg=settingsCurrent();cfg.encoderPollMs=25;cfg.encoderStableSamples=2;CHECK(ok(controller().changeSettings(cfg,false)));hold(1000);startManual();
  CHECK(ok(controller().command("forward")));tick(500);expectLost(true);
  std::cout<<"All 16 virtual system scenarios passed"<<std::endl;
+ scenario("S17 stopped ACE, identical angle after bounded poll gaps, preserve hour");
+ boot(58);syncAt(16,16,0);startManual(4);
+ const uint32_t idlePosition=encoderClockPosition();
+ for(unsigned gap:{500U,1500U,4999U}){
+   tick(gap);
+   CHECK(encoderValid() && encoderHourKnown() && encoderClockPosition()==idlePosition);
+   CHECK(!encoderHealthy() && !ok(controller().command("forward")) && !ok(controller().setMode("auto")));
+   ticks(settingsCurrent().encoderStableSamples-1);
+   CHECK(encoderHealthy() && encoderClockPosition()==idlePosition && controller().state().mode=="manual");
+   CHECK(output==LOW);checkInvariant();
+ }
+ scenario("S18 stopped gap at hard limit, changed angle, invalid sample, pending anomaly");
+ tick(5000);expectLost(false);ticks(2);startManual(4);
+ position(rawPos+1);tick(1000);expectLost(false);ticks(2);startManual(4);
+ Wire.value=255;tick(1000);expectLost(false);position(rawPos);ticks(2);startManual(4);
+ Wire.value=255;tick();CHECK(!encoderHealthy());position(rawPos);tick(1000);expectLost(false);
+ ticks(2);startManual(4);
+ scenario("S19 new observation changes while gap confirmation pending");
+ tick(1000);CHECK(encoderHourKnown() && !encoderHealthy());position(rawPos+1);tick();expectLost(false);
+ ticks(2);startManual(4);
+ scenario("S20 gap with stopped motor followed by I2C failure");
+ tick(1000);CHECK(encoderHourKnown() && !encoderHealthy());Wire.connected=false;tick();expectLost(false);
+ CHECK(!encoderConnected());Wire.connected=true;hold(5100);CHECK(encoderHealthy() && !encoderHourKnown());
+ std::cout<<"All 4 stopped poll gap regressions passed"<<std::endl;
+
  scenario("M01 AS5600 discovery, 12-bit values and 12-hour wrap");
  CHECK(ok(controller().setMode("off")));motorSetup();Wire.connected=false;Wire.asConnected=true;
  Wire.status=0x20;Wire.angle=4093;settingsSetup();calibrationSetup();encoderSetup();timeSetup();controllerSetup();hold(100);
