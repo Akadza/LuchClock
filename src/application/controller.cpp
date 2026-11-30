@@ -27,7 +27,7 @@ static bool calibrationReady(){
 }
 static bool calibrationAllowed(){uint8_t minute=0;return calibrationReady() && calibration().timeAllowed(minute) && calibration().needed(minute,encoder().encoderRawPosition());}
 static bool settingsAllowed(){return currentMode!=ClockMode::Auto && motor().motorState()==MOTOR_STOPPED && !modeTransition;}
-static bool clockHourAllowed(){return currentMode==ClockMode::Manual && modeIsReady() && !motor().motorAutoFault() && encoder().encoderHealthy();}
+static bool clockHourAllowed(){return (currentMode==ClockMode::Manual || currentMode==ClockMode::Off) && modeIsReady() && !motor().motorAutoFault() && encoder().encoderHealthy();}
 class Controller final:public IController {
 public:
  ControllerState snapshot() const override {
@@ -172,7 +172,7 @@ return {ResultCode::Ok,""};}
  }
  CommandResult setClockHour(uint8_t hour) override {
   if(hour>=12)return {ResultCode::Invalid,"Час должен быть от 0 до 11"};
-  if(!clockHourAllowed())return {ResultCode::Blocked,"Перейдите в ручной режим и остановите двигатель"};
+  if(!clockHourAllowed())return {ResultCode::Blocked,"Требуется выключенный или ручной режим, остановленный привод и достоверный энкодер"};
   if(!encoder().encoderSetHour(hour))return {ResultCode::Failed,"Не удалось задать час"};
   eventAdd(String("Час задан оператором: ")+String(hour),EventCode::GENERAL,EventLevel::Info);
   return {ResultCode::Ok,""};

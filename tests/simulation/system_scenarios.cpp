@@ -300,6 +300,20 @@ int main(){
  tick(1000);CHECK(encoderHourKnown() && !encoderHealthy());Wire.connected=false;tick();expectLost(false);
  CHECK(!encoderConnected());Wire.connected=true;hold(5100);CHECK(encoderHealthy() && !encoderHourKnown());
  std::cout<<"All 4 stopped poll gap regressions passed"<<std::endl;
+ scenario("S21 set actual hour in OFF and MANUAL, not AUTO or moving");
+ CHECK(controller().state().mode=="off" && controller().state().canSetClockHour);
+ CHECK(ok(controller().setClockHour(4)) && encoderClockHour()==4 && output==LOW);
+ CHECK(controller().state().mode=="off" && !ok(controller().setClockHour(12)));
+ syncAt(8,0,0);CHECK(ok(controller().setMode("auto")));hold(1000);
+ CHECK(!controller().state().canSetClockHour && !ok(controller().setClockHour(3)) && encoderClockHour()==4);
+ CHECK(ok(controller().setMode("manual")));CHECK(!controller().state().canSetClockHour && !ok(controller().setClockHour(3)));hold(1000);
+ CHECK(ok(controller().setClockHour(3)) && encoderClockHour()==3);
+ CHECK(ok(controller().command("forward")));CHECK(!controller().state().canSetClockHour && !ok(controller().setClockHour(2)));
+ CHECK(ok(controller().setMode("off")));CHECK(!controller().state().canSetClockHour);hold(1000);
+ CHECK(controller().state().canSetClockHour && ok(controller().setClockHour(2)) && output==LOW);
+ Wire.value=255;tick();CHECK(!controller().state().canSetClockHour && !ok(controller().setClockHour(1)));
+ position(rawPos);ticks(2);CHECK(encoderHealthy() && encoderClockHour()==2);
+
 
  scenario("M01 AS5600 discovery, 12-bit values and 12-hour wrap");
  CHECK(ok(controller().setMode("off")));motorSetup();Wire.connected=false;Wire.asConnected=true;
