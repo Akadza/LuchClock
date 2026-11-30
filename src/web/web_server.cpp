@@ -312,4 +312,9 @@ void webSetup() {
   Serial.println("[WEB] HTTP server v" FIRMWARE_VERSION " started");
 }
 
-void webLoop(){server.handleClient();}
+void webLoop(){
+  const uint32_t started=millis();
+  server.handleClient();
+  const uint32_t elapsed=uint32_t(millis()-started);
+  if(elapsed>=250)Serial.printf("[TIMING] HTTP handleClient=%lu ms\n",(unsigned long)elapsed);
+}

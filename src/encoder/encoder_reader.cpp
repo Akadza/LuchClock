@@ -3,6 +3,7 @@
 #include "movement_filter.h"
 #include "clock_tracker.h"
 #include "../system_settings.h"
+#include "../application/hardware.h"
 #include <Wire.h>
 #include <pgmspace.h>
 
@@ -34,6 +35,7 @@ static position_math::ClockTracker tracker(0);
 static bool initialized = false;
 static uint32_t activeStableSamples = 0;
 static bool previousHealthy = false;
+static uint8_t gapRecoveryRemaining = 0;
 static uint16_t calibratedAngle(uint16_t rawAngle) {
   return position_math::applyOffset(rawAngle, static_cast<uint16_t>(uint32_t(calibrationOffsetFor(resolution)) * (resolution ? 65536UL/resolution : 0)));
 }
@@ -41,6 +43,7 @@ static void loseObservation() {
   if (initialized) Serial.println(F("[ENCODER] Observation lost; hour unknown"));
   filter.invalidate();
   previousHealthy = false;
+  gapRecoveryRemaining = 0;
   tracker.loseContinuity();
   initialized = false;
   encoderPosition = -1;
@@ -102,11 +105,20 @@ void encoderLoop() {
   if (now - encoderLastRead < settingsCurrent().encoderPollMs) return;
   const uint32_t elapsed = now - encoderLastRead;
   encoderLastRead = now;
-  if (initialized && (elapsed >= DEFAULT_ENCODER_ANOMALY_MS || activeStableSamples != settingsCurrent().encoderStableSamples)) {
-    Serial.println(F("[ENCODER] Observation interrupted"));
+  if (initialized && activeStableSamples != settingsCurrent().encoderStableSamples) {
+    Serial.println(F("[ENCODER] Observation interrupted: confirmation settings changed"));
     loseObservation();
     return;
   }
+  const bool delayed = initialized && elapsed >= DEFAULT_ENCODER_POLL_GAP_MS;
+  if (delayed && (elapsed >= DEFAULT_ENCODER_IDLE_GAP_MS || gapRecoveryRemaining ||
+                  !filter.healthy() || motor().motorState()!=MOTOR_STOPPED)) {
+    Serial.printf("[ENCODER] Observation interrupted: poll gap=%lu ms, motor=%s\n",
+                  (unsigned long)elapsed,motor().motorStateText());
+    loseObservation();
+    return;
+  }
+  if(delayed) Serial.printf("[ENCODER] Stopped poll gap=%lu ms; checking previous position\n",(unsigned long)elapsed);
   int16_t raw=-1;
   bool readOk=true;
   if(resolution==4096){
@@ -135,6 +147,11 @@ void encoderLoop() {
   uint16_t angle = 0;
   if (!position_math::normalizePosition(raw, resolution, angle)) {
     encoderStableCount = 0;
+    if (delayed || gapRecoveryRemaining) {
+      Serial.println(F("[ENCODER] Poll gap recovery failed: invalid sample"));
+      loseObservation();
+      return;
+    }
     if (initialized) {
       filter.missing(elapsed);
       if (previousHealthy) Serial.printf("[ENCODER] Invalid sensor sample=%u; holding confirmed angle=%u\n", unsigned(value), unsigned(filter.angle()));
@@ -144,6 +161,19 @@ void encoderLoop() {
     return;
   }
   angle = calibratedAngle(angle);
+  if(delayed || gapRecoveryRemaining){
+    if(angle!=filter.angle()){
+      Serial.println(F("[ENCODER] Poll gap recovery failed: angle changed"));
+      loseObservation();
+      return;
+    }
+    // Count only fresh, equal samples. A late read never counts as elapsed movement.
+    if(delayed) gapRecoveryRemaining=uint8_t(activeStableSamples-1);
+    else --gapRecoveryRemaining;
+    filter.update(angle,elapsed);
+    if(!gapRecoveryRemaining)Serial.println(F("[ENCODER] Poll gap recovered; hour preserved"));
+    return;
+  }
   if (!initialized) {
     if (value != encoderCandidate) {
       encoderCandidate = value;
@@ -175,7 +205,7 @@ void encoderLoop() {
 
 bool encoderConnected() { return encoderAddress != 0; }
 bool encoderValid() { return encoderAddress && encoderPosition >= 0; }
-bool encoderHealthy() { return encoderValid() && filter.healthy(); }
+bool encoderHealthy() { return encoderValid() && filter.healthy() && !gapRecoveryRemaining && uint32_t(millis()-encoderLastRead)<DEFAULT_ENCODER_POLL_GAP_MS; }
 bool encoderHourKnown() { return encoderValid() && tracker.known(); }
 int encoderClockHour() { return encoderHourKnown() ? int(tracker.position() / 65536UL) : -1; }
 uint32_t encoderClockPosition() { return encoderHourKnown() ? tracker.position() : 0; }

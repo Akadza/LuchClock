@@ -29,6 +29,8 @@
 #define DEFAULT_ENCODER_RATE 120UL
 #define DEFAULT_ENCODER_BUDGET 1024U
 #define DEFAULT_ENCODER_ANOMALY_MS 500UL
+#define DEFAULT_ENCODER_POLL_GAP_MS 500UL // hard deadline while moving or observation unhealthy
+#define DEFAULT_ENCODER_IDLE_GAP_MS 5000UL // stopped, healthy, unchanged angle only; exclusive limit
 #define DEFAULT_ENCODER_REVERSE 512U
 #define DEFAULT_ENCODER_POLL_MS 25UL
 #define DEFAULT_ENCODER_PROBE_MS 5000UL
