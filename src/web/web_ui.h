@@ -488,7 +488,7 @@ function renderStatus(s) {
   }
 
   // Абсолютный датчик: разрешение сообщает сервер.
-  text('hands', s.encoder_valid ? String(s.encoder_minutes).padStart(2,'0') + ' мин' + (s.encoder_healthy?'':' · последнее') : 'Нет данных');
+  text('hands', s.encoder_valid ? String(s.encoder_minutes).padStart(2,'0') + ' мин' : 'Нет данных');
 
   text('sensor', s.encoder_connected ? (s.encoder_type==='as5600'?'AS5600':'ACE-128') : (s.encoder_type==='conflict'?'Конфликт датчиков':'Не найден'), 'value ' + (s.encoder_connected ? 'ok' : 'warn'));
   text('sensorDetail', s.encoder_connected ? 'I²C адрес 0x' + Number(s.encoder_address).toString(16).toUpperCase() : 'Нет ответа на I²C (D1/D2)');
@@ -544,7 +544,7 @@ function renderStatus(s) {
   text(
     'diagSummary',
     s.ntp_recent
-      ? 'Время синхронизировано · энкодер: ' + (s.encoder_valid ? s.encoder_minutes + ' мин' + (s.encoder_healthy?'':' (последнее)') : 'нет данных')
+      ? 'Время синхронизировано · энкодер: ' + (s.encoder_valid ? s.encoder_minutes + ' мин' : 'нет данных')
       : 'Проверка синхронизации времени'
   );
 }
