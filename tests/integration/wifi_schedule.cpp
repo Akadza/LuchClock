@@ -12,7 +12,8 @@ const RuntimeSettings& settingsCurrent(){return settings;}
 int main(){
  settings.wifiReconnectMs=1000;
  wifiSetup();wifiLoop();const auto reads=WiFi.reads;
- for(unsigned i=0;i<100;++i)wifiLoop();assert(WiFi.reads==reads);
+ for(unsigned i=0;i<100;++i){wifiLoop();}
+ assert(WiFi.reads==reads);
  now=249;wifiLoop();assert(WiFi.reads==reads);
  now=250;wifiLoop();assert(WiFi.reads==reads+1);
  now=999;wifiLoop();assert(WiFi.reconnects==0);
