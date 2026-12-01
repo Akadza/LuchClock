@@ -6,6 +6,7 @@
 static EventEntry events[MAX_LOG_ENTRIES];
 static unsigned int eventCount = 0;
 static unsigned int eventStart = 0;
+static uint32_t revision = 0;
 
 void eventAdd(const String& message,EventCode code,EventLevel level) {
   if(eventCount==MAX_LOG_ENTRIES){eventStart=(eventStart+1)%MAX_LOG_ENTRIES;--eventCount;}
@@ -17,9 +18,11 @@ void eventAdd(const String& message,EventCode code,EventLevel level) {
   entry.code=code;entry.level=level;
 
   eventCount++;
+  ++revision;
 }
 
-void eventReset(){eventCount=0;eventStart=0;}
+void eventReset(){eventCount=0;eventStart=0;++revision;}
+uint32_t eventRevision(){return revision;}
 unsigned int eventSize(){return eventCount;}
 const EventEntry& eventAt(unsigned int index){return events[(eventStart+index)%MAX_LOG_ENTRIES];}
 

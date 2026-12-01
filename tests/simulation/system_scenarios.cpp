@@ -3,6 +3,7 @@
 #include <array>
 #include <algorithm>
 #include <ctime>
+#include "../../config.h"
 #include "../../src/storage/storage.h"
 #include "../../src/encoder/encoder_calibration.h"
 #include "../../src/network/time_manager.h"
@@ -374,6 +375,15 @@ int main(){
  CHECK(!encoderHourKnown() && eventCountFor(reset,warning)==1 && eventCountFor(lost,critical)==0);
  syncAt(12,30,0);CHECK(ok(controller().setClockHour(4)));eventReset();
  CHECK(ok(controller().calibrate()));CHECK(!encoderHourKnown() && eventCountFor(lost,critical)==0);
+ scenario("S25 event revision tracks every append and reset even when buffer full");
+ const uint32_t revisionBeforeReset=eventRevision();eventReset();
+ CHECK(eventRevision()==revisionBeforeReset+1 && eventSize()==0);
+ for(unsigned i=0;i<MAX_LOG_ENTRIES+3;++i){
+   const uint32_t before=eventRevision();eventAdd("Same message");
+   CHECK(eventRevision()==before+1 && eventSize()==std::min(i+1,unsigned(MAX_LOG_ENTRIES)));
+ }
+ const uint32_t fullRevision=eventRevision();eventReset();
+ CHECK(eventRevision()==fullRevision+1 && eventSize()==0);
  scenario("M01 AS5600 discovery, 12-bit values and 12-hour wrap");
  CHECK(ok(controller().setMode("off")));motorSetup();Wire.connected=false;Wire.asConnected=true;
  Wire.status=0x20;Wire.angle=4093;settingsSetup();calibrationSetup();encoderSetup();timeSetup();controllerSetup();hold(100);

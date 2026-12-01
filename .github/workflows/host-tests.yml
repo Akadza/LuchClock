@@ -36,3 +36,5 @@ jobs:
           TZ=UTC /tmp/luchclock-simulation
       - name: Check web UI syntax and clock hour synchronization
         run: node tests/web/clock_hour_ui_test.js
+      - name: Check event journal synchronization and retry
+        run: node tests/web/event_journal_test.js

@@ -9,4 +9,5 @@ struct EventEntry { unsigned long uptimeSeconds; time_t timestamp; String messag
 void eventAdd(const String& message, EventCode code=EventCode::GENERAL, EventLevel level=EventLevel::Info);
 void eventReset();
 unsigned int eventSize();
+uint32_t eventRevision();
 const EventEntry& eventAt(unsigned int index);
