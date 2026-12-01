@@ -12,6 +12,7 @@ static volatile bool ntpCallbackPending = false;
 static bool everSynchronized = false;
 static bool syncStale = false;
 
+static constexpr uint32_t backgroundCheckMs = 1000;
 static uint32_t lastTick = 0;
 static uint64_t syncAgeMs = 0;
 static time_t lastSyncEpoch = 0;
@@ -94,6 +95,8 @@ String timeLastSyncString() {
 
 TimeEvent timeLoop() {
   const uint32_t now=millis();
+  // Only background bookkeeping is throttled. Freshness queries remain live.
+  if (!ntpCallbackPending && uint32_t(now-lastTick)<backgroundCheckMs) return TIME_EVENT_NONE;
   if(everSynchronized)syncAgeMs+=uint32_t(now-lastTick);
   lastTick=now;
   if (ntpCallbackPending) {
