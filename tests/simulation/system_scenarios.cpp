@@ -315,6 +315,35 @@ int main(){
  position(rawPos);ticks(2);CHECK(encoderHealthy() && encoderClockHour()==2);
 
 
+ scenario("S22 OFF free mechanical adjustment, keep validation and invalidate only hour on reverse/fast motion");
+ boot(10);CHECK(ok(controller().setClockHour(4)));
+ const uint32_t offStart=encoderClockPosition();
+ position(9);tick();CHECK(!encoderHealthy() && encoderClockPosition()==offStart);
+ position(10);ticks(2);CHECK(encoderHealthy() && encoderClockPosition()==offStart);
+ position(9);ticks(2);CHECK(encoderHealthy() && encoderRawPosition()==9 && !encoderHourKnown() && output==LOW);
+ position(60);ticks(2);CHECK(encoderHealthy() && encoderRawPosition()==60 && !encoderHourKnown());
+ CHECK(ok(controller().setClockHour(4)));hold(6000);const auto offForward=encoderClockPosition();
+ position(61);ticks(2);CHECK(encoderHealthy() && encoderClockPosition()==(offForward+512)%786432);
+ position(80);ticks(2);CHECK(encoderHealthy() && encoderRawPosition()==80 && !encoderHourKnown());
+ CHECK(!ok(controller().setMode("auto")));CHECK(ok(controller().setClockHour(11)));
+ const auto handoff=encoderClockPosition();syncAt(12,0,0);
+ CHECK(ok(controller().setMode("auto")));hold(1000);
+ CHECK(controller().state().autoReady && encoderClockPosition()==handoff && output==LOW);
+ CHECK(ok(controller().setMode("manual")));hold(1000);
+ position(79);hold(525);expectLost(false);ticks(2);
+ CHECK(encoderHealthy() && encoderRawPosition()==79 && !encoderHourKnown());
+ CHECK(ok(controller().setClockHour(3)));Wire.value=255;tick();
+ CHECK(!encoderHealthy() && encoderHourKnown());ticks(20);
+ CHECK(!encoderValid() && !encoderHourKnown());position(79);ticks(2);CHECK(encoderHealthy());
+ CHECK(ok(controller().setClockHour(3)));Wire.connected=false;tick();expectLost(false);
+ Wire.connected=true;hold(5100);CHECK(encoderHealthy() && !encoderHourKnown());
+ scenario("S23 OFF ordinary forward wrap preserves 12-hour coordinate");
+ position((127+128-calibrationOffset())%128);ticks(2);
+ CHECK(encoderHealthy() && encoderCalibratedPosition()==127);
+ CHECK(ok(controller().setClockHour(11)));hold(6000);position(rawPos+1);ticks(2);
+ CHECK(encoderHealthy() && encoderHourKnown() && encoderClockPosition()==0);
+ CHECK(ok(controller().setMode("manual")));hold(1000);
+ CHECK(encoderHourKnown() && encoderClockPosition()==0 && output==LOW);
  scenario("M01 AS5600 discovery, 12-bit values and 12-hour wrap");
  CHECK(ok(controller().setMode("off")));motorSetup();Wire.connected=false;Wire.asConnected=true;
  Wire.status=0x20;Wire.angle=4093;settingsSetup();calibrationSetup();encoderSetup();timeSetup();controllerSetup();hold(100);
