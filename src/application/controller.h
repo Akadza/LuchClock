@@ -61,5 +61,6 @@ public:
  virtual CommandResult changeSettings(const RuntimeSettings& next,bool save)=0;
 };
 IController& controller();
+bool controllerIsOff(); // Observation policy; does not query encoder state.
 void controllerSetup();
 void controllerLoop();

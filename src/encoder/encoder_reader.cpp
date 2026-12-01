@@ -4,6 +4,7 @@
 #include "clock_tracker.h"
 #include "../system_settings.h"
 #include "../application/hardware.h"
+#include "../application/controller.h"
 #include <Wire.h>
 #include <pgmspace.h>
 
@@ -33,9 +34,15 @@ static uint8_t encoderStableCount = 0;
 static position_math::MovementFilter filter(0, DEFAULT_ENCODER_RATE, DEFAULT_ENCODER_BUDGET, DEFAULT_ENCODER_ANOMALY_MS, DEFAULT_ENCODER_REVERSE);
 static position_math::ClockTracker tracker(0);
 static bool initialized = false;
+static bool activeFree = true;
 static uint32_t activeStableSamples = 0;
 static bool previousHealthy = false;
 static uint8_t gapRecoveryRemaining = 0;
+static position_math::MovementFilter newFilter(uint16_t angle) {
+  return position_math::MovementFilter(angle, DEFAULT_ENCODER_RATE, resolution==4096?128:DEFAULT_ENCODER_BUDGET,
+    DEFAULT_ENCODER_ANOMALY_MS, resolution==4096?64:DEFAULT_ENCODER_REVERSE,
+    settingsCurrent().encoderStableSamples, resolution==4096?48:512, resolution==4096?32:0);
+}
 static uint16_t calibratedAngle(uint16_t rawAngle) {
   return position_math::applyOffset(rawAngle, static_cast<uint16_t>(uint32_t(calibrationOffsetFor(resolution)) * (resolution ? 65536UL/resolution : 0)));
 }
@@ -174,13 +181,21 @@ void encoderLoop() {
     if(!gapRecoveryRemaining)Serial.println(F("[ENCODER] Poll gap recovered; hour preserved"));
     return;
   }
+  const bool freeObservation=controllerIsOff();
+  if (initialized && activeFree!=freeObservation) {
+    // Never discard an unresolved anomaly or carry a movement budget across policies.
+    if (!filter.healthy()) { loseObservation(); return; }
+    filter=newFilter(filter.angle());
+    activeFree=freeObservation;
+  }
   if (!initialized) {
     if (value != encoderCandidate) {
       encoderCandidate = value;
       encoderStableCount = 0;
     }
     if (++encoderStableCount < settingsCurrent().encoderStableSamples) return;
-    filter = position_math::MovementFilter(angle, DEFAULT_ENCODER_RATE, resolution==4096?128:DEFAULT_ENCODER_BUDGET, DEFAULT_ENCODER_ANOMALY_MS, resolution==4096?64:DEFAULT_ENCODER_REVERSE, settingsCurrent().encoderStableSamples, resolution==4096?48:512, resolution==4096?32:0);
+    filter = newFilter(angle);
+    activeFree=freeObservation;
     tracker.beginObservation(angle);
     encoderPosition = raw;
     activeStableSamples = settingsCurrent().encoderStableSamples;
@@ -189,8 +204,12 @@ void encoderLoop() {
     Serial.printf("[ENCODER] Observation initialized; raw=%u confirmed=%u; hour unknown\n", unsigned(value), unsigned(angle));
     return;
   }
-  if (filter.update(angle, elapsed)) {
-    if (!tracker.advance(filter.angle(), filter.lastDelta())) {
+  const bool accepted=activeFree?filter.updateFree(angle,elapsed):filter.update(angle,elapsed);
+  if (accepted) {
+    if (activeFree && !filter.lastMovementTrackable()) {
+      if (tracker.known()) Serial.println(F("[ENCODER] OFF adjustment; hour unknown"));
+      tracker.beginObservation(filter.angle());
+    } else if (!tracker.advance(filter.angle(), filter.lastDelta())) {
       loseObservation();
       return;
     }
@@ -205,7 +224,7 @@ void encoderLoop() {
 
 bool encoderConnected() { return encoderAddress != 0; }
 bool encoderValid() { return encoderAddress && encoderPosition >= 0; }
-bool encoderHealthy() { return encoderValid() && filter.healthy() && !gapRecoveryRemaining && uint32_t(millis()-encoderLastRead)<DEFAULT_ENCODER_POLL_GAP_MS; }
+bool encoderHealthy() { return encoderValid() && filter.healthy() && activeFree==controllerIsOff() && !gapRecoveryRemaining && uint32_t(millis()-encoderLastRead)<DEFAULT_ENCODER_POLL_GAP_MS; }
 bool encoderHourKnown() { return encoderValid() && tracker.known(); }
 int encoderClockHour() { return encoderHourKnown() ? int(tracker.position() / 65536UL) : -1; }
 uint32_t encoderClockPosition() { return encoderHourKnown() ? tracker.position() : 0; }

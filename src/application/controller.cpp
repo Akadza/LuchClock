@@ -4,6 +4,7 @@
 #include "hardware.h"
 enum class ClockMode { Off, Manual, Auto };
 static ClockMode currentMode=ClockMode::Off;
+bool controllerIsOff(){return currentMode==ClockMode::Off;}
 static const char* modeText(){switch(currentMode){case ClockMode::Manual:return "manual";case ClockMode::Auto:return "auto";default:return "off";}}
 static unsigned long modeChangedAt = 0;
 static bool modeTransition = false;
@@ -92,7 +93,7 @@ public:
 
   if (mode == "auto" && !clockTime().timeIsFresh()) return {ResultCode::Blocked,"Нет достоверного системного времени"};
   if (mode == "auto" && !encoder().encoderHourKnown()) {
-    return {ResultCode::Blocked,"Сначала задайте час в ручном режиме"};
+    return {ResultCode::Blocked,"Сначала задайте час в настройках (OFF или MANUAL)"};
   }
   if (mode == "auto" && motor().motorManualPauseRemainingMs()>0) {
     return {ResultCode::Blocked,"Во время паузы после лимита автоматический режим запрещён"};

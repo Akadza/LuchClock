@@ -8,7 +8,7 @@ public:
         : angle_(initial), lastDelta_(0), budget_(rate, capacity, initialCredit), timeoutMs_(timeoutMs),
           unconfirmedMs_(0), suspicious_(false), valid_(true), reverseActive_(false),
           pending_(false), candidate_(initial), stableSamples_(stableSamples < 2 ? 2 : stableSamples),
-          count_(0), reverseTolerance_(reverseTolerance), deadband_(deadband) {}
+          count_(0), reverseTolerance_(reverseTolerance), deadband_(deadband), trackable_(true) {}
     bool valid() const { return valid_; }
     bool healthy() const { return valid_ && !suspicious_ && !pending_ && !reverseActive_; }
     void invalidate() {
@@ -20,6 +20,7 @@ public:
     }
     uint16_t angle() const { return angle_; }
     uint16_t lastDelta() const { return lastDelta_; }
+    bool lastMovementTrackable() const { return trackable_; }
     // Only called on a healthy, stopped observation after successful calibration.
     // Preserve physical movement credit; an offset change is not movement.
     bool rebase(uint16_t angle) {
@@ -74,9 +75,34 @@ public:
         lastDelta_ = static_cast<uint16_t>(delta);
         return true;
     }
+    // OFF: validate and confirm the physical reading, but never reject it for speed/direction.
+    // Only the forward, budgeted subset can extend a known 12-hour coordinate.
+    bool updateFree(uint16_t sample, uint32_t elapsedMs) {
+        if (!beginSample(elapsedMs)) return false;
+        int32_t delta=0;
+        bool unambiguous=angularDelta(angle_,sample,delta);
+        if (unambiguous && deadband_ && delta>=-int32_t(deadband_) && delta<=int32_t(deadband_)) {
+            sample=angle_; delta=0;
+        }
+        if (suspicious_ || sample!=angle_) {
+            int32_t near=0;
+            const bool consistent=pending_ && (candidate_==sample ||
+                (deadband_ && sample!=angle_ && candidate_!=angle_ &&
+                 angularDelta(candidate_,sample,near) && near>=-int32_t(deadband_) && near<=int32_t(deadband_)));
+            if (!consistent) { pending_=true;candidate_=sample;count_=1;return false; }
+            candidate_=sample;
+            if (++count_<stableSamples_) return false;
+        }
+        trackable_=unambiguous && delta>=0 && budget_.consume(static_cast<uint16_t>(delta));
+        lastDelta_=trackable_?static_cast<uint16_t>(delta):0;
+        angle_=sample;
+        pending_=false;count_=0;unconfirmedMs_=0;suspicious_=false;reverseActive_=false;
+        return true;
+    }
 private:
     bool beginSample(uint32_t elapsedMs) {
         lastDelta_ = 0;
+        trackable_ = true;
         if (!valid_) return false;
         if (!healthy()) {
             const uint32_t room = timeoutMs_ - unconfirmedMs_;
@@ -108,5 +134,6 @@ private:
     uint8_t count_;
     uint16_t reverseTolerance_;
     uint16_t deadband_;
+    bool trackable_;
 };
 }
