@@ -4,6 +4,7 @@ import argparse
 import csv
 import datetime as dt
 import html
+from http.client import HTTPException
 import json
 from pathlib import Path
 import re
@@ -17,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2] / "profiling-results"
 def read_snapshot(url, timeout):
     with urlopen(url, timeout=timeout) as response:
         data = json.load(response)
-    if data.get("schema") != 1 or not isinstance(data.get("metrics"), dict):
+    if not isinstance(data, dict) or data.get("schema") != 1 or not isinstance(data.get("metrics"), dict):
         raise ValueError("Unsupported profiling schema")
     return data
 
@@ -153,8 +154,8 @@ def main():
                 record = {"elapsed_s": round(sent-start, 3), "utc": dt.datetime.now(dt.timezone.utc).isoformat()}
                 try:
                     record["data"] = read_snapshot(url, args.timeout)
-                except (OSError, ValueError, TypeError) as exc:
-                    record["error"] = str(exc)
+                except (OSError, HTTPException, ValueError, TypeError) as exc:
+                    record["error"] = f"{type(exc).__name__}: {exc}"
                 record["request_ms"] = round((time.monotonic()-sent)*1000, 2)
                 records.append(record)
                 raw.write(json.dumps(record, ensure_ascii=False)+"\n")
