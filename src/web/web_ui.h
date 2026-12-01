@@ -295,8 +295,8 @@ body.modal-open{overflow:hidden}
       <div class="time" id="time">--:--:--</div>
     </div>
     <div>
-      <div class="label">Положение энкодера (минуты)</div>
-      <div class="time" id="hands">Нет данных</div>
+      <div class="label">Положение стрелок</div>
+      <div class="time" id="hands">--:--</div>
     </div>
   </div>
   <div class="status-grid" hidden>
@@ -492,8 +492,11 @@ function renderStatus(s) {
     }
   }
 
-  // Абсолютный датчик: разрешение сообщает сервер.
-  text('hands', s.encoder_valid ? String(s.encoder_minutes).padStart(2,'0') + ' мин' : 'Нет данных');
+  // Physical 12-hour dial; never infer the hour from NTP or an unknown coordinate.
+  const minuteKnown=s.encoder_valid && Number.isInteger(s.encoder_minutes) && s.encoder_minutes>=0 && s.encoder_minutes<60;
+  const hourKnown=minuteKnown && s.clock_hour_known===true && Number.isInteger(s.clock_hour) && s.clock_hour>=0 && s.clock_hour<12;
+  const handsHour=hourKnown?String(s.clock_hour===0?12:s.clock_hour).padStart(2,'0'):'--';
+  text('hands',handsHour+':'+(minuteKnown?String(s.encoder_minutes).padStart(2,'0'):'--'));
 
   text('sensor', s.encoder_connected ? (s.encoder_type==='as5600'?'AS5600':'ACE-128') : (s.encoder_type==='conflict'?'Конфликт датчиков':'Не найден'), 'value ' + (s.encoder_connected ? 'ok' : 'warn'));
   text('sensorDetail', s.encoder_connected ? 'I²C адрес 0x' + Number(s.encoder_address).toString(16).toUpperCase() : 'Нет ответа на I²C (D1/D2)');
@@ -546,12 +549,8 @@ function renderStatus(s) {
     text('overall', 'Ожидание NTP', 'pill warn');
   }
 
-  text(
-    'diagSummary',
-    s.ntp_recent
-      ? 'Время синхронизировано · энкодер: ' + (s.encoder_valid ? s.encoder_minutes + ' мин' : 'нет данных')
-      : 'Проверка синхронизации времени'
-  );
+  // NTP and encoder already have their own diagnostic rows.
+  text('diagSummary','');
 }
 
 function showMode(mode) {
@@ -640,7 +639,7 @@ async function refresh() {
       updateSettingsButtons();
       clockValid=false;clockAt=0;
       text('time','--:--:--');
-      text('hands','Нет данных');
+      text('hands','--:--');
       text('sensor','Нет связи с ESP','value warn');
       text('magnet','Нет данных','value warn');
       text('magnetDetail','Нет свежих данных');
