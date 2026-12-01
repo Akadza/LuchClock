@@ -91,3 +91,5 @@ S27 GREEN 82ceed2 / host 46624072454 и firmware 46624072267 success. Wi-Fi RED 
 Wi-Fi/UI GREEN b23fd2b / host 46624483878, firmware 46624483947 success. c88fcc4 / host 46624603871: C++ и JS success, Python regression report label затенён переменной цикла новых графиков; исправлено имя metric_label, тесты не ослаблены. e2c2865 firmware 46624341223 не дошёл до компиляции из-за checksum mkspiffs при установке core. Повторный CI ожидается.
 
 GREEN 0414d7a / host 46624810546 success: все C++ сценарии, Wi-Fi, JS, Python, включая совместимость отчёта. Firmware c88fcc4 / 46624603861 success normal/profile; 0414d7a не меняет firmware. Физические повторные тесты не проведены. Силовая часть отключена.
+
+01.12: P01-opt/P02-opt диагностические, P03-opt FAIL (самопроизвольный reboot, подтверждён пользователем); причина неизвестна. RED: отчёт должен сохранять причины обеих загрузок через timeout, экранировать HTML, отображать отрицательный RSSI, null при отсутствии связи, не вычитать счётчики между загрузками. CI ожидается.

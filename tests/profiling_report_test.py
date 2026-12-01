@@ -91,3 +91,29 @@ with tempfile.TemporaryDirectory() as folder:
     collector.report(Path(folder),[{"elapsed_s":0,"request_ms":1,"data":detailed}],"details","http://example.invalid")
     assert "Status response send maximum since boot" in (Path(folder)/"report.html").read_text(encoding="utf-8")
     assert "http_status_send_max_us" in (Path(folder)/"samples.csv").read_text(encoding="utf-8")
+
+# A reboot after failed requests must retain both boot diagnoses, not just the final one.
+first = dict(sample(60000, 200, 2000), reset_code=6, reset_reason="External System",
+             reset_info="External System", wifi_rssi_dbm=-55)
+second = dict(sample(1000, 3, 30), reset_code=2, reset_reason="Exception",
+              reset_info='Fatal exception: <2> "detail"\nnext', wifi_rssi_dbm=-73)
+boot_records = [{"elapsed_s": 0, "request_ms": 10, "data": first},
+                {"elapsed_s": 5, "request_ms": 3000, "error": "timeout"},
+                {"elapsed_s": 10, "request_ms": 10, "data": second},
+                {"elapsed_s": 15, "request_ms": 10, "data": dict(second, uptime_ms=6000, wifi_rssi_dbm=None)}]
+with tempfile.TemporaryDirectory() as folder:
+    path = Path(folder)
+    collector.report(path, boot_records, "reboot", "http://example.invalid")
+    page = (path / "report.html").read_text(encoding="utf-8")
+    assert "Observed boot sessions: 2" in page
+    assert "External System" in page and "Exception" in page
+    assert "Fatal exception: &lt;2&gt; &quot;detail&quot;" in page
+    assert "Wi-Fi RSSI" in page and "-73.00 dBm" in page
+    with (path / "samples.csv").open(encoding="utf-8", newline="") as file:
+        import csv
+        rows = list(csv.DictReader(file))
+    assert rows[0]["reset_code"] == "6" and rows[2]["reset_code"] == "2"
+    assert rows[2]["reset_info"] == second["reset_info"]
+    assert rows[2]["wifi_rssi_dbm"] == "-73" and rows[3]["wifi_rssi_dbm"] == ""
+# A reset can also be visible in the loop counter even if uptime has caught up.
+assert collector.metric_delta(first, dict(second, uptime_ms=70000), "loop") is None
