@@ -89,3 +89,5 @@ S27 GREEN 82ceed2 / host 46624072454 и firmware 46624072267 success. Wi-Fi RED 
 Добавлены детальные метрики и тест отчёта с дополнительным полем schema 1; прежние отчёты совместимы. CI normal/profile ожидается. Физические повторные P01–P03, P05/P10 не выполнены. Синхронный транспорт пока неизменён.
 
 Wi-Fi/UI GREEN b23fd2b / host 46624483878, firmware 46624483947 success. c88fcc4 / host 46624603871: C++ и JS success, Python regression report label затенён переменной цикла новых графиков; исправлено имя metric_label, тесты не ослаблены. e2c2865 firmware 46624341223 не дошёл до компиляции из-за checksum mkspiffs при установке core. Повторный CI ожидается.
+
+GREEN 0414d7a / host 46624810546 success: все C++ сценарии, Wi-Fi, JS, Python, включая совместимость отчёта. Firmware c88fcc4 / 46624603861 success normal/profile; 0414d7a не меняет firmware. Физические повторные тесты не проведены. Силовая часть отключена.

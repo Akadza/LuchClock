@@ -161,3 +161,7 @@ NTP GREEN 82ceed2, host 46624072454 / firmware 46624072267 success. Wi-Fi RED e2
 ## 2026-12-01 — сохранение названия сценария в HTML
 
 b23fd2b host 46624483878 / firmware 46624483947 success. c88fcc4 host 46624603871 обнаружил затенение label сценария в цикле графиков; исправлено metric_label. Прошивка не меняется. CI ожидается.
+
+## 2026-12-01 — CI фоновой оптимизации
+
+c88fcc4 firmware 46624603861 success normal/profile; 0414d7a host 46624810546 success. Размеры в 09-performance.md. Main 2d42af7 неизменён. Документационный коммит не меняет код. Следующий шаг повтор P01–P03 с детализацией; HTTP transport, reset профиля, IRAM ещё открыты.
