@@ -45,3 +45,12 @@ const logCalls=()=>calls.filter(x=>x==='/api/events').length;
   assert.equal(root.children[0].children[0].textContent,'Event '+revision);
   console.log('Event journal revision, retry, reboot and serialization OK');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+// Test the real startup timer, keeping immediate refresh and command guards.
+const timerSource=js.slice(js.lastIndexOf('\nrefresh();'),js.lastIndexOf('setInterval(() => {'));
+let refreshes=0,interval=0,poll;
+const timerCtx=vm.createContext({refresh:()=>refreshes++,setInterval:(fn,ms)=>{poll=fn;interval=ms;},modeRequestPending:false,commandPending:false,settingsBusy:false,calibrationBusy:false});
+vm.runInContext(timerSource,timerCtx);
+assert.equal(refreshes,1);assert.equal(interval,1000);
+poll();assert.equal(refreshes,2);
+for(const key of ['modeRequestPending','commandPending','settingsBusy','calibrationBusy']){timerCtx[key]=true;poll();assert.equal(refreshes,2);timerCtx[key]=false;}
