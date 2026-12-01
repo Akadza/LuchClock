@@ -24,7 +24,6 @@ static time_t epochBase=0;
 static uint64_t epochAt=0;
 static void (*syncCallback)()=nullptr;
 static bool networkUp=true;
-static std::vector<EventCode> eventCodes;
 static unsigned highWrites=0;
 unsigned long millis(){return nowMs;}
 void digitalWrite(uint8_t pin,uint8_t value){CHECK(pin==MOTOR_OUTPUT_PIN);if(value==HIGH && output!=HIGH)++highWrites;output=value;}
@@ -51,8 +50,9 @@ extern "C" time_t time(time_t* out) noexcept {
 }
 void settimeofday_cb(void (*cb)()){syncCallback=cb;}
 void configTime(const char*,const char*,const char*){}
-void eventAdd(const String&,EventCode code,EventLevel){eventCodes.push_back(code);}
-void eventReset(){eventCodes.clear();}
+static unsigned eventCountFor(EventCode code,EventLevel level){
+ unsigned count=0;for(unsigned i=0;i<eventSize();++i)if(eventAt(i).code==code && eventAt(i).level==level)++count;return count;
+}
 class Encoder final:public IEncoder {
 public:
  bool encoderConnected() override{return ::encoderConnected();}
@@ -344,6 +344,36 @@ int main(){
  CHECK(encoderHealthy() && encoderHourKnown() && encoderClockPosition()==0);
  CHECK(ok(controller().setMode("manual")));hold(1000);
  CHECK(encoderHourKnown() && encoderClockPosition()==0 && output==LOW);
+ scenario("S24 hour loss event severity, once per loss, real event logger");
+ boot(10);
+ const auto lost=EventCode::CLOCK_HOUR_LOST,reset=EventCode::CLOCK_HOUR_RESET;
+ const auto critical=EventLevel::Critical,warning=EventLevel::Warning;
+ CHECK(String(eventCodeText(lost))=="CLOCK_HOUR_LOST" && String(eventLevelText(critical))=="critical");
+ CHECK(String(eventCodeText(reset))=="CLOCK_HOUR_RESET" && String(eventLevelText(warning))=="warning");
+ CHECK(eventCountFor(lost,critical)==0 && eventCountFor(reset,warning)==0);
+ CHECK(ok(controller().setClockHour(4)));
+ position(9);tick();position(10);ticks(2);
+ CHECK(encoderHourKnown() && eventCountFor(lost,critical)==0 && eventCountFor(reset,warning)==0);
+ position(9);ticks(2);
+ CHECK(!encoderHourKnown() && encoderHealthy() && eventCountFor(reset,warning)==1 && eventCountFor(lost,critical)==0);
+ position(8);ticks(2);hold(1000);CHECK(eventCountFor(reset,warning)==1);
+ startManual(4);eventReset();position(7);tick();
+ CHECK(encoderHourKnown() && eventSize()==0);hold(500);expectLost(false);
+ CHECK(eventCountFor(lost,critical)==1 && eventCountFor(reset,warning)==0);
+ hold(1000);CHECK(encoderHealthy() && eventCountFor(lost,critical)==1 && !motorAutoFault());
+ startManual(4);syncAt(12,0,0);CHECK(ok(controller().setMode("auto")));hold(1000);eventReset();
+ position(6);hold(525);expectLost(false);CHECK(eventCountFor(lost,critical)==1);hold(1000);
+ CHECK(eventCountFor(lost,critical)==1);
+ startManual(4);CHECK(ok(controller().command("forward")));eventReset();Wire.value=255;hold(525);expectLost(true);
+ CHECK(eventCountFor(lost,critical)==1 && eventCountFor(EventCode::ENCODER_LOST,critical)==1);
+ position(6);ticks(2);CHECK(ok(controller().resetFault()));CHECK(ok(controller().setClockHour(4)));eventReset();
+ Wire.connected=false;tick();expectLost(false);CHECK(eventCountFor(lost,critical)==1);
+ Wire.connected=true;hold(5100);CHECK(encoderHealthy() && eventCountFor(lost,critical)==1);
+ CHECK(ok(controller().setClockHour(4)));eventReset();cfg=settingsCurrent();cfg.encoderStableSamples=3;
+ CHECK(ok(controller().changeSettings(cfg,false)));hold(100);
+ CHECK(!encoderHourKnown() && eventCountFor(reset,warning)==1 && eventCountFor(lost,critical)==0);
+ syncAt(12,30,0);CHECK(ok(controller().setClockHour(4)));eventReset();
+ CHECK(ok(controller().calibrate()));CHECK(!encoderHourKnown() && eventCountFor(lost,critical)==0);
  scenario("M01 AS5600 discovery, 12-bit values and 12-hour wrap");
  CHECK(ok(controller().setMode("off")));motorSetup();Wire.connected=false;Wire.asConnected=true;
  Wire.status=0x20;Wire.angle=4093;settingsSetup();calibrationSetup();encoderSetup();timeSetup();controllerSetup();hold(100);

@@ -32,7 +32,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          TZ=UTC g++ -std=c++11 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=all -Itests/fakes tests/simulation/system_scenarios.cpp src/encoder/encoder_reader.cpp src/encoder/encoder_calibration.cpp src/system_settings.cpp src/network/time_manager.cpp src/motor/motor_controller.cpp src/application/controller.cpp -o /tmp/luchclock-simulation
+          TZ=UTC g++ -std=c++11 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=all -Itests/fakes tests/simulation/system_scenarios.cpp src/encoder/encoder_reader.cpp src/encoder/encoder_calibration.cpp src/system_settings.cpp src/network/time_manager.cpp src/motor/motor_controller.cpp src/application/controller.cpp src/application/event_logger.cpp -o /tmp/luchclock-simulation
           TZ=UTC /tmp/luchclock-simulation
       - name: Check web UI syntax and clock hour synchronization
         run: node tests/web/clock_hour_ui_test.js
