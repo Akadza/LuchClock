@@ -22,6 +22,7 @@ static uint32_t nowMs=0;
 static uint8_t output=LOW;
 static uint64_t virtualMs=0;
 static time_t epochBase=0;
+static unsigned timeReads=0;
 static uint64_t epochAt=0;
 static void (*syncCallback)()=nullptr;
 static bool networkUp=true;
@@ -45,6 +46,7 @@ static MemoryStorage mem;
 IStorage& storage(){return mem;}
 // Replace only the hardware clock and SNTP callback registration.
 extern "C" time_t time(time_t* out) noexcept {
+ ++timeReads;
  const time_t value=epochBase+static_cast<time_t>((virtualMs-epochAt)/1000);
  if(out)*out=value;
  return value;
@@ -398,6 +400,23 @@ int main(){
  hold(1000);CHECK(encoderHealthy() && controller().state().autoReady && encoderClockPosition()==beforePolicy && output==LOW);
  CHECK(ok(controller().setMode("off")));CHECK(encoderHealthy());
  position(9);ticks(2);CHECK(encoderHealthy() && !encoderHourKnown() && output==LOW);
+ scenario("S27 NTP background throttling, immediate sync and exact freshness");
+ boot(10);cfg=settingsCurrent();cfg.ntpStaleSec=60;CHECK(ok(controller().changeSettings(cfg,false)));
+ syncAt(12,0,0);const auto readsBefore=timeReads;
+ for(unsigned i=0;i<100;++i)CHECK(timeLoop()==TIME_EVENT_NONE);
+ CHECK(timeReads==readsBefore);
+ // Callback is consumed immediately even inside the background interval.
+ syncCallback();CHECK(timeLoop()==TIME_EVENT_NONE);CHECK(timeReads>readsBefore && timeSyncAgeSeconds()==0);
+ // Advance only the virtual clock: no background work between these checks.
+ virtualMs+=59999;nowMs+=59999;CHECK(timeIsFresh());
+ virtualMs+=1;nowMs+=1;CHECK(!timeIsFresh());CHECK(timeLoop()==TIME_EVENT_STALE);
+ CHECK(timeLoop()==TIME_EVENT_NONE);
+ syncCallback();CHECK(timeLoop()==TIME_EVENT_RESTORED && timeIsFresh());
+ // Freshness uses unsigned elapsed time across millis wrap, independently of polling.
+ nowMs=UINT32_MAX-500;timeSetup();syncCallback();CHECK(timeLoop()==TIME_EVENT_FIRST_SYNC);
+ virtualMs+=1000;nowMs+=1000;CHECK(timeSyncAgeSeconds()==1 && timeIsFresh());
+ CHECK(timeLoop()==TIME_EVENT_NONE && timeSyncAgeSeconds()==1);
+ boot(10);
  scenario("M01 AS5600 discovery, 12-bit values and 12-hour wrap");
  CHECK(ok(controller().setMode("off")));motorSetup();Wire.connected=false;Wire.asConnected=true;
  Wire.status=0x20;Wire.angle=4093;settingsSetup();calibrationSetup();encoderSetup();timeSetup();controllerSetup();hold(100);
