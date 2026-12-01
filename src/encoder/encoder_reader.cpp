@@ -224,7 +224,7 @@ void encoderLoop() {
 
 bool encoderConnected() { return encoderAddress != 0; }
 bool encoderValid() { return encoderAddress && encoderPosition >= 0; }
-bool encoderHealthy() { return encoderValid() && filter.healthy() && activeFree==controllerIsOff() && !gapRecoveryRemaining && uint32_t(millis()-encoderLastRead)<DEFAULT_ENCODER_POLL_GAP_MS; }
+bool encoderHealthy() { return encoderValid() && filter.healthy() && (!activeFree || controllerIsOff()) && !gapRecoveryRemaining && uint32_t(millis()-encoderLastRead)<DEFAULT_ENCODER_POLL_GAP_MS; }
 bool encoderHourKnown() { return encoderValid() && tracker.known(); }
 int encoderClockHour() { return encoderHourKnown() ? int(tracker.position() / 65536UL) : -1; }
 uint32_t encoderClockPosition() { return encoderHourKnown() ? tracker.position() : 0; }
