@@ -12,6 +12,53 @@ static unsigned long lastReconnectAttempt = 0;
 static unsigned long lastDiagnostic = 0;
 static bool wasConnected = false;
 
+#if PROFILING_ENABLED
+// SDK callbacks can run during network yields. Record only fixed-size data;
+// print later from wifiLoop. Keep the subscription handles alive.
+static WiFiEventHandler traceConnected, traceDisconnected, traceGotIP, traceDhcpTimeout;
+struct WifiTraceEvent {
+  uint32_t count=0, at=0;
+  unsigned detail=0;
+  void note(unsigned value=0) { at=millis(); detail=value; ++count; }
+};
+static WifiTraceEvent connectedEvent, disconnectedEvent, ipEvent, dhcpEvent;
+static uint32_t seenConnected=0, seenDisconnected=0, seenIP=0, seenDhcp=0;
+static uint32_t lastHeartbeat=0;
+static void printTraceEvent(const char* name, const WifiTraceEvent& event, uint32_t& seen) {
+  // No yield between the snapshot and updating seen. Serial may yield afterwards.
+  const WifiTraceEvent snapshot=event;
+  if(snapshot.count==seen)return;
+  const uint32_t delta=snapshot.count-seen;
+  seen=snapshot.count;
+  Serial.printf("[NET] event=%s at_ms=%lu count=%lu new=%lu detail=%u\n",
+    name,(unsigned long)snapshot.at,(unsigned long)snapshot.count,
+    (unsigned long)delta,snapshot.detail);
+}
+static void wifiTraceSetup() {
+  traceConnected=WiFi.onStationModeConnected([](const WiFiEventStationModeConnected& e){
+    connectedEvent.note(e.channel);
+  });
+  traceDisconnected=WiFi.onStationModeDisconnected([](const WiFiEventStationModeDisconnected& e){
+    disconnectedEvent.note(static_cast<unsigned>(e.reason));
+  });
+  traceGotIP=WiFi.onStationModeGotIP([](const WiFiEventStationModeGotIP&){ipEvent.note();});
+  traceDhcpTimeout=WiFi.onStationModeDHCPTimeout([](){dhcpEvent.note();});
+  lastHeartbeat=millis();
+}
+static void wifiTracePoll(uint32_t now, wl_status_t status) {
+  printTraceEvent("associated",connectedEvent,seenConnected);
+  printTraceEvent("disconnected",disconnectedEvent,seenDisconnected);
+  printTraceEvent("got_ip",ipEvent,seenIP);
+  printTraceEvent("dhcp_timeout",dhcpEvent,seenDhcp);
+  if(uint32_t(now-lastHeartbeat)>=5000){
+    lastHeartbeat=now;
+    const long rssi=status==WL_CONNECTED?WiFi.RSSI():0;
+    Serial.printf("[NET] heartbeat at_ms=%lu wifi=%d rssi_dbm=%ld heap=%lu\n",
+      (unsigned long)now,(int)status,rssi,(unsigned long)ESP.getFreeHeap());
+  }
+}
+#endif
+
 const char* wifiStatusText(wl_status_t status) {
   switch (status) {
     case WL_CONNECTED:
@@ -77,8 +124,15 @@ void wifiSetup() {
   WiFi.hostname(DEVICE_HOSTNAME);
   WiFi.setAutoReconnect(true);
 
+#if PROFILING_ENABLED
+  wifiTraceSetup();
+#endif
   Serial.println("[WiFi] Connecting...");
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+#if PROFILING_ENABLED
+  Serial.printf("[NET] sleep_mode=%d listen_interval=%u\n",
+    (int)WiFi.getSleepMode(),(unsigned)WiFi.getListenInterval());
+#endif
 
   lastReconnectAttempt = millis();
   lastDiagnostic = millis();
@@ -92,7 +146,11 @@ void wifiLoop() {
   const uint32_t now = millis();
   if (uint32_t(now-lastPoll) < wifiPollMs) return;
   lastPoll = now;
-  bool connected = (WiFi.status() == WL_CONNECTED);
+  const wl_status_t status=WiFi.status();
+  bool connected = (status == WL_CONNECTED);
+#if PROFILING_ENABLED
+  wifiTracePoll(now,status);
+#endif
 
   if (connected != wasConnected) {
     wasConnected = connected;

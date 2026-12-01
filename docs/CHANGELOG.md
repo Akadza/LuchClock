@@ -175,3 +175,8 @@ P03-opt FAIL: reboot без ручного вмешательства, прич�
 Serial при старте: SDK reset code/reason/info; профиль schema 1 дополнен этими полями и signed RSSI (null при отключении). HTML выделяет наблюдаемые загрузки, CSV/JSONL сохраняют данные. Нет записи EEPROM/RTC, нет изменений watchdog/HTTP/управления. RED 17dffcd, GREEN CI ожидается. Повтор P03-reset по 09-performance.md.
 
 01.12: RED 17dffcd / 46635677956 подтверждён; 292d529 / 46635815690 обнаружил несовпадение формата RSSI range. Исправлен вывод единиц на обеих границах и явный SDK include, тест не изменён. CI ожидается.
+
+
+## 2026-12-01 — диагностика TCP/Wi-Fi после P03-reset
+
+116/120, reset не обнаружен, 3 последовательных тайм-аута 415–425 с; Serial подтвердил 1767 мс HTTP / 1771 мс encoder gap. Пользователь согласовал расширенную диагностику. В profile сборке добавлены события SDK, heartbeat, sleep mode, slow send trace status/profile; в существующем slow handleClient timestamp. Без изменения сетевых настроек, API и управления. Параллельный ping/pcap и Serial нужны для корреляции. Подробности и ограничения в 09-performance. CI ожидается; стенд не выполнен. main не изменять.

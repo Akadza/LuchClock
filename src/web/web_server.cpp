@@ -13,6 +13,40 @@
 
 static ESP8266WebServer server(WEB_PORT);
 
+#if PROFILING_ENABLED
+// Observe the existing send, without changing its timeout, content or TCP options.
+// availableForWrite is local TCP send-buffer capacity, not an ACK counter.
+class SlowSendTrace {
+  WiFiClient& client_;
+  const char* route_;
+  unsigned bytes_;
+  IPAddress peer_;
+  unsigned port_;
+  int stateBefore_, spaceBefore_;
+  uint32_t started_;
+public:
+  SlowSendTrace(const char* route, unsigned bytes)
+    :client_(server.client()),route_(route),bytes_(bytes),
+     peer_(client_.remoteIP()),port_(client_.remotePort()),
+     stateBefore_(client_.status()),spaceBefore_(client_.availableForWrite()),
+     started_(millis()){}
+  ~SlowSendTrace(){
+    const uint32_t elapsed=uint32_t(millis()-started_);
+    if(elapsed<250)return;
+    const int stateAfter=client_.status();
+    const int spaceAfter=client_.availableForWrite();
+    const wl_status_t wifi=WiFi.status();
+    const long rssi=wifi==WL_CONNECTED?WiFi.RSSI():0;
+    Serial.printf("[NET] slow_send start_ms=%lu elapsed_ms=%lu route=%s body_bytes=%u peer=%u.%u.%u.%u:%u tcp=%d->%d sndbuf=%d->%d wifi=%d rssi_dbm=%ld\n",
+      (unsigned long)started_,(unsigned long)elapsed,route_,bytes_,
+      (unsigned)peer_[0],(unsigned)peer_[1],(unsigned)peer_[2],(unsigned)peer_[3],port_,
+      stateBefore_,stateAfter,spaceBefore_,spaceAfter,(int)wifi,rssi);
+  }
+  SlowSendTrace(const SlowSendTrace&)=delete;
+  SlowSendTrace& operator=(const SlowSendTrace&)=delete;
+};
+#endif
+
 String jsonEscape(const String& source) {
   String result;
   result.reserve(source.length() + 8);
@@ -180,6 +214,9 @@ void handleStatus() {
   json += F("}");
   }
 
+#if PROFILING_ENABLED
+  SlowSendTrace trace("/api/status",json.length());
+#endif
   PROF_SCOPE(http_status_send);
   server.sendHeader("Cache-Control", "no-store");
 
@@ -314,6 +351,9 @@ static void handleProfiling(){
     PROF_SCOPE(http_profile_json);
     return profiling::snapshotJson();
   }();
+#if PROFILING_ENABLED
+  SlowSendTrace trace("/api/profiling",json.length());
+#endif
   PROF_SCOPE(http_profile_send);
   server.sendHeader("Cache-Control","no-store");
   server.send(200,"application/json",json);
@@ -353,5 +393,6 @@ void webLoop(){
   const uint32_t started=millis();
   server.handleClient();
   const uint32_t elapsed=uint32_t(millis()-started);
-  if(elapsed>=250)Serial.printf("[TIMING] HTTP handleClient=%lu ms\n",(unsigned long)elapsed);
+  if(elapsed>=250)Serial.printf("[TIMING] HTTP handleClient=%lu ms start_ms=%lu\n",
+    (unsigned long)elapsed,(unsigned long)started);
 }
