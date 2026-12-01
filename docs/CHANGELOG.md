@@ -173,3 +173,5 @@ P03-opt FAIL: reboot без ручного вмешательства, прич�
 ## 2026-12-01 — диагностика reset и RSSI
 
 Serial при старте: SDK reset code/reason/info; профиль schema 1 дополнен этими полями и signed RSSI (null при отключении). HTML выделяет наблюдаемые загрузки, CSV/JSONL сохраняют данные. Нет записи EEPROM/RTC, нет изменений watchdog/HTTP/управления. RED 17dffcd, GREEN CI ожидается. Повтор P03-reset по 09-performance.md.
+
+01.12: RED 17dffcd / 46635677956 подтверждён; 292d529 / 46635815690 обнаружил несовпадение формата RSSI range. Исправлен вывод единиц на обеих границах и явный SDK include, тест не изменён. CI ожидается.

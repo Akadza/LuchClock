@@ -1,5 +1,8 @@
 #include "profiler.h"
 #include <Arduino.h>
+extern "C" {
+#include <user_interface.h> // Complete SDK rst_info definition.
+}
 #if PROFILING_ENABLED && PROFILING_EXPORT_ENABLED
 #include <ESP8266WiFi.h>
 #endif

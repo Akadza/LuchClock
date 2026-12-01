@@ -114,7 +114,7 @@ def chart(rows, key, label, unit):
             f'<text x="60" y="23" text-anchor="end">{y_max:.1f}</text>'
             f'<text x="60" y="178" text-anchor="end">{y_min:.1f}</text>'
             f'<text x="64" y="200">0 s</text><text x="754" y="200" text-anchor="end">{x_max:.1f} s</text>'
-            f'{paths}</svg><p>Observed range: {observed_min:.2f} to {observed_max:.2f} {html.escape(unit)}</p></section>')
+            f'{paths}</svg><p>Observed range: {observed_min:.2f} {html.escape(unit)} to {observed_max:.2f} {html.escape(unit)}</p></section>')
 
 
 def report(folder, records, label, url):
