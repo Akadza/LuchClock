@@ -5,6 +5,7 @@
 
 #include "../../config.h"
 #include "web_server.h"
+#include "../diagnostics/profiler.h"
 #include "../application/controller.h"
 #include "../application/event_logger.h"
 #include "web_ui.h"
@@ -60,6 +61,7 @@ String formatEventTime(time_t timestamp) {
 }
 
 void handleRoot() {
+  PROF_SCOPE(http_root);
   server.send_P(
     200,
     "text/html; charset=utf-8",
@@ -69,6 +71,7 @@ void handleRoot() {
 
 
 void handleStatus() {
+  PROF_SCOPE(http_status);
   const ControllerState snapshot=controller().snapshot();
   const ModeState& state=snapshot.mode;
   String json;
@@ -185,9 +188,12 @@ static void sendResult(CommandResult r){
  if(status==200)server.send(200,"application/json","{\"ok\":true}");
  else {String json=F("{\"ok\":false,\"code\":\"");json+=status==400?"INVALID_REQUEST":status==409?"OPERATION_BLOCKED":"INTERNAL_ERROR";json+=F("\",\"message\":\"");json+=jsonEscape(r.message);json+=F("\"}");server.send(status,"application/json; charset=utf-8",json);}
 }
-void handleMode(){if(!server.hasArg("value")){sendResult({ResultCode::Invalid,"Missing mode"});return;}sendResult(controller().setMode(server.arg("value")));}
-void handleCommand(){if(!server.hasArg("action")){sendResult({ResultCode::Invalid,"Missing action"});return;}sendResult(controller().command(server.arg("action")));}
+void handleMode(){
+  PROF_SCOPE(http_command);if(!server.hasArg("value")){sendResult({ResultCode::Invalid,"Missing mode"});return;}sendResult(controller().setMode(server.arg("value")));}
+void handleCommand(){
+  PROF_SCOPE(http_command);if(!server.hasArg("action")){sendResult({ResultCode::Invalid,"Missing action"});return;}sendResult(controller().command(server.arg("action")));}
 void handleEvents() {
+  PROF_SCOPE(http_events);
   String json;
   json.reserve(100 + eventSize() * 150);
 
@@ -240,6 +246,7 @@ static bool readSetting(const char* name,uint32_t& value) {
   value=v;return true;
 }
 void handleSettingsGet(){
+  PROF_SCOPE(http_settings);
   const RuntimeSettings settings=controller().settings();
   String json="{", sep="";
   json+=sep+String(char(34))+"manualLimitSec"+char(34)+":"+String(settings.manualLimitSec);sep=",";
@@ -266,6 +273,7 @@ void handleSettingsGet(){
   server.send(200,"application/json",json);
 }
 void handleSettingsPost(){
+  PROF_SCOPE(http_settings);
   RuntimeSettings next=controller().settings();
   bool valid=true;
 #define READ_FIELD(key,label,min,max,scale) if(!readSetting(#key,next.key))valid=false;
@@ -278,9 +286,12 @@ void handleSettingsPost(){
   }
   sendResult(controller().changeSettings(next,operation=="save"));
 }
-void handleCalibration(){sendResult(controller().calibrate());}
-void handleFaultReset(){sendResult(controller().resetFault());}
+void handleCalibration(){
+  PROF_SCOPE(http_command);sendResult(controller().calibrate());}
+void handleFaultReset(){
+  PROF_SCOPE(http_command);sendResult(controller().resetFault());}
 void handleSetClockHour(){
+  PROF_SCOPE(http_command);
   if(!server.hasArg("hour")){sendResult({ResultCode::Invalid,"Missing hour"});return;}
   const String hour=server.arg("hour");
   if(hour.length()==0 || hour.length()>2){sendResult({ResultCode::Invalid,"Invalid hour"});return;}
@@ -289,7 +300,17 @@ void handleSetClockHour(){
   if(n>11){sendResult({ResultCode::Invalid,"Hour out of range"});return;}
   sendResult(controller().setClockHour(static_cast<uint8_t>(n)));
 }
+#if PROFILING_EXPORT_ENABLED
+static void handleProfiling(){
+  PROF_SCOPE(http_profile);
+  server.sendHeader("Cache-Control","no-store");
+  server.send(200,"application/json",profiling::snapshotJson());
+}
+#endif
 void webSetup() {
+#if PROFILING_EXPORT_ENABLED
+  server.on("/api/profiling",HTTP_GET,handleProfiling);
+#endif
   server.on("/", HTTP_GET, handleRoot);
   server.on("/api/status", HTTP_GET, handleStatus);
   server.on("/api/mode", HTTP_POST, handleMode);
@@ -302,6 +323,7 @@ void webSetup() {
   server.on("/api/clock-hour", HTTP_POST, handleSetClockHour);
 
   server.onNotFound([]() {
+    PROF_SCOPE(http_other);
     server.send(
       404,
       "text/plain; charset=utf-8",
@@ -315,6 +337,7 @@ void webSetup() {
 }
 
 void webLoop(){
+  PROF_SCOPE(http);
   const uint32_t started=millis();
   server.handleClient();
   const uint32_t elapsed=uint32_t(millis()-started);

@@ -1,7 +1,7 @@
 #pragma once
 #include "secrets.h"
 
-#define FIRMWARE_VERSION "1.20-dev" // Версия прошивки — менять только здесь.
+#define FIRMWARE_VERSION "1.21-dev" // Версия прошивки — менять только здесь.
 #define API_VERSION 1 // Версия внешнего контракта API.
 
 // Имя конкретного контроллера. Менять здесь перед прошивкой каждой ESP.
@@ -24,3 +24,16 @@
 #define NTP_SERVER_2 "time.google.com"
 
 // Временные параметры находятся в src/system_settings.h
+ // Local build overrides, not persisted in EEPROM.
+#if __has_include("config.local.h")
+#include "config.local.h"
+#endif
+#ifndef PROFILING_ENABLED
+#define PROFILING_ENABLED false
+#endif
+#ifndef PROFILING_EXPORT_ENABLED
+#define PROFILING_EXPORT_ENABLED false
+#endif
+#if PROFILING_EXPORT_ENABLED && !PROFILING_ENABLED
+#error "Profiling export requires profiling collection"
+#endif

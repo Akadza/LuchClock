@@ -10,6 +10,7 @@
 #include "src/motor/motor_controller.h"
 #include "src/encoder/encoder_reader.h"
 #include "src/encoder/encoder_calibration.h"
+#include "src/diagnostics/profiler.h"
 
 void setup() {
   motorSetup(); // Safe output before serial and delays.
@@ -34,13 +35,15 @@ void setup() {
 }
 
 void loop() {
+  PROF_SCOPE(loop);
   const uint32_t wifiStarted=millis();
-  wifiLoop();
+  { PROF_SCOPE(wifi); wifiLoop(); }
   const uint32_t wifiElapsed=uint32_t(millis()-wifiStarted);
   if(wifiElapsed>=250)Serial.printf("[TIMING] WiFi loop=%lu ms\n",(unsigned long)wifiElapsed);
 
   const uint32_t timeStarted=millis();
-  TimeEvent event = timeLoop();
+  TimeEvent event;
+  { PROF_SCOPE(ntp); event = timeLoop(); }
   const uint32_t timeElapsed=uint32_t(millis()-timeStarted);
   if(timeElapsed>=250)Serial.printf("[TIMING] NTP loop=%lu ms\n",(unsigned long)timeElapsed);
 
@@ -65,10 +68,11 @@ void loop() {
       break;
   }
 
-  encoderLoop();
-  motorLoop();
-  controllerLoop();
+  { PROF_SCOPE(encoder); encoderLoop(); }
+  { PROF_SCOPE(motor); PROF_GAP(motor_gap); motorLoop(); }
+  { PROF_SCOPE(controller); controllerLoop(); }
   webLoop();
+  PROF_HEAP();
 
   yield();
 }

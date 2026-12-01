@@ -1,4 +1,5 @@
 #include "encoder_reader.h"
+#include "../diagnostics/profiler.h"
 #include "encoder_calibration.h"
 #include "movement_filter.h"
 #include "clock_tracker.h"
@@ -80,6 +81,7 @@ static bool asRead(uint8_t reg,uint8_t* bytes,uint8_t n){
   return true;
 }
 static void encoderFindDevice() {
+  PROF_SCOPE(sensor_probe);
   encoderAddress=0;resolution=0;encoderRaw=-1;loseObservation();
   sensorType="none";magnetState="not_applicable";
   uint8_t pcf=0;unsigned count=0;
@@ -120,6 +122,7 @@ void encoderLoop() {
   if (now - encoderLastRead < settingsCurrent().encoderPollMs) return;
   const uint32_t elapsed = now - encoderLastRead;
   encoderLastRead = now;
+  PROF_GAP(encoder_poll_gap);
   if (initialized && activeStableSamples != settingsCurrent().encoderStableSamples) {
     Serial.println(F("[ENCODER] Observation interrupted: confirmation settings changed"));
     loseObservation(true);
@@ -136,6 +139,8 @@ void encoderLoop() {
   if(delayed) Serial.printf("[ENCODER] Stopped poll gap=%lu ms; checking previous position\n",(unsigned long)elapsed);
   int16_t raw=-1;
   bool readOk=true;
+  {
+  PROF_SCOPE(sensor_read);
   if(resolution==4096){
     uint8_t status=0, angleBytes[2]={};
     readOk=asRead(0x0B,&status,1)&&asRead(0x0C,angleBytes,2);
@@ -150,6 +155,7 @@ void encoderLoop() {
       const int v=Wire.read();encoderRaw=v;
       for(int i=0;i<128;++i)if(pgm_read_byte(&encoderCodes[i])==v){raw=i;break;}
     }
+  }
   }
   if (!readOk) {
     Serial.println(F("[ENCODER] I2C read failed"));

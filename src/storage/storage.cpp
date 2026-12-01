@@ -1,4 +1,5 @@
 #include "storage.h"
+#include "../diagnostics/profiler.h"
 #include <EEPROM.h>
 class EepromStorage final:public IStorage {
 public:
@@ -11,6 +12,6 @@ public:
   const auto* p=static_cast<const uint8_t*>(data);
   for(size_t i=0;i<size;++i)EEPROM.write(address+i,p[i]);
  }
- bool commit() override {return EEPROM.commit();}
+ bool commit() override {PROF_SCOPE(eeprom_commit);return EEPROM.commit();}
 };
 IStorage& storage(){static EepromStorage instance;return instance;}

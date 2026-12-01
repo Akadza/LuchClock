@@ -47,3 +47,7 @@ $RECYCLE.BIN/
 
 # macOS
 .DS_Store
+
+# Local profiling sessions and Python bytecode
+/profiling-results/
+__pycache__/
