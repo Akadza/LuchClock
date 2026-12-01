@@ -4,7 +4,7 @@
 #include <Arduino.h>
 #include "profile_stats.h"
 namespace profiling {
-#define PROFILE_METRICS(X) X(loop) X(wifi) X(ntp) X(encoder) X(encoder_poll_gap) X(sensor_read) X(sensor_probe) X(motor) X(motor_gap) X(controller) X(http) X(http_root) X(http_status) X(http_events) X(http_settings) X(http_command) X(http_profile) X(http_other) X(eeprom_commit)
+#define PROFILE_METRICS(X) X(loop) X(wifi) X(ntp) X(encoder) X(encoder_poll_gap) X(sensor_read) X(sensor_probe) X(motor) X(motor_gap) X(controller) X(http) X(http_root) X(http_status) X(http_events) X(http_settings) X(http_command) X(http_profile) X(http_other) X(eeprom_commit) X(http_status_snapshot) X(http_status_json) X(http_status_send) X(http_profile_json) X(http_profile_send) X(system_yield) X(heap_sample) X(time_event)
 enum class Metric {
 #define PROFILE_ENUM(name) name,
  PROFILE_METRICS(PROFILE_ENUM)

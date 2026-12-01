@@ -16,6 +16,7 @@ void markGap(Metric metric){
 void sampleHeap(){
   const uint32_t now=millis();
   if(heapSampled && uint32_t(now-heapSampleAt)<1000)return;
+  PROF_SCOPE(heap_sample);
   heapSampled=true;heapSampleAt=now;
   heapFree=ESP.getFreeHeap();heapBlock=ESP.getMaxFreeBlockSize();
   heapFragmentation=ESP.getHeapFragmentation();

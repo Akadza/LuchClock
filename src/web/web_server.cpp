@@ -72,9 +72,14 @@ void handleRoot() {
 
 void handleStatus() {
   PROF_SCOPE(http_status);
-  const ControllerState snapshot=controller().snapshot();
+  const ControllerState snapshot=[](){
+    PROF_SCOPE(http_status_snapshot);
+    return controller().snapshot();
+  }();
   const ModeState& state=snapshot.mode;
   String json;
+  {
+  PROF_SCOPE(http_status_json);
   json.reserve(1600);
 
   json += F("{\"device\":\"");json+=jsonEscape(snapshot.device);json+=F("\",");
@@ -173,7 +178,9 @@ void handleStatus() {
   json += F(",\"show_fault_reset\":");json += state.showFaultReset?"true":"false";
   json += F(",\"settings_allowed\":");json += state.settingsAllowed?"true":"false";
   json += F("}");
+  }
 
+  PROF_SCOPE(http_status_send);
   server.sendHeader("Cache-Control", "no-store");
 
   server.send(
@@ -303,8 +310,13 @@ void handleSetClockHour(){
 #if PROFILING_EXPORT_ENABLED
 static void handleProfiling(){
   PROF_SCOPE(http_profile);
+  const String json=[](){
+    PROF_SCOPE(http_profile_json);
+    return profiling::snapshotJson();
+  }();
+  PROF_SCOPE(http_profile_send);
   server.sendHeader("Cache-Control","no-store");
-  server.send(200,"application/json",profiling::snapshotJson());
+  server.send(200,"application/json",json);
 }
 #endif
 void webSetup() {

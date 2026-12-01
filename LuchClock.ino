@@ -47,7 +47,9 @@ void loop() {
   const uint32_t timeElapsed=uint32_t(millis()-timeStarted);
   if(timeElapsed>=250)Serial.printf("[TIMING] NTP loop=%lu ms\n",(unsigned long)timeElapsed);
 
-  switch (event) {
+  if (event != TIME_EVENT_NONE) {
+    PROF_SCOPE(time_event);
+    switch (event) {
     case TIME_EVENT_FIRST_SYNC:
       eventAdd("Получено точное время NTP",EventCode::NTP_SYNC);
       break;
@@ -66,6 +68,7 @@ void loop() {
 
     default:
       break;
+    }
   }
 
   { PROF_SCOPE(encoder); encoderLoop(motorState()==MOTOR_STOPPED); }
@@ -74,5 +77,5 @@ void loop() {
   webLoop();
   PROF_HEAP();
 
-  yield();
+  { PROF_SCOPE(system_yield); yield(); }
 }

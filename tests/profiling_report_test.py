@@ -83,3 +83,11 @@ with tempfile.TemporaryDirectory() as folder:
     assert "2 successful samples / 6 attempts" in (session / "report.html").read_text(encoding="utf-8")
     assert len((session / "samples.csv").read_text(encoding="utf-8").splitlines()) == 7
 print("Profiling interrupted HTTP response recovery OK")
+
+# Optional detailed metrics appear in reports without breaking old snapshots.
+with tempfile.TemporaryDirectory() as folder:
+    detailed=sample(200,4,60)
+    detailed["metrics"]["http_status_send"]={"count":1,"total_us":1000,"max_us":1000,"buckets":[0,1,0,0,0,0,0,0]}
+    collector.report(Path(folder),[{"elapsed_s":0,"request_ms":1,"data":detailed}],"details","http://example.invalid")
+    assert "Status response send maximum since boot" in (Path(folder)/"report.html").read_text(encoding="utf-8")
+    assert "http_status_send_max_us" in (Path(folder)/"samples.csv").read_text(encoding="utf-8")
