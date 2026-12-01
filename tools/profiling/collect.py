@@ -110,7 +110,7 @@ def report(folder, records, label, url):
         ("http_status_mean_us", "Status handler mean between samples", "us"),
         ("request_ms", "Collector HTTP round trip (including errors)", "ms")])
     # Optional metrics are additive; old schema-1 snapshots remain readable.
-    for name, label in [
+    for name, metric_label in [
         ("http_status_snapshot", "Status snapshot"),
         ("http_status_json", "Status JSON construction"),
         ("http_status_send", "Status response send"),
@@ -121,8 +121,8 @@ def report(folder, records, label, url):
         ("time_event", "NTP event logging"),
     ]:
         if name in last.get("metrics", {}):
-            charts += chart(rows, name + "_max_us", label + " maximum since boot", "us")
-            charts += chart(rows, name + "_mean_us", label + " mean between samples", "us")
+            charts += chart(rows, name + "_max_us", metric_label + " maximum since boot", "us")
+            charts += chart(rows, name + "_mean_us", metric_label + " mean between samples", "us")
     page = f"""<!doctype html><html lang="en"><meta charset="utf-8"><title>LuchClock profiling</title>
 <style>body{{font:15px system-ui,sans-serif;max-width:1000px;margin:32px auto;padding:0 16px;color:#17212b;background:#f7f8fa}}
 section{{background:white;border:1px solid #d9dfe5;padding:16px;margin:16px 0}}h2{{font-size:18px}}
