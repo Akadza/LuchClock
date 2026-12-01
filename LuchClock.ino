@@ -21,6 +21,7 @@ void setup() {
   Serial.println("==================");
   Serial.println("LuchClock v" FIRMWARE_VERSION);
   Serial.println("==================");
+  profiling::printBootDiagnostics();
 
   settingsSetup(); // Загрузка параметров из EEPROM.
   calibrationSetup(); // Загрузка сохранённого смещения энкодера.

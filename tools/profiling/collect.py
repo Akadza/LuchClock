@@ -23,9 +23,31 @@ def read_snapshot(url, timeout):
     return data
 
 
+def is_new_boot(previous, current):
+    """Detect an observed counter reset, including across failed requests."""
+    if not previous or not current:
+        return False
+    if current["uptime_ms"] < previous["uptime_ms"]:
+        return True
+    a = previous["metrics"].get("loop")
+    b = current["metrics"].get("loop")
+    return bool(a and b and b["count"] < a["count"])
+
+
+def boot_sessions(records):
+    previous = None
+    for record in records:
+        data = record.get("data")
+        if not data:
+            continue
+        if previous is None or is_new_boot(previous, data):
+            yield record
+        previous = data
+
+
 def metric_delta(previous, current, name):
     """Mean of newly observed measurements; do not subtract across a reset."""
-    if not previous or not current or current["uptime_ms"] < previous["uptime_ms"]:
+    if not previous or not current or is_new_boot(previous, current):
         return None
     a, b = previous["metrics"].get(name), current["metrics"].get(name)
     if not a or not b:
@@ -44,6 +66,9 @@ def flatten(records):
             for key in ("uptime_ms", "heap_free", "heap_min", "heap_max_block",
                         "heap_min_block", "heap_fragmentation", "heap_fragmentation_max"):
                 row[key] = data.get(key)
+            for key in ("reset_code", "reset_reason", "reset_info", "wifi_rssi_dbm"):
+                if key in data:
+                    row[key] = data[key]
             for name, stats in data["metrics"].items():
                 row[name + "_count"] = stats["count"]
                 row[name + "_max_us"] = stats["max_us"]
@@ -61,9 +86,14 @@ def chart(rows, key, label, unit):
     if not valid:
         return f"<section><h2>{title}</h2><p>No measurements.</p></section>"
     x_max = max(1, max(x for x, _ in points))
-    y_max = max(1, max(y for _, y in valid))
+    observed_min = min(y for _, y in valid)
+    observed_max = max(y for _, y in valid)
+    y_min = min(0, observed_min)
+    y_max = max(0, observed_max)
+    if y_max == y_min:
+        y_max = y_min + 1
     def xy(x, y):
-        return 64 + 690*x/x_max, 178 - 145*y/y_max
+        return 64 + 690*x/x_max, 178 - 145*(y-y_min)/(y_max-y_min)
     segments, segment = [], []
     for x, y in points:
         if not isinstance(y, (int, float)):
@@ -82,9 +112,9 @@ def chart(rows, key, label, unit):
     return (f'<section><h2>{title}</h2><svg viewBox="0 0 780 210" role="img" aria-label="{title}">'
             '<path d="M64 25V178H754" fill="none" stroke="#8b929b"/>'
             f'<text x="60" y="23" text-anchor="end">{y_max:.1f}</text>'
-            '<text x="60" y="178" text-anchor="end">0</text>'
+            f'<text x="60" y="178" text-anchor="end">{y_min:.1f}</text>'
             f'<text x="64" y="200">0 s</text><text x="754" y="200" text-anchor="end">{x_max:.1f} s</text>'
-            f'{paths}</svg><p>Peak observed: {y_max if y_max!=1 else max(y for _,y in valid):.2f} {html.escape(unit)}</p></section>')
+            f'{paths}</svg><p>Observed range: {observed_min:.2f} to {observed_max:.2f} {html.escape(unit)}</p></section>')
 
 
 def report(folder, records, label, url):
@@ -123,6 +153,22 @@ def report(folder, records, label, url):
         if name in last.get("metrics", {}):
             charts += chart(rows, name + "_max_us", metric_label + " maximum since boot", "us")
             charts += chart(rows, name + "_mean_us", metric_label + " mean between samples", "us")
+    if any("wifi_rssi_dbm" in row for row in rows):
+        charts += chart(rows, "wifi_rssi_dbm", "Wi-Fi RSSI", "dBm")
+    boots = list(boot_sessions(records))
+    boot_rows = []
+    for record in boots:
+        data = record["data"]
+        values = [record["elapsed_s"], data["uptime_ms"], data.get("reset_code", "unknown"),
+                  data.get("reset_reason", "unknown"), data.get("reset_info", "unknown")]
+        boot_rows.append("<tr>" + "".join("<td>" + html.escape(str(v)) + "</td>" for v in values) + "</tr>")
+    boot_summary = (f"<section><h2>Observed boot sessions: {len(boots)}</h2>"
+                    "<p>First row is the initial observed boot, not a reset during the test. "
+                    "Later rows indicate a detected uptime or loop counter reset; elapsed time is the first successful sample, not the exact reset time. "
+                    "Unobserved resets and timer wrap may limit detection.</p>"
+                    "<table><thead><tr><th>Elapsed (s)</th><th>Uptime (ms)</th><th>Reset code</th>"
+                    "<th>Reset reason</th><th>Reset info</th></tr></thead><tbody>"
+                    + "".join(boot_rows) + "</tbody></table></section>")
     page = f"""<!doctype html><html lang="en"><meta charset="utf-8"><title>LuchClock profiling</title>
 <style>body{{font:15px system-ui,sans-serif;max-width:1000px;margin:32px auto;padding:0 16px;color:#17212b;background:#f7f8fa}}
 section{{background:white;border:1px solid #d9dfe5;padding:16px;margin:16px 0}}h2{{font-size:18px}}
@@ -132,7 +178,7 @@ td,th{{text-align:left;padding:7px;border-bottom:1px solid #ddd}}code{{overflow-
 <p>{len(good)} successful samples / {len(records)} attempts. No interpolation across missing samples.
 Maxima and final table are cumulative since boot, not per-session peaks. Heap sampled approximately once per second.
 Profiling itself adds overhead. A reboot or timer wrap breaks the cumulative series; compare separate boot sessions.</p>
-{charts}<section><h2>Final successful snapshot (microseconds)</h2>
+{boot_summary}{charts}<section><h2>Final successful snapshot (microseconds)</h2>
 <p>Histogram upper bounds: {html.escape(str(last.get('bounds_us',[])))}; final bucket is overflow.</p>
 <table><thead><tr><th>Metric</th><th>Count</th><th>Mean</th><th>Max</th><th>Histogram counts</th></tr></thead>
 <tbody>{''.join(summary)}</tbody></table></section></html>"""

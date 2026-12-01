@@ -1,5 +1,6 @@
 #pragma once
 #include "../../config.h"
+namespace profiling { void printBootDiagnostics(); }
 #if PROFILING_ENABLED
 #include <Arduino.h>
 #include "profile_stats.h"

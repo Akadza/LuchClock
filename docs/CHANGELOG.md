@@ -169,3 +169,7 @@ c88fcc4 firmware 46624603861 success normal/profile; 0414d7a host 46624810546 su
 ## 2026-12-01 — RED диагностики самопроизвольного сброса
 
 P03-opt FAIL: reboot без ручного вмешательства, причина неизвестна. Зафиксированы результаты в 09-performance.md. Добавлен тест отчёта reset/RSSI и границ загрузок; прошивка неизменна. CI ожидается.
+
+## 2026-12-01 — диагностика reset и RSSI
+
+Serial при старте: SDK reset code/reason/info; профиль schema 1 дополнен этими полями и signed RSSI (null при отключении). HTML выделяет наблюдаемые загрузки, CSV/JSONL сохраняют данные. Нет записи EEPROM/RTC, нет изменений watchdog/HTTP/управления. RED 17dffcd, GREEN CI ожидается. Повтор P03-reset по 09-performance.md.
