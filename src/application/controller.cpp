@@ -4,7 +4,12 @@
 #include "hardware.h"
 enum class ClockMode { Off, Manual, Auto };
 static ClockMode currentMode=ClockMode::Off;
-bool controllerIsOff(){return currentMode==ClockMode::Off;}
+// The controller is the sole owner of mode; publish derived policies at every transition.
+static void applyMode(ClockMode mode){
+  currentMode=mode;
+  encoder().setObservationPolicy(mode==ClockMode::Off?ObservationPolicy::Free:ObservationPolicy::Strict);
+  motor().motorSetAutoMode(mode==ClockMode::Auto);
+}
 static const char* modeText(){switch(currentMode){case ClockMode::Manual:return "manual";case ClockMode::Auto:return "auto";default:return "off";}}
 static unsigned long modeChangedAt = 0;
 static bool modeTransition = false;
@@ -102,8 +107,7 @@ public:
     return {ResultCode::Blocked,"Сначала сбросьте аварию в выключенном режиме"};
   }
   if (mode == "off") {
-    motor().motorStop();currentMode=ClockMode::Off;autoReady=false;modeTransition=false;
-    motor().motorSetAutoMode(false);
+    motor().motorStop();applyMode(ClockMode::Off);autoReady=false;modeTransition=false;
     eventAdd("Режим выключен",EventCode::MODE_OFF,EventLevel::Info);
   } else if (mode == "manual") {
     // Запрет переключения во время защитной паузы действует и на API.
@@ -112,8 +116,7 @@ public:
     }
     if (currentMode!=ClockMode::Manual) {
       motor().motorStop();
-      currentMode=ClockMode::Manual;
-      motor().motorSetAutoMode(false);
+      applyMode(ClockMode::Manual);
       autoReady = false;
       modeTransition = true;
       modeChangedAt = millis();
@@ -126,8 +129,7 @@ public:
     }
     if (currentMode!=ClockMode::Auto) {
       motor().motorStop();
-      currentMode=ClockMode::Auto;
-      motor().motorSetAutoMode(true);
+      applyMode(ClockMode::Auto);
       autoReady = false;
       modeTransition = true;
       modeChangedAt = millis();
@@ -192,8 +194,7 @@ return {ResultCode::Ok,""};}
 static Controller instance;
 IController& controller(){return instance;}
 void controllerSetup(){
-  currentMode=ClockMode::Off;
-  motor().motorSetAutoMode(false);
+  applyMode(ClockMode::Off);
   modeTransition = false;
   autoReady = false;
   eventReset();
@@ -211,8 +212,8 @@ void controllerLoop(){
   if (!encoderNowValid && currentMode!=ClockMode::Off) {
     // При потере датчика во время движения motorLoop уже фиксирует аварию.
     // Режим OFF сохраняет аварийную блокировку до ручного сброса.
-    motor().motorStop();currentMode=ClockMode::Off;autoReady=false;
-    modeTransition=false;motor().motorSetAutoMode(false);
+    motor().motorStop();applyMode(ClockMode::Off);autoReady=false;
+    modeTransition=false;
     eventAdd("Энкодер недоступен: переход в Выключен",EventCode::ENCODER_UNAVAILABLE,EventLevel::Warning);
   }
   const bool fault=motor().motorAutoFault();
@@ -223,8 +224,8 @@ void controllerLoop(){
       "Критическая ошибка: привод заблокирован", reason=="no_motion"?EventCode::NO_MOTION:reason=="encoder_lost"?EventCode::ENCODER_LOST:EventCode::MOTOR_FAULT,EventLevel::Critical);
   }
   if(fault && currentMode!=ClockMode::Off){
-    motor().motorStop();currentMode=ClockMode::Off;autoReady=false;
-    modeTransition=false;motor().motorSetAutoMode(false);
+    motor().motorStop();applyMode(ClockMode::Off);autoReady=false;
+    modeTransition=false;
     eventAdd("Аварийный переход в Выключен",EventCode::FAULT_MODE_OFF,EventLevel::Critical);
   }
   previousAutoFault=fault;

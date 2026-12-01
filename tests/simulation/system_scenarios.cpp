@@ -56,6 +56,7 @@ static unsigned eventCountFor(EventCode code,EventLevel level){
 }
 class Encoder final:public IEncoder {
 public:
+ void setObservationPolicy(ObservationPolicy policy) override{::encoderSetObservationPolicy(policy);}
  bool encoderConnected() override{return ::encoderConnected();}
  bool encoderValid() override{return ::encoderValid();}
  bool encoderHealthy() override{return ::encoderHealthy();}
@@ -122,7 +123,7 @@ public:
  bool timeAllowed(uint8_t& m) override{return calibrationTimeAllowed(m);}
 };
 ICalibration& calibration(){static Calibration c;return c;}
-static void tick(uint32_t ms=25){virtualMs+=ms;nowMs+=ms;timeLoop();encoderLoop();motorLoop();controllerLoop();}
+static void tick(uint32_t ms=25){virtualMs+=ms;nowMs+=ms;timeLoop();encoderLoop(motorState()==MOTOR_STOPPED);motorLoop();controllerLoop();}
 static void ticks(unsigned n){while(n--)tick();}
 static void hold(unsigned ms){while(ms>=25){tick();ms-=25;}if(ms)tick(ms);}
 static bool ok(CommandResult r){return r.code==ResultCode::Ok;}
@@ -384,6 +385,19 @@ int main(){
  }
  const uint32_t fullRevision=eventRevision();eventReset();
  CHECK(eventRevision()==fullRevision+1 && eventSize()==0);
+ scenario("S26 observation policy handoff preserves hour and blocks early motion");
+ boot(10);CHECK(ok(controller().setClockHour(4)));const uint32_t beforePolicy=encoderClockPosition();
+ CHECK(ok(controller().setMode("manual")));
+ CHECK(!encoderHealthy() && !controller().state().canForward && output==LOW);
+ CHECK(!ok(controller().command("forward")));
+ tick();CHECK(encoderHealthy() && encoderClockPosition()==beforePolicy);
+ hold(1000);CHECK(controller().state().canForward);
+ CHECK(ok(controller().setMode("off")));CHECK(encoderHealthy() && encoderClockPosition()==beforePolicy);
+ hold(100);syncAt(12,0,0);
+ CHECK(ok(controller().setMode("auto")));CHECK(!encoderHealthy() && !controller().state().autoReady);
+ hold(1000);CHECK(encoderHealthy() && controller().state().autoReady && encoderClockPosition()==beforePolicy && output==LOW);
+ CHECK(ok(controller().setMode("off")));CHECK(encoderHealthy());
+ position(9);ticks(2);CHECK(encoderHealthy() && !encoderHourKnown() && output==LOW);
  scenario("M01 AS5600 discovery, 12-bit values and 12-hour wrap");
  CHECK(ok(controller().setMode("off")));motorSetup();Wire.connected=false;Wire.asConnected=true;
  Wire.status=0x20;Wire.angle=4093;settingsSetup();calibrationSetup();encoderSetup();timeSetup();controllerSetup();hold(100);

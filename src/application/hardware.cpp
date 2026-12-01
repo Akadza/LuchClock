@@ -8,6 +8,7 @@
 #include "../network/time_manager.h"
 class EncoderAdapter final: public IEncoder {
 public:
+ void setObservationPolicy(ObservationPolicy policy) override {::encoderSetObservationPolicy(policy);}
  bool encoderConnected() override {return ::encoderConnected();}
  bool encoderValid() override {return ::encoderValid();}
  bool encoderHealthy() override {return ::encoderHealthy();}

@@ -1,9 +1,11 @@
 #pragma once
 #include <Arduino.h>
 #include "../motor/motor_controller.h"
+#include "../encoder/observation_policy.h"
 class IEncoder {
 public:
  virtual ~IEncoder()=default;
+ virtual void setObservationPolicy(ObservationPolicy policy)=0;
  virtual bool encoderConnected()=0;
  virtual bool encoderValid()=0;
  virtual bool encoderHealthy()=0;

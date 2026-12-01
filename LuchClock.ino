@@ -68,7 +68,7 @@ void loop() {
       break;
   }
 
-  { PROF_SCOPE(encoder); encoderLoop(); }
+  { PROF_SCOPE(encoder); encoderLoop(motorState()==MOTOR_STOPPED); }
   { PROF_SCOPE(motor); PROF_GAP(motor_gap); motorLoop(); }
   { PROF_SCOPE(controller); controllerLoop(); }
   webLoop();

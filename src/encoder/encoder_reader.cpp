@@ -4,8 +4,6 @@
 #include "movement_filter.h"
 #include "clock_tracker.h"
 #include "../system_settings.h"
-#include "../application/hardware.h"
-#include "../application/controller.h"
 #include "../application/event_logger.h"
 #include <Wire.h>
 #include <pgmspace.h>
@@ -37,6 +35,8 @@ static position_math::MovementFilter filter(0, DEFAULT_ENCODER_RATE, DEFAULT_ENC
 static position_math::ClockTracker tracker(0);
 static bool initialized = false;
 static bool activeFree = true;
+static ObservationPolicy requestedPolicy=ObservationPolicy::Free;
+void encoderSetObservationPolicy(ObservationPolicy policy){requestedPolicy=policy;}
 static uint32_t activeStableSamples = 0;
 static bool previousHealthy = false;
 static uint8_t gapRecoveryRemaining = 0;
@@ -105,12 +105,13 @@ static void encoderFindDevice() {
   Serial.printf("[ENCODER] %s address: 0x%02X\n",sensorType,encoderAddress);
 }
 void encoderSetup() {
+  requestedPolicy=ObservationPolicy::Free;
   lockedResolution=0;
   Wire.begin(4, 5); // NodeMCU D2=SDA, D1=SCL.
   Wire.setClock(100000);
   encoderFindDevice();
 }
-void encoderLoop() {
+void encoderLoop(bool motorStopped) {
   const unsigned long now = millis();
   if (!encoderAddress) {
     if (now - encoderLastProbe >= DEFAULT_ENCODER_PROBE_MS) {
@@ -130,9 +131,9 @@ void encoderLoop() {
   }
   const bool delayed = initialized && elapsed >= DEFAULT_ENCODER_POLL_GAP_MS;
   if (delayed && (elapsed >= DEFAULT_ENCODER_IDLE_GAP_MS || gapRecoveryRemaining ||
-                  !filter.healthy() || motor().motorState()!=MOTOR_STOPPED)) {
+                  !filter.healthy() || !motorStopped)) {
     Serial.printf("[ENCODER] Observation interrupted: poll gap=%lu ms, motor=%s\n",
-                  (unsigned long)elapsed,motor().motorStateText());
+                  (unsigned long)elapsed,motorStopped?"stopped":"not stopped");
     loseObservation();
     return;
   }
@@ -195,7 +196,7 @@ void encoderLoop() {
     if(!gapRecoveryRemaining)Serial.println(F("[ENCODER] Poll gap recovered; hour preserved"));
     return;
   }
-  const bool freeObservation=controllerIsOff();
+  const bool freeObservation=requestedPolicy==ObservationPolicy::Free;
   if (initialized && activeFree!=freeObservation) {
     // Never discard an unresolved anomaly or carry a movement budget across policies.
     if (!filter.healthy()) { loseObservation(); return; }
@@ -242,7 +243,7 @@ void encoderLoop() {
 
 bool encoderConnected() { return encoderAddress != 0; }
 bool encoderValid() { return encoderAddress && encoderPosition >= 0; }
-bool encoderHealthy() { return encoderValid() && filter.healthy() && (!activeFree || controllerIsOff()) && !gapRecoveryRemaining && uint32_t(millis()-encoderLastRead)<DEFAULT_ENCODER_POLL_GAP_MS; }
+bool encoderHealthy() { return encoderValid() && filter.healthy() && (!activeFree || requestedPolicy==ObservationPolicy::Free) && !gapRecoveryRemaining && uint32_t(millis()-encoderLastRead)<DEFAULT_ENCODER_POLL_GAP_MS; }
 bool encoderHourKnown() { return encoderValid() && tracker.known(); }
 int encoderClockHour() { return encoderHourKnown() ? int(tracker.position() / 65536UL) : -1; }
 uint32_t encoderClockPosition() { return encoderHourKnown() ? tracker.position() : 0; }

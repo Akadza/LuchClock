@@ -1,5 +1,6 @@
 #pragma once
 #include <Arduino.h>
+#include "observation_policy.h"
 
 // Shared encoder state: implementation lives in encoder_reader.cpp.
 uint8_t encoderAddressValue();
@@ -12,7 +13,8 @@ int32_t encoderConfirmedAngle(); // 0..65535, -1 при недостоверно
 int16_t encoderCalibratedPosition(); // Рабочая позиция стрелки.
 
 void encoderSetup();
-void encoderLoop();
+void encoderLoop(bool motorStopped);
+void encoderSetObservationPolicy(ObservationPolicy policy);
 bool encoderConnected();
 bool encoderValid();
 bool encoderHealthy();

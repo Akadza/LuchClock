@@ -28,6 +28,7 @@ void eventAdd(const String&,EventCode,EventLevel){}
 void eventReset(){}
 class Encoder final:public IEncoder {
 public:
+ void setObservationPolicy(ObservationPolicy policy) override{::encoderSetObservationPolicy(policy);}
  bool encoderConnected() override{return ::encoderConnected();}
  bool encoderValid() override{return ::encoderValid();}
  bool encoderHealthy() override{return ::encoderHealthy();}
@@ -90,7 +91,7 @@ public:
  bool timeAllowed(uint8_t& m) override{m=0;return fresh;}
 };
 ICalibration& calibration(){static Calibration c;return c;}
-static void tick(uint32_t ms=25){nowMs+=ms;encoderLoop();motorLoop();controllerLoop();}
+static void tick(uint32_t ms=25){nowMs+=ms;encoderLoop(motorState()==MOTOR_STOPPED);motorLoop();controllerLoop();}
 static void ticks(unsigned n){while(n--)tick();}
 static bool ok(CommandResult r){return r.code==ResultCode::Ok;}
 int main(){
