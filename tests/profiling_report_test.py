@@ -28,3 +28,58 @@ with tempfile.TemporaryDirectory() as folder:
     collector.report(path, [], "empty", "http://example.invalid")
     assert "0 successful samples" in (path / "report.html").read_text()
 print("Profiling report tests OK")
+
+# Exercise the real collector loop and HTTPResponse.read(), not just report().
+import io
+import json
+import http.client
+from unittest.mock import patch
+
+class FakeSocket:
+    def __init__(self, payload):
+        self.payload = payload
+
+    def makefile(self, *args, **kwargs):
+        return io.BytesIO(self.payload)
+
+def response(body, declared_length=None):
+    length = len(body) if declared_length is None else declared_length
+    header = f"HTTP/1.1 200 OK\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n".encode("ascii")
+    result = http.client.HTTPResponse(FakeSocket(header + body))
+    result.begin()
+    return result
+
+with tempfile.TemporaryDirectory() as folder:
+    clock = [0.0]
+    def sleep(seconds):
+        clock[0] += seconds
+
+    replies = [
+        response(json.dumps(a).encode()),
+        response(b"x" * 955, 2000),
+        TimeoutError("timed out"),
+        response(b'{"schema":'),
+        response(b'[]'),
+        response(json.dumps(b).encode()),
+    ]
+    with patch.object(collector, "ROOT", Path(folder)), \
+         patch.object(collector, "urlopen", side_effect=replies) as fetch, \
+         patch.object(collector.time, "monotonic", side_effect=lambda: clock[0]), \
+         patch.object(collector.time, "sleep", side_effect=sleep), \
+         patch("sys.argv", ["collect.py", "127.0.0.1", "--duration", "6", "--interval", "1"]):
+        assert collector.main() == 0
+    assert fetch.call_count == 6
+    session, = Path(folder).iterdir()
+    saved = [json.loads(line) for line in (session / "samples.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert len(saved) == 6
+    assert saved[0]["data"] == a and saved[-1]["data"] == b
+    assert "IncompleteRead" in saved[1]["error"]
+    assert "955 bytes read, 1045 more expected" in saved[1]["error"]
+    assert "TimeoutError" in saved[2]["error"]
+    assert "JSONDecodeError" in saved[3]["error"]
+    assert "ValueError" in saved[4]["error"]
+    assert all("data" not in row for row in saved[1:5])
+    assert [row["elapsed_s"] for row in saved] == list(range(6))
+    assert "2 successful samples / 6 attempts" in (session / "report.html").read_text(encoding="utf-8")
+    assert len((session / "samples.csv").read_text(encoding="utf-8").splitlines()) == 7
+print("Profiling interrupted HTTP response recovery OK")
