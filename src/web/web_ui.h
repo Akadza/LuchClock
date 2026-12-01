@@ -887,7 +887,7 @@ async function resetFault(){
 }
 
 refresh();
-setInterval(()=>{if(!modeRequestPending && !commandPending && !settingsBusy && !calibrationBusy)refresh();}, 400);
+setInterval(()=>{if(!modeRequestPending && !commandPending && !settingsBusy && !calibrationBusy)refresh();}, 1000);
 setInterval(() => {
   tickClock();
   if (!lastStatus) return;

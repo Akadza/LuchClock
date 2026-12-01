@@ -83,3 +83,5 @@ RED S27 20b17b3 / 46623932588: отказ timeReads==readsBefore, предыду
 RED: тест реального wifiLoop с fake WiFi и millis, проверка 250 мс, reconnect, connected, rollover; JS тест реального стартового таймера 1000 мс, начальный refresh и блокировки при командах. CI ожидается.
 
 RED 12a45dd / 46624209753: компилятор остановился на -Werror=misleading-indentation в новом тесте, не функциональный RED. Исправлены скобки теста; повтор CI ожидается.
+
+S27 GREEN 82ceed2 / host 46624072454 и firmware 46624072267 success. Wi-Fi RED e2c2865 / 46624341267: assertion WiFi.reads==reads, предыдущие сценарии success. Реализован gate 250 мс и UI 1000 мс; новый CI ожидается. JS тест таймера не достигнут на RED из-за Wi-Fi отказа.

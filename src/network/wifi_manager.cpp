@@ -6,6 +6,8 @@
 #include "wifi_manager.h"
 #include "../system_settings.h"
 
+static constexpr uint32_t wifiPollMs = 250;
+static uint32_t lastPoll = 0;
 static unsigned long lastReconnectAttempt = 0;
 static unsigned long lastDiagnostic = 0;
 static bool wasConnected = false;
@@ -80,11 +82,16 @@ void wifiSetup() {
 
   lastReconnectAttempt = millis();
   lastDiagnostic = millis();
+  lastPoll = uint32_t(millis()) - wifiPollMs;
+  wasConnected = false;
 
   printWifiDiagnostics();
 }
 
 void wifiLoop() {
+  const uint32_t now = millis();
+  if (uint32_t(now-lastPoll) < wifiPollMs) return;
+  lastPoll = now;
   bool connected = (WiFi.status() == WL_CONNECTED);
 
   if (connected != wasConnected) {
@@ -102,7 +109,7 @@ void wifiLoop() {
   }
 
   if (!connected &&
-      millis() - lastReconnectAttempt >= settingsCurrent().wifiReconnectMs) {
+      uint32_t(millis() - lastReconnectAttempt) >= settingsCurrent().wifiReconnectMs) {
 
     lastReconnectAttempt = millis();
 
@@ -113,7 +120,7 @@ void wifiLoop() {
   // Подробная диагностика каждые 15 секунд,
   // только пока соединение отсутствует.
   if (!connected &&
-      millis() - lastDiagnostic >= DEFAULT_WIFI_DIAGNOSTIC_MS) {
+      uint32_t(millis() - lastDiagnostic) >= DEFAULT_WIFI_DIAGNOSTIC_MS) {
 
     lastDiagnostic = millis();
     printWifiDiagnostics();
