@@ -401,7 +401,9 @@ let currentMode = '';
 let modeRequestPending = false;
 let lastLogSignature = '';
 let refreshPending = false;
-let logPending=false;
+let lastLogRevision=null;
+let lastLogAt=-Infinity;
+let logRetryAt=0;
 let settingsLoading=false;
 let commandPending = false;
 let lastMotorState = 'stopped';
@@ -506,11 +508,8 @@ function renderStatus(s) {
   if(s.encoder_type==='as5600')$('sensorDetail').textContent += ' · '+(magnetLabels[s.encoder_magnet_state]||'Нет данных');
 
   text('uptime', formatUptime(s.uptime_seconds));
-  const newlyFaulted=!!s.auto_fault && !(lastStatus && lastStatus.auto_fault);
-  const hourLost=lastStatus?.clock_hour_known===true && s.clock_hour_known===false;
   lastStatus = s;
   lastStatusAt = performance.now();
-  if(newlyFaulted || hourLost)loadLog();
   statusKnown = true;
   updateSettingsButtons();
   const motorLabels = {stopped:'Остановлен',forward:'Вперёд',reverse:'Назад',waiting:'Остановка · защитная пауза',fault:'Ошибка привода'};
@@ -629,7 +628,13 @@ async function refresh() {
     if (!response.ok) throw Error('HTTP ' + response.status);
     const data = await response.json();
     statusFailures = 0;
+    // The RAM journal restarts with the controller; do not trust a coincident revision.
+    if(lastStatus && data.uptime_seconds<lastStatus.uptime_seconds)lastLogRevision=null;
     renderStatus(data);
+    // Keep status and journal GETs sequential; acknowledge only a successful events response.
+    const now=performance.now();
+    if(!settingsLoading && now>=logRetryAt &&
+       (data.event_revision!==lastLogRevision || now-lastLogAt>=10000))await loadLog();
   } catch (e) {
     statusFailures++;
     if (statusFailures >= 3) {
@@ -676,7 +681,6 @@ async function setMode(mode) {
   $('manualBtn').disabled = true;
   try {
     await post('/api/mode?value=' + mode);
-    loadLog();
   } catch (e) {
     showMode(previous);
     alert(e.message);
@@ -716,24 +720,21 @@ async function sendMotorCommand(action) {
 }
 
 async function loadLog() {
-  if(logPending || settingsLoading)return;
-  logPending=true;
   try {
     const response = await request('/api/events', {cache:'no-store'});
     if (!response.ok) throw Error();
     const data = await response.json();
+    if(!Array.isArray(data.events))throw Error('Invalid event list');
     const signature = JSON.stringify(data.events);
-    if (signature === lastLogSignature) return;
-    lastLogSignature = signature;
-    const container = $('log');
-    container.replaceChildren();
-    if (!data.events.length) {
-      const el = document.createElement('small');
-      el.textContent = 'Событий пока нет';
-      container.appendChild(el);
-      return;
-    }
-    for (const event of data.events) {
+    if(signature!==lastLogSignature){
+      const container = $('log');
+      container.replaceChildren();
+      if (!data.events.length) {
+        const el = document.createElement('small');
+        el.textContent = 'Событий пока нет';
+        container.appendChild(el);
+      }
+      for (const event of data.events) {
       const warning=event.level==='warning';
       const critical=event.level==='critical';
       const item = document.createElement('div');
@@ -750,12 +751,19 @@ async function loadLog() {
       when.className = 'when';
       when.textContent = event.time;
       item.append(title, when);
-      container.appendChild(item);
+        container.appendChild(item);
+      }
+      lastLogSignature=signature;
     }
+    lastLogRevision=data.event_revision;
+    lastLogAt=performance.now();
+    logRetryAt=0;
   } catch (e) {
     lastLogSignature='';
+    lastLogRevision=null;
+    logRetryAt=performance.now()+1000;
     text('log', 'Не удалось получить журнал');
-  } finally {logPending=false;}
+  }
 }
 
 
@@ -838,7 +846,7 @@ async function submitSettings(operation){
     if(!response.ok)throw Error(await errorMessage(response));
     appliedSettings=currentSettings();
     savedSettings=operation==='save';
-    await refresh();loadLog();
+    await refresh();
     await loadSettings();
     text('settingsMessage',operation==='save'?'Настройки сохранены':'Применено временно');
   }catch(e){text('settingsMessage','Ошибка: '+e.message)}
@@ -854,7 +862,6 @@ async function runCalibration(){
     if(!response.ok)throw Error(await errorMessage(response));
     text('calibrationBtn','Откалибровано');
     text('calibrationMessage','');
-    loadLog();
   }catch(e){text('calibrationMessage',e.message)}
   finally{calibrationBusy=false;await refresh();updateSettingsButtons();updateManualButtons(lastMotorState,lastMotorWait);}
 }
@@ -870,17 +877,16 @@ async function setClockHour(){
     await post('/api/clock-hour?hour='+hour);
     clockHourDraft=false;
     text('clockHourMessage','Час задан');
-    await refresh();loadLog();
+    await refresh();
   }catch(e){text('clockHourMessage',e.message)}
   finally{commandPending=false;await refresh();updateManualButtons(lastMotorState,lastMotorWait);updateSettingsButtons()}
 }
 async function resetFault(){
-  try{await post('/api/reset-fault');await refresh();loadLog()}
+  try{await post('/api/reset-fault');await refresh()}
   catch(e){alert(e.message)}
 }
 
 refresh();
-loadLog();
 setInterval(()=>{if(!modeRequestPending && !commandPending && !settingsBusy && !calibrationBusy)refresh();}, 400);
 setInterval(() => {
   tickClock();
@@ -897,7 +903,6 @@ setInterval(() => {
     else text('commandInfo', 'Переключение режима · пауза ' + (remaining / 1000).toFixed(1) + ' с');
   }
 }, 100);
-setInterval(()=>{if(!refreshPending && !modeRequestPending && !commandPending && !settingsBusy && !calibrationBusy)loadLog();}, 10000);
 </script>
 </body>
 </html>

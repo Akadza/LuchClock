@@ -8,7 +8,7 @@ function node(){return {textContent:'',children:[],classList:{add(){}},append(..
 const root=node();
 const ctx=vm.createContext({
   performance:{now:()=>now},document:{createElement:node},$:()=>root,text:(id,v)=>{root.textContent=v;},
-  refreshPending:false,settingsLoading:false,statusFailures:0,lastStatus:null,logPending:false,lastLogSignature:'',
+  refreshPending:false,settingsLoading:false,statusFailures:0,lastStatus:null,lastLogSignature:'',
   lastLogRevision:null,lastLogAt:-Infinity,logRetryAt:0,
   renderStatus(s){ctx.lastStatus=s;},
   request:async(path)=>{
