@@ -507,9 +507,10 @@ function renderStatus(s) {
 
   text('uptime', formatUptime(s.uptime_seconds));
   const newlyFaulted=!!s.auto_fault && !(lastStatus && lastStatus.auto_fault);
+  const hourLost=lastStatus?.clock_hour_known===true && s.clock_hour_known===false;
   lastStatus = s;
   lastStatusAt = performance.now();
-  if(newlyFaulted)loadLog();
+  if(newlyFaulted || hourLost)loadLog();
   statusKnown = true;
   updateSettingsButtons();
   const motorLabels = {stopped:'Остановлен',forward:'Вперёд',reverse:'Назад',waiting:'Остановка · защитная пауза',fault:'Ошибка привода'};

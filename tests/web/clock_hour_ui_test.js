@@ -48,3 +48,11 @@ render({ntp_recent:false});assert.equal(rendered.diagSummary,'');
 assert.ok(html.includes('Положение стрелок'));
 assert.ok(!html.includes('Время синхронизировано · энкодер:'));
 console.log('Hands display and concise diagnostics OK');
+
+let logRefreshes=0;renderCtx.loadLog=()=>{++logRefreshes;};
+render({clock_hour_known:true});assert.equal(logRefreshes,0);
+render({clock_hour_known:false,clock_hour:-1});assert.equal(logRefreshes,1);
+render({clock_hour_known:false,clock_hour:-1});assert.equal(logRefreshes,1);
+render({clock_hour_known:true});assert.equal(logRefreshes,1);
+render({clock_hour_known:false,clock_hour:-1,auto_fault:true});assert.equal(logRefreshes,2);
+console.log('Hour loss refreshes journal once per observed transition');

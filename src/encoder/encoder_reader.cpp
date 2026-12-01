@@ -5,6 +5,7 @@
 #include "../system_settings.h"
 #include "../application/hardware.h"
 #include "../application/controller.h"
+#include "../application/event_logger.h"
 #include <Wire.h>
 #include <pgmspace.h>
 
@@ -46,7 +47,8 @@ static position_math::MovementFilter newFilter(uint16_t angle) {
 static uint16_t calibratedAngle(uint16_t rawAngle) {
   return position_math::applyOffset(rawAngle, static_cast<uint16_t>(uint32_t(calibrationOffsetFor(resolution)) * (resolution ? 65536UL/resolution : 0)));
 }
-static void loseObservation() {
+static void loseObservation(bool settingsChanged=false) {
+  const bool hourWasKnown=tracker.known();
   if (initialized) Serial.println(F("[ENCODER] Observation lost; hour unknown"));
   filter.invalidate();
   previousHealthy = false;
@@ -56,6 +58,12 @@ static void loseObservation() {
   encoderPosition = -1;
   encoderStableCount = 0;
   encoderCandidate = -1;
+  if (hourWasKnown) {
+    if (settingsChanged)
+      eventAdd("Час сброшен после изменения числа подтверждений",EventCode::CLOCK_HOUR_RESET,EventLevel::Warning);
+    else
+      eventAdd("Потеря достоверности положения стрелок. Задайте час заново",EventCode::CLOCK_HOUR_LOST,EventLevel::Critical);
+  }
 }
 static unsigned long encoderLastRead = 0;
 static unsigned long encoderLastProbe = 0;
@@ -114,7 +122,7 @@ void encoderLoop() {
   encoderLastRead = now;
   if (initialized && activeStableSamples != settingsCurrent().encoderStableSamples) {
     Serial.println(F("[ENCODER] Observation interrupted: confirmation settings changed"));
-    loseObservation();
+    loseObservation(true);
     return;
   }
   const bool delayed = initialized && elapsed >= DEFAULT_ENCODER_POLL_GAP_MS;
@@ -207,8 +215,12 @@ void encoderLoop() {
   const bool accepted=activeFree?filter.updateFree(angle,elapsed):filter.update(angle,elapsed);
   if (accepted) {
     if (activeFree && !filter.lastMovementTrackable()) {
-      if (tracker.known()) Serial.println(F("[ENCODER] OFF adjustment; hour unknown"));
+      const bool hourWasKnown=tracker.known();
       tracker.beginObservation(filter.angle());
+      if (hourWasKnown) {
+        Serial.println(F("[ENCODER] OFF adjustment; hour unknown"));
+        eventAdd("Час сброшен при механической настройке",EventCode::CLOCK_HOUR_RESET,EventLevel::Warning);
+      }
     } else if (!tracker.advance(filter.angle(), filter.lastDelta())) {
       loseObservation();
       return;
