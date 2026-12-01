@@ -78,6 +78,7 @@ void handleStatus() {
   json += F("\"version\":\"" FIRMWARE_VERSION "\",\"api_version\":");
 
   json += String(API_VERSION);
+  json += F(",\"event_revision\":");json += String((unsigned long)eventRevision());
   json += F(",\"wifi\":");
   json += (snapshot.wifi) ? "true" : "false";
 
@@ -190,7 +191,8 @@ void handleEvents() {
   String json;
   json.reserve(100 + eventSize() * 150);
 
-  json += F("{\"events\":[");
+  json += F("{\"event_revision\":");json += String((unsigned long)eventRevision());
+  json += F(",\"events\":[");
 
   for (int i = (int)eventSize() - 1; i >= 0; i--) {
     if (i != (int)eventSize() - 1) {
@@ -312,4 +314,9 @@ void webSetup() {
   Serial.println("[WEB] HTTP server v" FIRMWARE_VERSION " started");
 }
 
-void webLoop(){server.handleClient();}
+void webLoop(){
+  const uint32_t started=millis();
+  server.handleClient();
+  const uint32_t elapsed=uint32_t(millis()-started);
+  if(elapsed>=250)Serial.printf("[TIMING] HTTP handleClient=%lu ms\n",(unsigned long)elapsed);
+}

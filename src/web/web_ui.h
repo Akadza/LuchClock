@@ -295,8 +295,8 @@ body.modal-open{overflow:hidden}
       <div class="time" id="time">--:--:--</div>
     </div>
     <div>
-      <div class="label">Положение энкодера (минуты)</div>
-      <div class="time" id="hands">Нет данных</div>
+      <div class="label">Положение стрелок</div>
+      <div class="time" id="hands">--:--</div>
     </div>
   </div>
   <div class="status-grid" hidden>
@@ -332,7 +332,6 @@ body.modal-open{overflow:hidden}
   <div id="autoPanel" hidden><strong id="autoStatus">Ожидание состояния</strong><span id="modeState">Автоматическое движение пока не реализовано</span><span id="motorStatus" hidden>Остановлен</span>
   <div id="autoProgress" hidden><div id="transitionTrack"><div id="autoBar" style="height:100%;width:100%;background:var(--blue);transition:width .1s linear"></div></div></div></div>
   <div id="manualPanel" hidden>
-    <div class="info" style="max-width:560px;margin:0 auto 12px"><div class="between" style="flex-wrap:wrap"><label for="clockHourSelect">Положение часовой стрелки</label><div style="display:flex;gap:8px"><select id="clockHourSelect" aria-label="Час на циферблате" style="background:var(--raised);color:var(--text);border:1px solid var(--line);padding:8px;border-radius:8px"><option value="0">12</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option></select><button id="setClockHourBtn" onclick="setClockHour()" disabled>Задать час</button></div></div><small id="clockHourState">Час не задан</small></div>
     <div class="controls">
       <button id="backwardBtn" hidden disabled>← Назад</button>
       <button id="stopBtn" class="stop" onclick="sendMotorCommand('stop')">■ Стоп</button>
@@ -367,7 +366,7 @@ body.modal-open{overflow:hidden}
       <div class="value" id="sensorDetail">—</div>
     </div>
     <div class="diag-item">
-      <div class="label">Сырой код / позиция / смещение</div>
+      <div class="label">Сырой код</div>
       <div class="value" id="magnetDetail">—</div>
     </div>
   </div>
@@ -391,7 +390,7 @@ body.modal-open{overflow:hidden}
 <div id="settingsModal" class="settings-overlay" hidden onclick="if(event.target===this)toggleSettings()">
  <section class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
   <div class="between settings-heading"><h2 id="settingsTitle">Настройки контроллера</h2><button type="button" onclick="toggleSettings()" aria-label="Закрыть настройки">✕</button></div>
-  <div class="settings-scroll"><div id="settingsPanel"><div id="settingsFields" class="diag"></div><div class="info">«Применить» — до перезапуска, «Сохранить» — с сохранением после перезапуска. Изменять можно только при остановленном двигателе.</div><div class="calibration-box"><div class="between"><strong>Калибровка энкодера</strong><small id="calibrationState">Проверка...</small></div><p class="calibration-help">Установите минутную стрелку на текущее время NTP. Калибровка сохраняется автоматически. Доступно в выключенном и ручном режимах при остановленном двигателе. Перед сменой минуты кнопка временно блокируется.</p><div class="calibration-actions"><button id="calibrationBtn" class="save-button" onclick="runCalibration()" disabled>Откалибровать</button></div><small id="calibrationMessage"></small></div></div></div>
+  <div class="settings-scroll"><div id="settingsPanel"><div id="settingsFields" class="diag"></div><div class="info">«Применить» — до перезапуска, «Сохранить» — с сохранением после перезапуска. Изменять можно только при остановленном двигателе.</div><div class="calibration-box"><div class="between"><strong>Положение часовой стрелки</strong><small id="clockHourState">Нет свежих данных</small></div><p class="calibration-help">Задайте фактический час на циферблате. Минуты определяются энкодером. Доступно при остановленном приводе в выключенном и ручном режимах. Час хранится в RAM.</p><div class="calibration-actions"><select id="clockHourSelect" aria-label="Час на циферблате" onchange="clockHourDraft=true;updateManualButtons(lastMotorState,lastMotorWait)" disabled style="background:var(--raised);color:var(--text);border:1px solid var(--line);padding:8px;border-radius:8px"><option value="">—</option><option value="0">12</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option></select><button id="setClockHourBtn" class="save-button" onclick="setClockHour()" disabled>Задать час</button></div><small id="clockHourMessage"></small></div><div class="calibration-box"><div class="between"><strong>Калибровка энкодера</strong><small id="calibrationState">Проверка...</small></div><p class="calibration-help">Установите минутную стрелку на текущее время NTP. Калибровка сохраняется автоматически. Доступно в выключенном и ручном режимах при остановленном двигателе. Перед сменой минуты кнопка временно блокируется.</p><div class="calibration-actions"><button id="calibrationBtn" class="save-button" onclick="runCalibration()" disabled>Откалибровать</button></div><small id="calibrationMessage"></small></div></div></div>
   <div class="settings-footer"><small id="settingsMessage"></small><div><button id="applySettingsBtn" onclick="submitSettings('apply')" disabled>Применить</button> <button id="saveSettingsBtn" class="save-button" onclick="submitSettings('save')" disabled>Сохранить</button></div></div>
  </section>
 </div>
@@ -402,13 +401,20 @@ let currentMode = '';
 let modeRequestPending = false;
 let lastLogSignature = '';
 let refreshPending = false;
-let logPending=false;
+let lastLogRevision=null;
+let lastLogAt=-Infinity;
+let logRetryAt=0;
 let settingsLoading=false;
 let commandPending = false;
 let lastMotorState = 'stopped';
 let motorPermissions = {can_forward:false,can_reverse:false,can_stop:true};
 let statusFailures = 0;
 let statusKnown = false;
+let clockHourDraft=false;
+function syncClockHourSelect(s,reset=false){
+  if(reset)clockHourDraft=false;
+  if(!clockHourDraft)$('clockHourSelect').value=s?.clock_hour_known===true && Number.isInteger(s.clock_hour) && s.clock_hour>=0 && s.clock_hour<12?String(s.clock_hour):'';
+}
 let modeSwitchUntil = 0;
 let lastStatusAt = 0;
 let clockBase=0, clockAt=0, clockValid=false;
@@ -443,7 +449,8 @@ function renderStatus(s) {
   if(clockValid){const now=performance.now();const predicted=(clockBase+now-clockAt)%86400000;const delta=((s.clock_ms-predicted+129600000)%86400000)-43200000;if(!clockAt || Math.abs(delta)>250){clockBase=s.clock_ms;clockAt=now;}tickClock();}else{clockAt=0;}
   text('calibrationBtn',s.calibration_current?'Откалибровано':'Откалибровать');
   text('firmwareVersion','v'+s.version);
-  text('clockHourState',s.clock_hour_known?'Час: '+(s.clock_hour===0?12:s.clock_hour)+' · координата: '+s.clock_position:'Час не задан — AUTO заблокирован');
+  text('clockHourState',s.clock_hour_known?'Текущий час: '+(s.clock_hour===0?12:s.clock_hour):'Час не задан');
+  syncClockHourSelect(s);
   text('deviceName',s.device || 'LuchClock1');
   const calAllowed=s.calibration_allowed===true;
   $('calibrationBtn').disabled=!calAllowed || calibrationBusy || settingsBusy;
@@ -487,21 +494,22 @@ function renderStatus(s) {
     }
   }
 
-  // Абсолютный датчик: разрешение сообщает сервер.
-  text('hands', s.encoder_valid ? String(s.encoder_minutes).padStart(2,'0') + ' мин' + (s.encoder_healthy?'':' · последнее') : 'Нет данных');
+  // Physical 12-hour dial; never infer the hour from NTP or an unknown coordinate.
+  const minuteKnown=s.encoder_valid && Number.isInteger(s.encoder_minutes) && s.encoder_minutes>=0 && s.encoder_minutes<60;
+  const hourKnown=minuteKnown && s.clock_hour_known===true && Number.isInteger(s.clock_hour) && s.clock_hour>=0 && s.clock_hour<12;
+  const handsHour=hourKnown?String(s.clock_hour===0?12:s.clock_hour).padStart(2,'0'):'--';
+  text('hands',handsHour+':'+(minuteKnown?String(s.encoder_minutes).padStart(2,'0'):'--'));
 
   text('sensor', s.encoder_connected ? (s.encoder_type==='as5600'?'AS5600':'ACE-128') : (s.encoder_type==='conflict'?'Конфликт датчиков':'Не найден'), 'value ' + (s.encoder_connected ? 'ok' : 'warn'));
   text('sensorDetail', s.encoder_connected ? 'I²C адрес 0x' + Number(s.encoder_address).toString(16).toUpperCase() : 'Нет ответа на I²C (D1/D2)');
   text('magnet', s.encoder_valid ? 'Позиция ' + s.encoder_position + (s.encoder_healthy?'':' · проверка') : 'Нет данных', 'value ' + (s.encoder_healthy ? 'ok' : 'warn'));
   const magnetLabels={ok:'Магнит OK',missing:'Магнит отсутствует',weak:'Слабое поле',strong:'Сильное поле',read_error:'Ошибка чтения',checking:'Проверка'};
-  text('magnetDetail', s.encoder_connected ? 'Код: ' + s.encoder_raw + ' (0x' + Number(s.encoder_raw).toString(16).toUpperCase().padStart(2,'0') + ')' + (s.encoder_valid ? ' · подтверждённая сырая позиция: ' + s.encoder_raw_position + '/' + (s.encoder_resolution-1) + ' · смещение: ' + (s.calibration_signed_offset>0?'+':'') + s.calibration_signed_offset : ' · нет достоверного угла') : 'Датчик не найден');
-  if(s.encoder_type==='as5600')$('magnetDetail').textContent += ' · '+(magnetLabels[s.encoder_magnet_state]||'Нет данных');
+  text('magnetDetail', s.encoder_connected ? (s.encoder_raw>=0?s.encoder_raw:'—') + ' · Позиция: ' + (s.encoder_valid?s.encoder_raw_position+'/'+(s.encoder_resolution-1):'—') + ' · Смещение: ' + (s.calibration_signed_offset>0?'+':'') + s.calibration_signed_offset : 'Датчик не найден');
+  if(s.encoder_type==='as5600')$('sensorDetail').textContent += ' · '+(magnetLabels[s.encoder_magnet_state]||'Нет данных');
 
   text('uptime', formatUptime(s.uptime_seconds));
-  const newlyFaulted=!!s.auto_fault && !(lastStatus && lastStatus.auto_fault);
   lastStatus = s;
   lastStatusAt = performance.now();
-  if(newlyFaulted)loadLog();
   statusKnown = true;
   updateSettingsButtons();
   const motorLabels = {stopped:'Остановлен',forward:'Вперёд',reverse:'Назад',waiting:'Остановка · защитная пауза',fault:'Ошибка привода'};
@@ -541,12 +549,8 @@ function renderStatus(s) {
     text('overall', 'Ожидание NTP', 'pill warn');
   }
 
-  text(
-    'diagSummary',
-    s.ntp_recent
-      ? 'Время синхронизировано · энкодер: ' + (s.encoder_valid ? s.encoder_minutes + ' мин' + (s.encoder_healthy?'':' (последнее)') : 'нет данных')
-      : 'Проверка синхронизации времени'
-  );
+  // NTP and encoder already have their own diagnostic rows.
+  text('diagSummary','');
 }
 
 function showMode(mode) {
@@ -592,7 +596,9 @@ function updateManualButtons(state, remaining) {
   $('stopBtn').disabled = !statusKnown || commandPending || !s?.can_stop;
   $('autoBtn').disabled = !statusKnown || busy || !s?.can_auto || currentMode==='auto';
   $('manualBtn').disabled = !statusKnown || busy || !s?.can_manual;
-  $('setClockHourBtn').disabled = !statusKnown || busy || !s?.can_set_clock_hour;
+  const hourBlocked=!statusKnown || busy || settingsBusy || calibrationBusy || !s?.can_set_clock_hour;
+  $('clockHourSelect').disabled=hourBlocked;
+  $('setClockHourBtn').disabled=hourBlocked || !/^(?:[0-9]|10|11)$/.test($('clockHourSelect').value);
   $('offBtn').disabled = !statusKnown || modeRequestPending || !s?.can_off;
   const reset=$('faultActions').querySelector('button');
   if(reset)reset.disabled=!statusKnown || !s?.can_reset_fault;
@@ -622,7 +628,13 @@ async function refresh() {
     if (!response.ok) throw Error('HTTP ' + response.status);
     const data = await response.json();
     statusFailures = 0;
+    // The RAM journal restarts with the controller; do not trust a coincident revision.
+    if(lastStatus && data.uptime_seconds<lastStatus.uptime_seconds)lastLogRevision=null;
     renderStatus(data);
+    // Keep status and journal GETs sequential; acknowledge only a successful events response.
+    const now=performance.now();
+    if(!settingsLoading && now>=logRetryAt &&
+       (data.event_revision!==lastLogRevision || now-lastLogAt>=10000))await loadLog();
   } catch (e) {
     statusFailures++;
     if (statusFailures >= 3) {
@@ -633,12 +645,13 @@ async function refresh() {
       updateSettingsButtons();
       clockValid=false;clockAt=0;
       text('time','--:--:--');
-      text('hands','Нет данных');
+      text('hands','--:--');
       text('sensor','Нет связи с ESP','value warn');
       text('magnet','Нет данных','value warn');
       text('magnetDetail','Нет свежих данных');
       text('sensorDetail','Нет ответа API');
       text('clockHourState','Нет свежих данных');
+      syncClockHourSelect(null,true);
       text('diagSummary','Нет связи с ESP');
       $('calibrationBtn').disabled=true;
       updateManualButtons(lastMotorState, 0);
@@ -668,7 +681,6 @@ async function setMode(mode) {
   $('manualBtn').disabled = true;
   try {
     await post('/api/mode?value=' + mode);
-    loadLog();
   } catch (e) {
     showMode(previous);
     alert(e.message);
@@ -708,24 +720,21 @@ async function sendMotorCommand(action) {
 }
 
 async function loadLog() {
-  if(logPending || settingsLoading)return;
-  logPending=true;
   try {
     const response = await request('/api/events', {cache:'no-store'});
     if (!response.ok) throw Error();
     const data = await response.json();
+    if(!Array.isArray(data.events))throw Error('Invalid event list');
     const signature = JSON.stringify(data.events);
-    if (signature === lastLogSignature) return;
-    lastLogSignature = signature;
-    const container = $('log');
-    container.replaceChildren();
-    if (!data.events.length) {
-      const el = document.createElement('small');
-      el.textContent = 'Событий пока нет';
-      container.appendChild(el);
-      return;
-    }
-    for (const event of data.events) {
+    if(signature!==lastLogSignature){
+      const container = $('log');
+      container.replaceChildren();
+      if (!data.events.length) {
+        const el = document.createElement('small');
+        el.textContent = 'Событий пока нет';
+        container.appendChild(el);
+      }
+      for (const event of data.events) {
       const warning=event.level==='warning';
       const critical=event.level==='critical';
       const item = document.createElement('div');
@@ -742,12 +751,19 @@ async function loadLog() {
       when.className = 'when';
       when.textContent = event.time;
       item.append(title, when);
-      container.appendChild(item);
+        container.appendChild(item);
+      }
+      lastLogSignature=signature;
     }
+    lastLogRevision=data.event_revision;
+    lastLogAt=performance.now();
+    logRetryAt=0;
   } catch (e) {
     lastLogSignature='';
+    lastLogRevision=null;
+    logRetryAt=performance.now()+1000;
     text('log', 'Не удалось получить журнал');
-  } finally {logPending=false;}
+  }
 }
 
 
@@ -761,15 +777,18 @@ function currentSettings(){const result={};for(const [key] of settingFields)resu
 function updateSettingsButtons(){
   if(!settingsLoaded)return;
   const changed=JSON.stringify(currentSettings())!==JSON.stringify(appliedSettings);
-  const blocked=settingsBusy || !statusKnown || !lastStatus || !lastStatus.settings_allowed;
+  const blocked=settingsBusy || calibrationBusy || commandPending || !statusKnown || !lastStatus || !lastStatus.settings_allowed;
   $('applySettingsBtn').disabled=blocked || !changed;
   $('saveSettingsBtn').disabled=blocked || (!changed && savedSettings);
 }
 function toggleSettings(){
-  if(settingsBusy || calibrationBusy)return;
+  if(settingsBusy || calibrationBusy || commandPending)return;
   const p=$('settingsModal');
   settingsOpenGeneration++;
   text('calibrationMessage','');
+  text('clockHourMessage','');
+  syncClockHourSelect(statusKnown?lastStatus:null,true);
+  updateManualButtons(lastMotorState,lastMotorWait);
   if(p.hidden){
     p.hidden=false;document.body.classList.add('modal-open');
     settingsLoaded=false;
@@ -821,51 +840,53 @@ async function submitSettings(operation){
     args.set(key,String(Math.round(n*scale)));
   }
   args.set('operation',operation);
-  settingsBusy=true;updateSettingsButtons();
+  settingsBusy=true;updateSettingsButtons();updateManualButtons(lastMotorState,lastMotorWait);
   try{
     const response=await request('/api/settings',{method:'POST',body:args});
     if(!response.ok)throw Error(await errorMessage(response));
     appliedSettings=currentSettings();
     savedSettings=operation==='save';
-    await refresh();loadLog();
+    await refresh();
     await loadSettings();
     text('settingsMessage',operation==='save'?'Настройки сохранены':'Применено временно');
   }catch(e){text('settingsMessage','Ошибка: '+e.message)}
-  finally{settingsBusy=false;updateSettingsButtons();}
+  finally{settingsBusy=false;updateSettingsButtons();updateManualButtons(lastMotorState,lastMotorWait);}
 }
 let calibrationBusy=false;
 async function runCalibration(){
   if(calibrationBusy || $('calibrationBtn').disabled)return;
-  calibrationBusy=true;$('calibrationBtn').disabled=true;
+  calibrationBusy=true;$('calibrationBtn').disabled=true;updateSettingsButtons();updateManualButtons(lastMotorState,lastMotorWait);
   try{
     const response=await request('/api/calibration',{method:'POST'});
     if(response.status===409)return;
     if(!response.ok)throw Error(await errorMessage(response));
     text('calibrationBtn','Откалибровано');
     text('calibrationMessage','');
-    loadLog();
   }catch(e){text('calibrationMessage',e.message)}
-  finally{calibrationBusy=false;await refresh();}
+  finally{calibrationBusy=false;await refresh();updateSettingsButtons();updateManualButtons(lastMotorState,lastMotorWait);}
 }
 async function setClockHour(){
   if($('setClockHourBtn').disabled)return;
   const hour=$('clockHourSelect').value;
   if(!/^(?:[0-9]|10|11)$/.test(hour))return;
   commandPending=true;
-  updateManualButtons(lastMotorState,lastMotorWait);
+  updateManualButtons(lastMotorState,lastMotorWait);updateSettingsButtons();
+  $('calibrationBtn').disabled=true;
+  text('clockHourMessage','');
   try{
     await post('/api/clock-hour?hour='+hour);
-    await refresh();loadLog();
-  }catch(e){alert(e.message)}
-  finally{commandPending=false;await refresh();updateManualButtons(lastMotorState,lastMotorWait)}
+    clockHourDraft=false;
+    text('clockHourMessage','Час задан');
+    await refresh();
+  }catch(e){text('clockHourMessage',e.message)}
+  finally{commandPending=false;await refresh();updateManualButtons(lastMotorState,lastMotorWait);updateSettingsButtons()}
 }
 async function resetFault(){
-  try{await post('/api/reset-fault');await refresh();loadLog()}
+  try{await post('/api/reset-fault');await refresh()}
   catch(e){alert(e.message)}
 }
 
 refresh();
-loadLog();
 setInterval(()=>{if(!modeRequestPending && !commandPending && !settingsBusy && !calibrationBusy)refresh();}, 400);
 setInterval(() => {
   tickClock();
@@ -882,7 +903,6 @@ setInterval(() => {
     else text('commandInfo', 'Переключение режима · пауза ' + (remaining / 1000).toFixed(1) + ' с');
   }
 }, 100);
-setInterval(()=>{if(!refreshPending && !modeRequestPending && !commandPending && !settingsBusy && !calibrationBusy)loadLog();}, 10000);
 </script>
 </body>
 </html>

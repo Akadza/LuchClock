@@ -3,6 +3,7 @@
 #include <array>
 #include <algorithm>
 #include <ctime>
+#include "../../config.h"
 #include "../../src/storage/storage.h"
 #include "../../src/encoder/encoder_calibration.h"
 #include "../../src/network/time_manager.h"
@@ -24,7 +25,6 @@ static time_t epochBase=0;
 static uint64_t epochAt=0;
 static void (*syncCallback)()=nullptr;
 static bool networkUp=true;
-static std::vector<EventCode> eventCodes;
 static unsigned highWrites=0;
 unsigned long millis(){return nowMs;}
 void digitalWrite(uint8_t pin,uint8_t value){CHECK(pin==MOTOR_OUTPUT_PIN);if(value==HIGH && output!=HIGH)++highWrites;output=value;}
@@ -51,8 +51,9 @@ extern "C" time_t time(time_t* out) noexcept {
 }
 void settimeofday_cb(void (*cb)()){syncCallback=cb;}
 void configTime(const char*,const char*,const char*){}
-void eventAdd(const String&,EventCode code,EventLevel){eventCodes.push_back(code);}
-void eventReset(){eventCodes.clear();}
+static unsigned eventCountFor(EventCode code,EventLevel level){
+ unsigned count=0;for(unsigned i=0;i<eventSize();++i)if(eventAt(i).code==code && eventAt(i).level==level)++count;return count;
+}
 class Encoder final:public IEncoder {
 public:
  bool encoderConnected() override{return ::encoderConnected();}
@@ -276,6 +277,113 @@ int main(){
  cfg=settingsCurrent();cfg.encoderPollMs=25;cfg.encoderStableSamples=2;CHECK(ok(controller().changeSettings(cfg,false)));hold(1000);startManual();
  CHECK(ok(controller().command("forward")));tick(500);expectLost(true);
  std::cout<<"All 16 virtual system scenarios passed"<<std::endl;
+ scenario("S17 stopped ACE, identical angle after bounded poll gaps, preserve hour");
+ boot(58);syncAt(16,16,0);startManual(4);
+ const uint32_t idlePosition=encoderClockPosition();
+ for(unsigned gap:{500U,1500U,4999U}){
+   tick(gap);
+   CHECK(encoderValid() && encoderHourKnown() && encoderClockPosition()==idlePosition);
+   CHECK(!encoderHealthy() && !ok(controller().command("forward")) && !ok(controller().setMode("auto")));
+   ticks(settingsCurrent().encoderStableSamples-1);
+   CHECK(encoderHealthy() && encoderClockPosition()==idlePosition && controller().state().mode=="manual");
+   CHECK(output==LOW);checkInvariant();
+ }
+ scenario("S18 stopped gap at hard limit, changed angle, invalid sample, pending anomaly");
+ tick(5000);expectLost(false);ticks(2);startManual(4);
+ position(rawPos+1);tick(1000);expectLost(false);ticks(2);startManual(4);
+ Wire.value=255;tick(1000);expectLost(false);position(rawPos);ticks(2);startManual(4);
+ Wire.value=255;tick();CHECK(!encoderHealthy());position(rawPos);tick(1000);expectLost(false);
+ ticks(2);startManual(4);
+ scenario("S19 new observation changes while gap confirmation pending");
+ tick(1000);CHECK(encoderHourKnown() && !encoderHealthy());position(rawPos+1);tick();expectLost(false);
+ ticks(2);startManual(4);
+ scenario("S20 gap with stopped motor followed by I2C failure");
+ tick(1000);CHECK(encoderHourKnown() && !encoderHealthy());Wire.connected=false;tick();expectLost(false);
+ CHECK(!encoderConnected());Wire.connected=true;hold(5100);CHECK(encoderHealthy() && !encoderHourKnown());
+ std::cout<<"All 4 stopped poll gap regressions passed"<<std::endl;
+ scenario("S21 set actual hour in OFF and MANUAL, not AUTO or moving");
+ CHECK(controller().state().mode=="off" && controller().state().canSetClockHour);
+ CHECK(ok(controller().setClockHour(4)) && encoderClockHour()==4 && output==LOW);
+ CHECK(controller().state().mode=="off" && !ok(controller().setClockHour(12)));
+ syncAt(8,0,0);CHECK(ok(controller().setMode("auto")));hold(1000);
+ CHECK(!controller().state().canSetClockHour && !ok(controller().setClockHour(3)) && encoderClockHour()==4);
+ CHECK(ok(controller().setMode("manual")));CHECK(!controller().state().canSetClockHour && !ok(controller().setClockHour(3)));hold(1000);
+ CHECK(ok(controller().setClockHour(3)) && encoderClockHour()==3);
+ CHECK(ok(controller().command("forward")));CHECK(!controller().state().canSetClockHour && !ok(controller().setClockHour(2)));
+ CHECK(ok(controller().setMode("off")));CHECK(!controller().state().canSetClockHour);hold(1000);
+ CHECK(controller().state().canSetClockHour && ok(controller().setClockHour(2)) && output==LOW);
+ Wire.value=255;tick();CHECK(!controller().state().canSetClockHour && !ok(controller().setClockHour(1)));
+ position(rawPos);ticks(2);CHECK(encoderHealthy() && encoderClockHour()==2);
+
+
+ scenario("S22 OFF free mechanical adjustment, keep validation and invalidate only hour on reverse/fast motion");
+ boot(10);CHECK(ok(controller().setClockHour(4)));
+ const uint32_t offStart=encoderClockPosition();
+ position(9);tick();CHECK(!encoderHealthy() && encoderClockPosition()==offStart);
+ position(10);ticks(2);CHECK(encoderHealthy() && encoderClockPosition()==offStart);
+ position(9);ticks(2);CHECK(encoderHealthy() && encoderRawPosition()==9 && !encoderHourKnown() && output==LOW);
+ position(60);ticks(2);CHECK(encoderHealthy() && encoderRawPosition()==60 && !encoderHourKnown());
+ CHECK(ok(controller().setClockHour(4)));hold(6000);const auto offForward=encoderClockPosition();
+ position(61);ticks(2);CHECK(encoderHealthy() && encoderClockPosition()==(offForward+512)%786432);
+ position(80);ticks(2);CHECK(encoderHealthy() && encoderRawPosition()==80 && !encoderHourKnown());
+ CHECK(!ok(controller().setMode("auto")));CHECK(ok(controller().setClockHour(11)));
+ const auto handoff=encoderClockPosition();syncAt(12,0,0);
+ CHECK(ok(controller().setMode("auto")));hold(1000);
+ CHECK(controller().state().autoReady && encoderClockPosition()==handoff && output==LOW);
+ CHECK(ok(controller().setMode("manual")));hold(1000);
+ position(79);hold(525);expectLost(false);ticks(2);
+ CHECK(encoderHealthy() && encoderRawPosition()==79 && !encoderHourKnown());
+ CHECK(ok(controller().setClockHour(3)));Wire.value=255;tick();
+ CHECK(!encoderHealthy() && encoderHourKnown());ticks(20);
+ CHECK(!encoderValid() && !encoderHourKnown());position(79);ticks(2);CHECK(encoderHealthy());
+ CHECK(ok(controller().setClockHour(3)));Wire.connected=false;tick();expectLost(false);
+ Wire.connected=true;hold(5100);CHECK(encoderHealthy() && !encoderHourKnown());
+ scenario("S23 OFF ordinary forward wrap preserves 12-hour coordinate");
+ position((127+128-calibrationOffset())%128);ticks(2);
+ CHECK(encoderHealthy() && encoderCalibratedPosition()==127);
+ CHECK(ok(controller().setClockHour(11)));hold(6000);position(rawPos+1);ticks(2);
+ CHECK(encoderHealthy() && encoderHourKnown() && encoderClockPosition()==0);
+ CHECK(ok(controller().setMode("manual")));hold(1000);
+ CHECK(encoderHourKnown() && encoderClockPosition()==0 && output==LOW);
+ scenario("S24 hour loss event severity, once per loss, real event logger");
+ boot(10);
+ const auto lost=EventCode::CLOCK_HOUR_LOST,reset=EventCode::CLOCK_HOUR_RESET;
+ const auto critical=EventLevel::Critical,warning=EventLevel::Warning;
+ CHECK(String(eventCodeText(lost))=="CLOCK_HOUR_LOST" && String(eventLevelText(critical))=="critical");
+ CHECK(String(eventCodeText(reset))=="CLOCK_HOUR_RESET" && String(eventLevelText(warning))=="warning");
+ CHECK(eventCountFor(lost,critical)==0 && eventCountFor(reset,warning)==0);
+ CHECK(ok(controller().setClockHour(4)));
+ position(9);tick();position(10);ticks(2);
+ CHECK(encoderHourKnown() && eventCountFor(lost,critical)==0 && eventCountFor(reset,warning)==0);
+ position(9);ticks(2);
+ CHECK(!encoderHourKnown() && encoderHealthy() && eventCountFor(reset,warning)==1 && eventCountFor(lost,critical)==0);
+ position(8);ticks(2);hold(1000);CHECK(eventCountFor(reset,warning)==1);
+ startManual(4);eventReset();position(7);tick();
+ CHECK(encoderHourKnown() && eventSize()==0);hold(500);expectLost(false);
+ CHECK(eventCountFor(lost,critical)==1 && eventCountFor(reset,warning)==0);
+ hold(1000);CHECK(encoderHealthy() && eventCountFor(lost,critical)==1 && !motorAutoFault());
+ startManual(4);syncAt(12,0,0);CHECK(ok(controller().setMode("auto")));hold(1000);eventReset();
+ position(6);hold(525);expectLost(false);CHECK(eventCountFor(lost,critical)==1);hold(1000);
+ CHECK(eventCountFor(lost,critical)==1);
+ startManual(4);CHECK(ok(controller().command("forward")));eventReset();Wire.value=255;hold(525);expectLost(true);
+ CHECK(eventCountFor(lost,critical)==1 && eventCountFor(EventCode::ENCODER_LOST,critical)==1);
+ position(6);ticks(2);CHECK(ok(controller().resetFault()));CHECK(ok(controller().setClockHour(4)));eventReset();
+ Wire.connected=false;tick();expectLost(false);CHECK(eventCountFor(lost,critical)==1);
+ Wire.connected=true;hold(5100);CHECK(encoderHealthy() && eventCountFor(lost,critical)==1);
+ CHECK(ok(controller().setClockHour(4)));eventReset();cfg=settingsCurrent();cfg.encoderStableSamples=3;
+ CHECK(ok(controller().changeSettings(cfg,false)));hold(100);
+ CHECK(!encoderHourKnown() && eventCountFor(reset,warning)==1 && eventCountFor(lost,critical)==0);
+ syncAt(12,30,0);CHECK(ok(controller().setClockHour(4)));eventReset();
+ CHECK(ok(controller().calibrate()));CHECK(!encoderHourKnown() && eventCountFor(lost,critical)==0);
+ scenario("S25 event revision tracks every append and reset even when buffer full");
+ const uint32_t revisionBeforeReset=eventRevision();eventReset();
+ CHECK(eventRevision()==revisionBeforeReset+1 && eventSize()==0);
+ for(unsigned i=0;i<MAX_LOG_ENTRIES+3;++i){
+   const uint32_t before=eventRevision();eventAdd("Same message");
+   CHECK(eventRevision()==before+1 && eventSize()==std::min(i+1,unsigned(MAX_LOG_ENTRIES)));
+ }
+ const uint32_t fullRevision=eventRevision();eventReset();
+ CHECK(eventRevision()==fullRevision+1 && eventSize()==0);
  scenario("M01 AS5600 discovery, 12-bit values and 12-hour wrap");
  CHECK(ok(controller().setMode("off")));motorSetup();Wire.connected=false;Wire.asConnected=true;
  Wire.status=0x20;Wire.angle=4093;settingsSetup();calibrationSetup();encoderSetup();timeSetup();controllerSetup();hold(100);

@@ -34,9 +34,15 @@ void setup() {
 }
 
 void loop() {
+  const uint32_t wifiStarted=millis();
   wifiLoop();
+  const uint32_t wifiElapsed=uint32_t(millis()-wifiStarted);
+  if(wifiElapsed>=250)Serial.printf("[TIMING] WiFi loop=%lu ms\n",(unsigned long)wifiElapsed);
 
+  const uint32_t timeStarted=millis();
   TimeEvent event = timeLoop();
+  const uint32_t timeElapsed=uint32_t(millis()-timeStarted);
+  if(timeElapsed>=250)Serial.printf("[TIMING] NTP loop=%lu ms\n",(unsigned long)timeElapsed);
 
   switch (event) {
     case TIME_EVENT_FIRST_SYNC:
