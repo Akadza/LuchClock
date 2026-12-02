@@ -52,3 +52,5 @@ API can_set_clock_hour использует тот же предикат, что
 
 
 02.12: экспериментальный HTTP_TRANSPORT_PROBE только read-only GET, без команд, отдельная сборка .144. Не использовать как рабочий UI; normal API1 неизменен. Детали лимитов и критериев в 09-performance.
+
+02.12: отдельная ветка experiment/async-http от 2b45ab8, HTTP_ASYNC_PROBE (default false, несовместим с HTTP_TRANSPORT_PROBE, требует profiling export). Те же read-only GET и генераторы JSON/HTML, POST не исполняются. Callback только принимает завершённый запрос и сохраняет weak_ptr; формирование ответа в loop, отправка и ACK библиотекой. Не рабочая замена API1; normal и raw сохранены. Детали и ограничения в 09-performance.

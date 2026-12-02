@@ -13,12 +13,15 @@
 #if HTTP_TRANSPORT_PROBE
 #include "raw_http_probe.h"
 static RawHttpProbeServer server(WEB_PORT);
+#elif HTTP_ASYNC_PROBE
+#include "async_http_probe.h"
+static AsyncHttpProbeServer server(WEB_PORT);
 #else
 #include <ESP8266WebServer.h>
 static ESP8266WebServer server(WEB_PORT);
 #endif
 
-#if PROFILING_ENABLED && !HTTP_TRANSPORT_PROBE
+#if PROFILING_ENABLED && !HTTP_READONLY_PROBE
 // Observe the existing send, without changing its timeout, content or TCP options.
 // availableForWrite is local TCP send-buffer capacity, not an ACK counter.
 class SlowSendTrace {
@@ -219,7 +222,7 @@ void handleStatus() {
   json += F("}");
   }
 
-#if PROFILING_ENABLED && !HTTP_TRANSPORT_PROBE
+#if PROFILING_ENABLED && !HTTP_READONLY_PROBE
   SlowSendTrace trace("/api/status",json.length());
 #endif
   PROF_SCOPE(http_status_send);
@@ -232,7 +235,7 @@ void handleStatus() {
   );
 }
 
-#if !HTTP_TRANSPORT_PROBE
+#if !HTTP_READONLY_PROBE
 static void sendResult(CommandResult r){
  const int status=r.code==ResultCode::Ok?200:r.code==ResultCode::Invalid?400:r.code==ResultCode::Blocked?409:500;
  if(status==200)server.send(200,"application/json","{\"ok\":true}");
@@ -287,7 +290,7 @@ void handleEvents() {
 }
 
 
-#if !HTTP_TRANSPORT_PROBE
+#if !HTTP_READONLY_PROBE
 static bool readSetting(const char* name,uint32_t& value) {
   if(!server.hasArg(name))return false;
   const String s=server.arg(name);
@@ -325,7 +328,7 @@ void handleSettingsGet(){
   server.sendHeader("Cache-Control","no-store");
   server.send(200,"application/json",json);
 }
-#if !HTTP_TRANSPORT_PROBE
+#if !HTTP_READONLY_PROBE
 void handleSettingsPost(){
   PROF_SCOPE(http_settings);
   RuntimeSettings next=controller().settings();
@@ -362,7 +365,7 @@ static void handleProfiling(){
     PROF_SCOPE(http_profile_json);
     return profiling::snapshotJson();
   }();
-#if PROFILING_ENABLED && !HTTP_TRANSPORT_PROBE
+#if PROFILING_ENABLED && !HTTP_READONLY_PROBE
   SlowSendTrace trace("/api/profiling",json.length());
 #endif
   PROF_SCOPE(http_profile_send);
@@ -370,7 +373,7 @@ static void handleProfiling(){
   server.send(200,"application/json",json);
 }
 #endif
-#if HTTP_TRANSPORT_PROBE
+#if HTTP_READONLY_PROBE
 static void dispatchProbe(const char* path) {
   if(strcmp(path,"/")==0)handleRoot();
   else if(strcmp(path,"/api/status")==0)handleStatus();
@@ -384,6 +387,9 @@ void webSetup() {
 #if HTTP_TRANSPORT_PROBE
   if(server.begin(&dispatchProbe))Serial.println("[WEB] raw lwIP read-only probe started");
   else Serial.println("[WEB] raw lwIP probe bind failed");
+#elif HTTP_ASYNC_PROBE
+  server.begin(&dispatchProbe);
+  Serial.println("[WEB] async read-only probe start requested");
 #else
 #if PROFILING_EXPORT_ENABLED
   server.on("/api/profiling",HTTP_GET,handleProfiling);

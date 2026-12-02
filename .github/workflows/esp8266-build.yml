@@ -5,7 +5,7 @@ permissions:
 jobs:
   compile:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: arduino/setup-arduino-cli@v2
@@ -27,12 +27,30 @@ jobs:
         run: |
           printf '#define PROFILING_ENABLED true\n#define PROFILING_EXPORT_ENABLED true\n#define HTTP_TRANSPORT_PROBE true\n' > config.local.h
           arduino-cli compile --fqbn esp8266:esp8266:nodemcuv2 --warnings all --build-path "$RUNNER_TEMP/luchclock-raw-probe" .
+      - name: Install pinned async experiment libraries
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/luchclock-async-libs"
+          mkdir -p "$root"
+          pin() {
+            local name="$1" sha="$2"
+            git init -q "$root/$name"
+            git -C "$root/$name" fetch --depth 1 "https://github.com/ESP32Async/$name.git" "$sha"
+            git -C "$root/$name" checkout --detach FETCH_HEAD
+            test "$(git -C "$root/$name" rev-parse HEAD)" = "$sha"
+          }
+          pin ESPAsyncTCP 6aa552d9910515be08af4bda70a29714ddca3025
+          pin ESPAsyncWebServer c47917dcaba2acefb04277cd679f58a60b4fab30
+      - name: Compile read-only async HTTP prototype
+        run: |
+          printf '#define PROFILING_ENABLED true\n#define PROFILING_EXPORT_ENABLED true\n#define HTTP_ASYNC_PROBE true\n' > config.local.h
+          arduino-cli compile --fqbn esp8266:esp8266:nodemcuv2 --warnings all --libraries "$RUNNER_TEMP/luchclock-async-libs" --build-path "$RUNNER_TEMP/luchclock-async-probe" .
       - name: Collect linker maps and symbol sizes
         run: |
           set -euo pipefail
           nm=$(find "$HOME/.arduino15/packages/esp8266/tools" -name xtensa-lx106-elf-nm -type f | head -n 1)
           test -n "$nm"
-          for variant in normal profile raw-probe; do
+          for variant in normal profile raw-probe async-probe; do
             dir="$RUNNER_TEMP/luchclock-$variant"
             mkdir -p "$RUNNER_TEMP/memory-report/$variant"
             cp "$dir"/*.elf "$dir"/*.map "$RUNNER_TEMP/memory-report/$variant/"

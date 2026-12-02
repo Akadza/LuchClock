@@ -225,3 +225,7 @@ RED 92a008a / 46837862226 подтверждён. Реализован RequestHe
 ## 2026-12-02 — raw HTTP 30-минутный soak
 
 По прочитанному samples.jsonl: 355/360 успешных запросов, 5 последовательных timeout, 0 обнаруженных reset, 0 новых motor_gap >=25 мс, mean 74,19 мкс за 24,197 млн интервалов, HTTP max 12,902 мс. Heap min 30544 байт, frag max 12% с запуска. PASS только по непрерывности управления в последовательном read-only тесте. Подробности и ограничения в 09-performance. 9bd7d63 оба CI success. Рассмотрен отдельный сравнительный эксперимент ESPAsyncWebServer+ESPAsyncTCP, совместимость и результаты ещё не проверены, транспорт не выбран. Только документация, код/main/version неизменны; новый CI ожидается.
+
+## 2026-12-02 — изолированный ESPAsyncWebServer эксперимент
+
+По согласованию создана experiment/async-http от 2b45ab8 (оба CI success), исходная feature/architecture-v1.21 сохранена. HTTP_ASYNC_PROBE opt-in read-only, взаимоисключение с raw, общие GET генераторы, 3 слота weak_ptr/pause, dispatch в loop, тайм-ауты и admission heap. Внешние библиотеки закреплены по SHA в CI, четвёртая сборка async-probe. Локальные RED/GREEN C++11 UBSan тесты слотов PASS; полный CI и реальный async стенд ещё не подтверждены. Лимиты и непроверенные свойства парсера/ресурсов в 09-performance. Main, исходная feature-ветка, версия, управление и API1 normal неизменны. Следующий шаг — CI и P05 на .144.

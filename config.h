@@ -44,3 +44,14 @@
 #if HTTP_TRANSPORT_PROBE && !PROFILING_EXPORT_ENABLED
 #error "HTTP transport probe requires profiling export"
 #endif
+
+#ifndef HTTP_ASYNC_PROBE
+#define HTTP_ASYNC_PROBE false
+#endif
+#if HTTP_ASYNC_PROBE && !PROFILING_EXPORT_ENABLED
+#error "Async HTTP probe requires profiling export"
+#endif
+#if HTTP_ASYNC_PROBE && HTTP_TRANSPORT_PROBE
+#error "Select only one HTTP transport probe"
+#endif
+#define HTTP_READONLY_PROBE (HTTP_TRANSPORT_PROBE || HTTP_ASYNC_PROBE)
