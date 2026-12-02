@@ -210,3 +210,8 @@ RED 8e4f5b7 / 46836205896 ожидаемый отказ 2 != 3. До пяти п
 ## 2026-12-02 — ограниченный GET parser
 
 RED 92a008a / 46837862226 подтверждён. Реализован RequestHead для read-only прототипа, без динамической памяти, строгий CRLF/полный заголовок, лимит 2048, reject тела/POST/TE/дубликатов/лишних байт. Пока не подключён к сети; CI GREEN ожидается. Прошивка по умолчанию и main неизменны.
+
+
+## 2026-12-02 — raw lwIP read-only prototype
+
+Добавлен opt-in HTTP_TRANSPORT_PROBE, один TCP слот, bounded GET parser, приём callback и отправка порциями без ожидания ACK в loop; существующие GET генераторы, POST отключены. Default legacy без изменения. CI normal/profile/raw-probe, результаты ожидаются; физический тест NOT RUN. Лимиты/ограничения и команда P05 в 09-performance, интерфейс в 05-web-interface. Main/version неизменны.

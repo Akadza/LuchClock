@@ -1,6 +1,5 @@
 #include <Arduino.h>
 #include <ESP8266WiFi.h>
-#include <ESP8266WebServer.h>
 #include <time.h>
 
 #include "../../config.h"
@@ -11,9 +10,15 @@
 #include "web_ui.h"
 #include "../system_settings.h"
 
+#if HTTP_TRANSPORT_PROBE
+#include "raw_http_probe.h"
+static RawHttpProbeServer server(WEB_PORT);
+#else
+#include <ESP8266WebServer.h>
 static ESP8266WebServer server(WEB_PORT);
+#endif
 
-#if PROFILING_ENABLED
+#if PROFILING_ENABLED && !HTTP_TRANSPORT_PROBE
 // Observe the existing send, without changing its timeout, content or TCP options.
 // availableForWrite is local TCP send-buffer capacity, not an ACK counter.
 class SlowSendTrace {
@@ -214,7 +219,7 @@ void handleStatus() {
   json += F("}");
   }
 
-#if PROFILING_ENABLED
+#if PROFILING_ENABLED && !HTTP_TRANSPORT_PROBE
   SlowSendTrace trace("/api/status",json.length());
 #endif
   PROF_SCOPE(http_status_send);
@@ -227,6 +232,7 @@ void handleStatus() {
   );
 }
 
+#if !HTTP_TRANSPORT_PROBE
 static void sendResult(CommandResult r){
  const int status=r.code==ResultCode::Ok?200:r.code==ResultCode::Invalid?400:r.code==ResultCode::Blocked?409:500;
  if(status==200)server.send(200,"application/json","{\"ok\":true}");
@@ -236,6 +242,7 @@ void handleMode(){
   PROF_SCOPE(http_command);if(!server.hasArg("value")){sendResult({ResultCode::Invalid,"Missing mode"});return;}sendResult(controller().setMode(server.arg("value")));}
 void handleCommand(){
   PROF_SCOPE(http_command);if(!server.hasArg("action")){sendResult({ResultCode::Invalid,"Missing action"});return;}sendResult(controller().command(server.arg("action")));}
+#endif
 void handleEvents() {
   PROF_SCOPE(http_events);
   String json;
@@ -280,6 +287,7 @@ void handleEvents() {
 }
 
 
+#if !HTTP_TRANSPORT_PROBE
 static bool readSetting(const char* name,uint32_t& value) {
   if(!server.hasArg(name))return false;
   const String s=server.arg(name);
@@ -289,6 +297,7 @@ static bool readSetting(const char* name,uint32_t& value) {
   if(String(v)!=s)return false;
   value=v;return true;
 }
+#endif
 void handleSettingsGet(){
   PROF_SCOPE(http_settings);
   const RuntimeSettings settings=controller().settings();
@@ -316,6 +325,7 @@ void handleSettingsGet(){
   server.sendHeader("Cache-Control","no-store");
   server.send(200,"application/json",json);
 }
+#if !HTTP_TRANSPORT_PROBE
 void handleSettingsPost(){
   PROF_SCOPE(http_settings);
   RuntimeSettings next=controller().settings();
@@ -344,6 +354,7 @@ void handleSetClockHour(){
   if(n>11){sendResult({ResultCode::Invalid,"Hour out of range"});return;}
   sendResult(controller().setClockHour(static_cast<uint8_t>(n)));
 }
+#endif
 #if PROFILING_EXPORT_ENABLED
 static void handleProfiling(){
   PROF_SCOPE(http_profile);
@@ -351,7 +362,7 @@ static void handleProfiling(){
     PROF_SCOPE(http_profile_json);
     return profiling::snapshotJson();
   }();
-#if PROFILING_ENABLED
+#if PROFILING_ENABLED && !HTTP_TRANSPORT_PROBE
   SlowSendTrace trace("/api/profiling",json.length());
 #endif
   PROF_SCOPE(http_profile_send);
@@ -359,7 +370,21 @@ static void handleProfiling(){
   server.send(200,"application/json",json);
 }
 #endif
+#if HTTP_TRANSPORT_PROBE
+static void dispatchProbe(const char* path) {
+  if(strcmp(path,"/")==0)handleRoot();
+  else if(strcmp(path,"/api/status")==0)handleStatus();
+  else if(strcmp(path,"/api/events")==0)handleEvents();
+  else if(strcmp(path,"/api/settings")==0)handleSettingsGet();
+  else if(strcmp(path,"/api/profiling")==0)handleProfiling();
+  else {PROF_SCOPE(http_other);server.send(404,"text/plain; charset=utf-8","Not found");}
+}
+#endif
 void webSetup() {
+#if HTTP_TRANSPORT_PROBE
+  if(server.begin(&dispatchProbe))Serial.println("[WEB] raw lwIP read-only probe started");
+  else Serial.println("[WEB] raw lwIP probe bind failed");
+#else
 #if PROFILING_EXPORT_ENABLED
   server.on("/api/profiling",HTTP_GET,handleProfiling);
 #endif
@@ -386,6 +411,7 @@ void webSetup() {
   server.begin();
 
   Serial.println("[WEB] HTTP server v" FIRMWARE_VERSION " started");
+#endif
 }
 
 void webLoop(){

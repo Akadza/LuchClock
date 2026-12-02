@@ -37,3 +37,10 @@
 #if PROFILING_EXPORT_ENABLED && !PROFILING_ENABLED
 #error "Profiling export requires profiling collection"
 #endif
+
+#ifndef HTTP_TRANSPORT_PROBE
+#define HTTP_TRANSPORT_PROBE false
+#endif
+#if HTTP_TRANSPORT_PROBE && !PROFILING_EXPORT_ENABLED
+#error "HTTP transport probe requires profiling export"
+#endif

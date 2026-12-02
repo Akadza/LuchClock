@@ -23,12 +23,16 @@ jobs:
         run: |
           printf '#define PROFILING_ENABLED true\n#define PROFILING_EXPORT_ENABLED true\n' > config.local.h
           arduino-cli compile --fqbn esp8266:esp8266:nodemcuv2 --warnings all --build-path "$RUNNER_TEMP/luchclock-profile" .
+      - name: Compile read-only raw HTTP prototype
+        run: |
+          printf '#define PROFILING_ENABLED true\n#define PROFILING_EXPORT_ENABLED true\n#define HTTP_TRANSPORT_PROBE true\n' > config.local.h
+          arduino-cli compile --fqbn esp8266:esp8266:nodemcuv2 --warnings all --build-path "$RUNNER_TEMP/luchclock-raw-probe" .
       - name: Collect linker maps and symbol sizes
         run: |
           set -euo pipefail
           nm=$(find "$HOME/.arduino15/packages/esp8266/tools" -name xtensa-lx106-elf-nm -type f | head -n 1)
           test -n "$nm"
-          for variant in normal profile; do
+          for variant in normal profile raw-probe; do
             dir="$RUNNER_TEMP/luchclock-$variant"
             mkdir -p "$RUNNER_TEMP/memory-report/$variant"
             cp "$dir"/*.elf "$dir"/*.map "$RUNNER_TEMP/memory-report/$variant/"
