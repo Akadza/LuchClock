@@ -44,3 +44,5 @@ jobs:
         run: node tests/web/event_journal_test.js
       - name: Check offline profiling report
         run: python3 tests/profiling_report_test.py
+      - name: Check offline HTTP probe
+        run: python3 tests/http_probe_test.py
