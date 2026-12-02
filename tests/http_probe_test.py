@@ -1,5 +1,7 @@
 """Offline checks for P05 probe construction and counter interpretation."""
 import copy
+import json
+import tempfile
 from pathlib import Path
 import sys
 import unittest
@@ -56,6 +58,27 @@ class ProbeTest(unittest.TestCase):
         self.assertTrue(request.endswith(b"\r\n\r\n"))
         client.recv.assert_not_called()
         sleep.assert_called_with(4)
+
+    def test_recovers_snapshot_after_slow_header_timeout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            script = str(Path(tmp) / "tools/profiling/http_probe.py")
+            with patch.object(http_probe, "__file__", script), \
+                 patch.object(sys, "argv", ["http_probe.py", "192.0.2.1", "--repeat", "1"]), \
+                 patch.object(http_probe.time, "sleep"), \
+                 patch.object(http_probe, "probe", return_value=57) as probe, \
+                 patch.object(http_probe, "snapshot", side_effect=[
+                     sample(), sample(), sample(), TimeoutError("timed out"),
+                     sample(), sample(), sample()]):
+                result = http_probe.main()
+            records = [json.loads(line) for line in
+                       next(Path(tmp).glob("profiling-results/*/http-probe.jsonl")).read_text().splitlines()]
+        self.assertEqual(result, 1)  # recovered failure is still a failure
+        self.assertEqual(probe.call_count, 3)
+        errors = [r for r in records if r["kind"] == "snapshot_error"]
+        self.assertEqual(len(errors), 1)
+        self.assertEqual((errors[0]["phase"], errors[0]["edge"]), ("slow_header", "after"))
+        self.assertEqual(len([r for r in records if r["kind"] == "delta"]), 3)
+        self.assertEqual(records[-1]["kind"], "finished")
 
 
 if __name__ == "__main__":
