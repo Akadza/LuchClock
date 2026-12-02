@@ -3,6 +3,18 @@
 #if HTTP_ASYNC_PROBE
 #include <ESP8266WiFi.h>
 #include <cstring>
+#include "async_tcp_trace.h"
+
+namespace {
+inline void traceReject(async_trace::Kind kind, AsyncWebServerRequest* request) {
+#if HTTP_ASYNC_TRACE
+  async_trace::reject(kind,request->client()->remotePort());
+#else
+  (void)kind;
+  (void)request;
+#endif
+}
+}
 
 void AsyncHttpProbeServer::begin(Dispatch dispatch) {
   dispatch_=dispatch;
@@ -15,6 +27,7 @@ void AsyncHttpProbeServer::receive(AsyncWebServerRequest* request) {
   if(request->method()!=AsyncWebRequestMethod::HTTP_GET || !request->isHTTP() ||
      request->contentLength()!=0 || request->hasHeader("Transfer-Encoding") ||
      request->params()!=0) {
+    traceReject(async_trace::Kind::InvalidRequest,request);
     request->abort();
     return;
   }
@@ -25,15 +38,20 @@ void AsyncHttpProbeServer::receive(AsyncWebServerRequest* request) {
   }
   // pause() disables the library RX timeout for this completed request.
   // The slot owns only a weak reference; its own deadline applies in loop().
-  if(!slots_.enqueue(request->pause(),path,millis()))request->abort();
+  if(!slots_.enqueue(request->pause(),path,millis())) {
+    traceReject(async_trace::Kind::SlotRejected,request);
+    request->abort();
+  }
 }
 
 void AsyncHttpProbeServer::handleClient() {
+  async_trace::drain();
   auto work=slots_.next(millis());
   if(!work.request)return;
   if(work.abort) {
     // Request::abort() does nothing after send(); close the TCP client instead.
     // Work keeps the request alive across the synchronous disconnect callback.
+    traceReject(async_trace::Kind::Deadline,work.request.get());
     work.request->client()->abort();
     return;
   }
@@ -49,7 +67,7 @@ void AsyncHttpProbeServer::sendHeader(const char* name,const char* value) {
 }
 
 void AsyncHttpProbeServer::finishResponse(AsyncWebServerResponse* response) {
-  if(!response){active_->abort();return;}
+  if(!response){traceReject(async_trace::Kind::ResponseAllocation,active_);active_->abort();return;}
   if(noStore_)response->addHeader("Cache-Control","no-store");
   active_->send(response);
 }
@@ -60,6 +78,7 @@ void AsyncHttpProbeServer::send(int code,const char* type,const String& body) {
   if(body.length()>maxDynamicBody ||
      ESP.getFreeHeap()<body.length()+minFreeHeap ||
      ESP.getMaxFreeBlockSize()<body.length()+1) {
+    traceReject(async_trace::Kind::DynamicAdmission,active_);
     active_->abort();
     return;
   }
@@ -68,7 +87,7 @@ void AsyncHttpProbeServer::send(int code,const char* type,const String& body) {
 
 void AsyncHttpProbeServer::send_P(int code,const char* type,PGM_P body) {
   if(!active_)return;
-  if(ESP.getFreeHeap()<minFreeHeap){active_->abort();return;}
+  if(ESP.getFreeHeap()<minFreeHeap){traceReject(async_trace::Kind::FlashAdmission,active_);active_->abort();return;}
   // Explicit-length overload retains the flash pointer, not a full RAM copy.
   finishResponse(active_->beginResponse(code,type,reinterpret_cast<const uint8_t*>(body),strlen_P(body)));
 }

@@ -55,3 +55,10 @@
 #error "Select only one HTTP transport probe"
 #endif
 #define HTTP_READONLY_PROBE (HTTP_TRANSPORT_PROBE || HTTP_ASYNC_PROBE)
+
+#ifndef HTTP_ASYNC_TRACE
+#define HTTP_ASYNC_TRACE false
+#endif
+#if HTTP_ASYNC_TRACE && !HTTP_ASYNC_PROBE
+#error "Async TCP trace requires async HTTP probe"
+#endif

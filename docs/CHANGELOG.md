@@ -245,3 +245,7 @@ cc835ae: оба CI success (46857674866, 46857674782). .144, 63,504 с, все 9
 ## 2026-12-02 — ESPAsync, 120 с UI + collector: ранние TCP RST
 
 107/120 snapshot, 13 WinError 10054, motor_gap +1497453 mean 79,955 мкс, новых >=25 мс нет, heap 34696→34696, reset платы не обнаружен. PCAPNG 771 соединение, 122 сброшены ESP до HTTP-ответа, 15 без HTTP payload; первые RST подтверждают только SYN. Все 13 ошибок collector сопоставлены с потоками, 4 до GET. PASS управления, FAIL доступности. Проверены возможные ранние пути отказа в закреплённых ESPAsyncTCP/ESPAsyncWebServer; конкретная причина не установлена. Предложена инструментализация accept/abort/слотов/heap вместо изменения лимитов наугад. Подробности в 09-performance. Код, версия, main и feature неизменны; только документация experiment/async-http.
+
+## 2026-12-02 — диагностическая сборка ESPAsync TCP trace
+
+HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_abort и причины abort адаптера, очередь 32 без Serial в callback, drain при наличии TX space. Сохраняет return PC, порт, seq/ack, state, heap/maxblock; ограничение: внутримодульные вызовы могут не перехватываться. Без изменения библиотек, лимитов, API, управления и EEPROM. Host RED exit 134 → GREEN FIFO/overflow/reuse (C++11 UBSan). CI добавляет async-trace и проверку wrapper symbols, физический тест не выполнен. Детали и формат в 09-performance, флаг в 05-web-interface. Только experiment/async-http.
