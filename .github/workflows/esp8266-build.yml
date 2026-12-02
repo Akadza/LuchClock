@@ -47,48 +47,20 @@ jobs:
           arduino-cli compile --fqbn esp8266:esp8266:nodemcuv2 --warnings all --libraries "$RUNNER_TEMP/luchclock-async-libs" --build-path "$RUNNER_TEMP/luchclock-async-probe" .
       - name: Compile async TCP trace variant
         run: |
+          set -euo pipefail
           printf '#define PROFILING_ENABLED true\n#define PROFILING_EXPORT_ENABLED true\n#define HTTP_ASYNC_PROBE true\n#define HTTP_ASYNC_TRACE true\n' > config.local.h
           arduino-cli compile --fqbn esp8266:esp8266:nodemcuv2 --warnings all --libraries "$RUNNER_TEMP/luchclock-async-libs" --build-property 'compiler.c.elf.extra_flags=-Wl,--wrap=tcp_rst,--wrap=tcp_abort' --build-path "$RUNNER_TEMP/luchclock-async-trace" .
           nm=$(find "$HOME/.arduino15/packages/esp8266/tools" -name xtensa-lx106-elf-nm -type f | head -n 1)
+          test -n "$nm"
           "$nm" "$RUNNER_TEMP/luchclock-async-trace"/*.elf > "$RUNNER_TEMP/async-trace-symbols.txt"
-          grep -E ' [Tt] __wrap_tcp_rst        run: |
-          set -euo pipefail
-          nm=$(find "$HOME/.arduino15/packages/esp8266/tools" -name xtensa-lx106-elf-nm -type f | head -n 1)
-          test -n "$nm"
-          for variant in normal profile raw-probe async-probe async-trace; do
-            dir="$RUNNER_TEMP/luchclock-$variant"
-            mkdir -p "$RUNNER_TEMP/memory-report/$variant"
-            cp "$dir"/*.elf "$dir"/*.map "$RUNNER_TEMP/memory-report/$variant/"
-            "$nm" -S --size-sort --radix=d "$dir"/*.elf > "$RUNNER_TEMP/memory-report/$variant/symbols.txt"
-          done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: memory-report
-          path: ${{ runner.temp }}/memory-report
-          retention-days: 14
- "$RUNNER_TEMP/async-trace-symbols.txt"
-          grep -E ' [Tt] __wrap_tcp_abort        run: |
-          set -euo pipefail
-          nm=$(find "$HOME/.arduino15/packages/esp8266/tools" -name xtensa-lx106-elf-nm -type f | head -n 1)
-          test -n "$nm"
-          for variant in normal profile raw-probe async-probe; do
-            dir="$RUNNER_TEMP/luchclock-$variant"
-            mkdir -p "$RUNNER_TEMP/memory-report/$variant"
-            cp "$dir"/*.elf "$dir"/*.map "$RUNNER_TEMP/memory-report/$variant/"
-            "$nm" -S --size-sort --radix=d "$dir"/*.elf > "$RUNNER_TEMP/memory-report/$variant/symbols.txt"
-          done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: memory-report
-          path: ${{ runner.temp }}/memory-report
-          retention-days: 14
- "$RUNNER_TEMP/async-trace-symbols.txt"
+          grep -E ' [Tt] __wrap_tcp_rst$' "$RUNNER_TEMP/async-trace-symbols.txt"
+          grep -E ' [Tt] __wrap_tcp_abort$' "$RUNNER_TEMP/async-trace-symbols.txt"
       - name: Collect linker maps and symbol sizes
         run: |
           set -euo pipefail
           nm=$(find "$HOME/.arduino15/packages/esp8266/tools" -name xtensa-lx106-elf-nm -type f | head -n 1)
           test -n "$nm"
-          for variant in normal profile raw-probe async-probe; do
+          for variant in normal profile raw-probe async-probe async-trace; do
             dir="$RUNNER_TEMP/luchclock-$variant"
             mkdir -p "$RUNNER_TEMP/memory-report/$variant"
             cp "$dir"/*.elf "$dir"/*.map "$RUNNER_TEMP/memory-report/$variant/"
