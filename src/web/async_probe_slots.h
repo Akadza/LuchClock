@@ -7,7 +7,7 @@ namespace async_probe {
 // Only weak references survive a callback or one loop iteration.
 template<class Request>
 class Slots {
-  static constexpr size_t capacity=3;
+  static constexpr size_t capacity=4;
   static constexpr uint32_t pendingTimeoutMs=3000;
   static constexpr uint32_t responseTimeoutMs=10000;
   struct Slot {

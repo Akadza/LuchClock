@@ -18,22 +18,25 @@ int main() {
   auto d=std::make_shared<Request>();
   assert(slots.enqueue(b,"/",103));
   assert(slots.enqueue(c,"/api/events",104));
-  assert(!slots.enqueue(d,"/api/settings",105));
+  assert(slots.enqueue(d,"/api/settings",105));
+  auto e=std::make_shared<Request>();
+  assert(!slots.enqueue(e,"/api/profiling",105));
   unsigned seen=0;
   slots.inspect(105,[&](size_t index,const char* path,bool pending,uint32_t age){
     ++seen;
     if(index==0){assert(!pending && age==4 && std::strcmp(path,"/api/status")==0);}
     if(index==1){assert(pending && age==2 && std::strcmp(path,"/")==0);}
     if(index==2){assert(pending && age==1 && std::strcmp(path,"/api/events")==0);}
+    if(index==3){assert(pending && age==0 && std::strcmp(path,"/api/settings")==0);}
   });
-  assert(seen==3);
+  assert(seen==4);
   assert(slots.next(106).request==b);
   assert(slots.next(107).request==c);
-  assert(!slots.next(108).request);
+  assert(slots.next(108).request==d);
   work={};
   a.reset();
-  assert(slots.enqueue(d,"/api/settings",109));
-  assert(slots.next(110).request==d);
+  assert(slots.enqueue(e,"/api/profiling",109));
+  assert(slots.next(110).request==e);
   Slots deadlines;
   auto pending=std::make_shared<Request>();
   assert(deadlines.enqueue(pending,"/",0xfffffff0u));

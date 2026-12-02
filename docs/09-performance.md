@@ -250,3 +250,7 @@ Windows: инструкция [async-trace-windows.md](async-trace-windows.md). 
 ### Slot rejection snapshot (diagnostic follow-up)
 
 Physical trace observed one kind 4 → 2 → 1 chain on port 52093; addr2line resolved AsyncClient::abort() and tcp_abandon. This does not explain earlier pre-request resets. Kind 9 records each occupied slot immediately after kind 4, before abort: port is rejected client, state 1=pending/2=response stage, caller hex=zero-based slot index, seq=stage age ms, ack=route ID (0 unknown, 1 root, 2 status, 3 events, 4 settings, 5 profiling); heap/block are zero for these records. Age is since enqueue or dispatch, not total lifetime. Queue/drop semantics unchanged. No capacity or deadline change. This first increment measures rejection snapshots only, not release history. CI and hardware validation pending.
+
+### Four-slot capacity experiment
+
+Baseline 5b9ad12: collector window begins at uptime 164410 ms and spans about 119 s (117/118 successful). Serial continues beyond the collector; observed slot rejection sequences at uptime 303077–345084 ms must not be attributed to that earlier window. Occupied routes are /api/status, mostly pending for milliseconds, with some response-stage ages up to 4049 ms. Next experiment changes only capacity from 3 to 4, preserving deadlines, UI polling, memory admission and trace format. Compare aligned intervals separately from additional Serial observations; correlate by uptime, packet timestamps, port and SEQ/ACK. Record exact workload and capture boundaries. CI and physical validation pending.
