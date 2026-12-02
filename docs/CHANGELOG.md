@@ -215,3 +215,8 @@ RED 92a008a / 46837862226 подтверждён. Реализован RequestHe
 ## 2026-12-02 — raw lwIP read-only prototype
 
 Добавлен opt-in HTTP_TRANSPORT_PROBE, один TCP слот, bounded GET parser, приём callback и отправка порциями без ожидания ACK в loop; существующие GET генераторы, POST отключены. Default legacy без изменения. CI normal/profile/raw-probe, результаты ожидаются; физический тест NOT RUN. Лимиты/ограничения и команда P05 в 09-performance, интерфейс в 05-web-interface. Main/version неизменны.
+
+
+## 2026-12-02 — raw lwIP P05 physical result
+
+На .144 9 фаз, 18/18 snapshot, 0 новых motor_gap >100 мс (legacy 16), max HTTP 11,931 мс (legacy 20,007 с), неполные GET не дошли до status, наблюдаемых reset нет. PASS только для read-only прототипа P05; encoder/POST/multi-client/длительная стабильность не проверены. e7f50f0 оба CI success, RAM/IRAM/flash и полные метрики в 09-performance. Следующий шаг — длительный последовательный тест и ограниченные независимые TCP слоты. Только документация, main/version неизменны; CI нового коммита ожидается.
