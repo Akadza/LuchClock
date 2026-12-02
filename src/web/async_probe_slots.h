@@ -19,6 +19,14 @@ class Slots {
   Slot slots_[capacity];
   size_t cursor_=0;
 public:
+  // Read-only snapshot; never extends request lifetime.
+  template<class Visitor>
+  void inspect(uint32_t now, Visitor visit) const {
+    for(size_t i=0;i<capacity;++i) {
+      const auto& slot=slots_[i];
+      if(!slot.request.expired())visit(i,slot.path,slot.pending,uint32_t(now-slot.started));
+    }
+  }
   struct Work {
     std::shared_ptr<Request> request;
     const char* path;

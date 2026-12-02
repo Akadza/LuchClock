@@ -3,6 +3,7 @@
 #if HTTP_ASYNC_TRACE
 #include <Arduino.h>
 #include <cstdio>
+#include <cstring>
 #include "async_trace_queue.h"
 extern "C" {
 #include <lwip/tcp.h>
@@ -26,6 +27,15 @@ void record(async_trace::Kind kind, uint16_t port, uint8_t state,
 
 void async_trace::reject(Kind kind, uint16_t port) {
   record(kind,port,255,0);
+}
+
+void async_trace::slotSnapshot(uint16_t port,uint8_t index,const char* path,bool pending,uint32_t age) {
+  // Kind 9 reuses seq for stage age, ack for route ID, state for stage,
+  // and caller for slot index. No allocation or extra heap sampling.
+  const char* const routes[]={"","/","/api/status","/api/events","/api/settings","/api/profiling"};
+  uint32_t route=0;
+  for(uint32_t i=1;i<6;++i)if(strcmp(path,routes[i])==0){route=i;break;}
+  queue.push({millis(),index,0,0,age,route,port,9,static_cast<uint8_t>(pending?1:2)});
 }
 
 void async_trace::drain() {

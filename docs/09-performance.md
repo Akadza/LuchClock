@@ -246,3 +246,7 @@ Host TDD локально: тест FIFO/overflow/wrap/reuse сначала с �
 cc00272: host 46866102835 и firmware 46866102680 success; async-trace с обоими wrapper symbols и ELF/map в memory-report. Физический trace NOT RUN. CI использует secrets.example.h; его ELF нельзя подставлять вместо ELF локально прошитой сборки.
 
 Windows: инструкция [async-trace-windows.md](async-trace-windows.md). Использовать отдельный каталог сборки, сохранить ELF/BIN/map и проверить оба wrapper symbols до загрузки. Не изменять локальные secrets, параметры платы и другие контроллеры. Инструкция пока не проверена на Windows пользователя; загрузка только после проверки результата компиляции и безопасной изоляции двигателя. Следующий тест — 120 с UI + collector + Wireshark + Serial, как описано выше.
+
+### Slot rejection snapshot (diagnostic follow-up)
+
+Physical trace observed one kind 4 → 2 → 1 chain on port 52093; addr2line resolved AsyncClient::abort() and tcp_abandon. This does not explain earlier pre-request resets. Kind 9 records each occupied slot immediately after kind 4, before abort: port is rejected client, state 1=pending/2=response stage, caller hex=zero-based slot index, seq=stage age ms, ack=route ID (0 unknown, 1 root, 2 status, 3 events, 4 settings, 5 profiling); heap/block are zero for these records. Age is since enqueue or dispatch, not total lifetime. Queue/drop semantics unchanged. No capacity or deadline change. This first increment measures rejection snapshots only, not release history. CI and hardware validation pending.

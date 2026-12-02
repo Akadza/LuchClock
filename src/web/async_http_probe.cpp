@@ -40,6 +40,11 @@ void AsyncHttpProbeServer::receive(AsyncWebServerRequest* request) {
   // The slot owns only a weak reference; its own deadline applies in loop().
   if(!slots_.enqueue(request->pause(),path,millis())) {
     traceReject(async_trace::Kind::SlotRejected,request);
+#if HTTP_ASYNC_TRACE
+    slots_.inspect(millis(),[request](size_t index,const char* path,bool pending,uint32_t age){
+      async_trace::slotSnapshot(request->client()->remotePort(),index,path,pending,age);
+    });
+#endif
     request->abort();
   }
 }

@@ -255,3 +255,5 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-02 — подготовка локального async trace
 
 - cc00272: host 46866102835 и firmware 46866102680 success. Добавлена инструкция [Windows](async-trace-windows.md); физический тест и локальная процедура ещё не проверены. Следующий шаг — сборка .144 с ELF и проверкой wrapper symbols, затем согласованная загрузка и 120-секундный тест. Код не изменён.
+
+- Async experiment: add trace-only occupied-slot snapshots on rejection and host snapshot assertions; no capacity/deadline changes. CI/hardware validation pending.
