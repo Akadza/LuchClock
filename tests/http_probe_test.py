@@ -79,6 +79,24 @@ class ProbeTest(unittest.TestCase):
         self.assertEqual((errors[0]["phase"], errors[0]["edge"]), ("slow_header", "after"))
         self.assertEqual(len([r for r in records if r["kind"] == "delta"]), 3)
         self.assertEqual(records[-1]["kind"], "finished")
+        self.assertTrue(records[-1]["errors"])
+
+    def test_stops_after_bounded_snapshot_failures(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            script = str(Path(tmp) / "tools/profiling/http_probe.py")
+            with patch.object(http_probe, "__file__", script), \
+                 patch.object(sys, "argv", ["http_probe.py", "192.0.2.1", "--repeat", "1"]), \
+                 patch.object(http_probe.time, "sleep"), \
+                 patch.object(http_probe, "probe") as probe, \
+                 patch.object(http_probe, "snapshot", side_effect=TimeoutError("timed out")) as snap:
+                result = http_probe.main()
+            records = [json.loads(line) for line in
+                       next(Path(tmp).glob("profiling-results/*/http-probe.jsonl")).read_text().splitlines()]
+        self.assertEqual(result, 1)
+        self.assertEqual(snap.call_count, 5)
+        probe.assert_not_called()
+        self.assertEqual(len([r for r in records if r["kind"] == "snapshot_error"]), 5)
+        self.assertEqual(records[-1]["kind"], "session_error")
 
 
 if __name__ == "__main__":

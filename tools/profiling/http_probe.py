@@ -13,6 +13,8 @@ BOUNDS = [100, 1000, 5000, 10000, 25000, 100000, 500000]
 METRICS = ("loop", "motor_gap", "encoder_poll_gap", "http",
            "http_root", "http_status", "http_status_send", "http_profile_send")
 PHASES = (("idle", 4), ("slow_header", 2.5), ("slow_reader", 4))
+SNAPSHOT_ATTEMPTS = 5
+SNAPSHOT_RETRY_S = 2
 
 
 def snapshot(ip):
@@ -102,16 +104,33 @@ def main():
             out.write(json.dumps(entry, ensure_ascii=False) + "\n")
             out.flush()
 
-        def sample(phase, number, edge):
-            record("snapshot_start", phase=phase, repeat=number, edge=edge)
-            t = time.monotonic()
-            data = snapshot(ip)
-            record("snapshot", phase=phase, repeat=number, edge=edge,
-                   request_ms=round((time.monotonic() - t) * 1000, 3), data=data)
-            return data
-
-        record("session", repeat=args.repeat, phases=PHASES)
         failed = False
+
+        def sample(phase, number, edge):
+            nonlocal failed
+            for attempt in range(1, SNAPSHOT_ATTEMPTS + 1):
+                fields = dict(phase=phase, repeat=number, edge=edge, attempt=attempt)
+                record("snapshot_start", **fields)
+                t = time.monotonic()
+                try:
+                    data = snapshot(ip)
+                except (OSError, http.client.HTTPException) as exc:
+                    failed = True
+                    record("snapshot_error", **fields, error=repr(exc),
+                           request_ms=round((time.monotonic() - t) * 1000, 3))
+                    print(f"{number}/{args.repeat} {phase} {edge}: "
+                          f"snapshot {attempt}/{SNAPSHOT_ATTEMPTS} failed: {exc!r}",
+                          flush=True)
+                    if attempt == SNAPSHOT_ATTEMPTS:
+                        raise
+                    time.sleep(SNAPSHOT_RETRY_S)
+                    continue
+                record("snapshot", **fields,
+                       request_ms=round((time.monotonic() - t) * 1000, 3), data=data)
+                return data
+
+        record("session", repeat=args.repeat, phases=PHASES,
+               snapshot_attempts=SNAPSHOT_ATTEMPTS, snapshot_retry_s=SNAPSHOT_RETRY_S)
         try:
             for number in range(1, args.repeat + 1):
                 for phase, hold in PHASES:
@@ -140,7 +159,7 @@ def main():
             record("session_error", error=repr(exc))
             print(f"Stopped: {exc!r}", flush=True)
             return 1
-        record("finished", probe_errors=failed)
+        record("finished", errors=failed)
         return int(failed)
 
 
