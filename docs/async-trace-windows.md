@@ -1,0 +1,68 @@
+# Локальная диагностическая сборка ESPAsync (Windows)
+
+Только experiment/async-http, тестовая .144, ESP8266 core 3.1.2, NodeMCU v2. Не менять secrets.h, настройки платы, lwIP и другие контроллеры. Перед загрузкой безопасно изолировать двигатель. Команды выполнять в PowerShell из корня LuchClock. Не стирать flash.
+
+## Подготовка
+
+```powershell
+git status --short
+git switch experiment/async-http
+git pull --ff-only
+arduino-cli version
+arduino-cli core list
+arduino-cli lib list
+```
+
+Если arduino-cli отсутствует в PATH, остановиться и определить путь к CLI Arduino IDE или установить CLI 1.2.2. Проверить core 3.1.2, ESP Async TCP 2.0.0 и ESP Async WebServer 3.12.1 от ESP32Async. При несовпадении не продолжать. Версии библиотек из CI закреплены по SHA в workflow; локальные версии из Library Manager не проверены побайтово. Проверить, что локальная конфигурация CLI видит те же библиотеки и core, что IDE.
+
+В config.local.h оставить необходимые локальные настройки, включить:
+
+```cpp
+#define PROFILING_ENABLED true
+#define PROFILING_EXPORT_ENABLED true
+#define HTTP_ASYNC_PROBE true
+#define HTTP_ASYNC_TRACE true
+```
+
+HTTP_TRANSPORT_PROBE удалить или false. Проверить идентичность настроек предыдущей сборке .144, включая SIMULATION_MODE и secrets.h.
+
+## Компиляция без загрузки
+
+```powershell
+$build = Join-Path $env:LOCALAPPDATA ("LuchClock-builds\async-trace-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
+New-Item -ItemType Directory -Path $build -ErrorAction Stop | Out-Null
+arduino-cli compile --fqbn esp8266:esp8266:nodemcuv2 --warnings all --build-property 'compiler.c.elf.extra_flags=-Wl,--wrap=tcp_rst,--wrap=tcp_abort' --build-path "$build" .
+if ($LASTEXITCODE -ne 0) { throw "Compile failed" }
+Get-ChildItem $build -File | Where-Object Extension -in '.elf','.bin','.map'
+git rev-parse HEAD
+$build
+```
+
+Проверить выбранные версии библиотек и параметры платы в выводе компиляции. Если предыдущая сборка использовала нестандартные board options, согласовать их до загрузки.
+
+Найти nm в стандартном каталоге Arduino15 (при нестандартном data directory использовать путь из arduino-cli config dump):
+
+```powershell
+$nm = Get-ChildItem "$env:LOCALAPPDATA\Arduino15\packages\esp8266\tools" -Filter xtensa-lx106-elf-nm.exe -Recurse | Select-Object -First 1
+if (-not $nm) { throw "nm not found" }
+$elf = Get-Item (Join-Path $build 'LuchClock.ino.elf')
+$symbols = & $nm.FullName $elf.FullName
+if ($LASTEXITCODE -ne 0) { throw "nm failed" }
+foreach ($name in '__wrap_tcp_rst','__wrap_tcp_abort') {
+    if (-not ($symbols -match " [Tt] $name$")) { throw "Missing $name" }
+}
+$symbols | Set-Content (Join-Path $build 'symbols.txt')
+Get-FileHash (Join-Path $build 'LuchClock.ino.bin'), $elf.FullName
+```
+
+Сохранить каталог. ELF может содержать локальные секреты: не публиковать его в GitHub и не передавать без необходимости; предпочтительно декодировать PC локально через xtensa-lx106-elf-addr2line -f -C -e <elf> <pc>.
+
+## Загрузка и тест
+
+После проверки компиляции и согласования COM-порта, безопасного состояния стенда и board options загрузить именно собранный BIN через arduino-cli upload --fqbn esp8266:esp8266:nodemcuv2 --port COMx --input-dir "$build" . (COMx заменить). Не компилировать заново через IDE. Serial 115200. Проверить старт async probe и GET /api/profiling. Затем три окна Chrome, Edge через ~30 с, Wireshark capture filter host 192.168.21.144, полный Serial log:
+
+```powershell
+python -u tools/profiling/collect.py 192.168.21.144 --duration 120 --interval 1 --label async-trace-144
+```
+
+Сохранить samples.jsonl, pcapng, Serial log, локальный ELF и хеши. Проверить dropped, сопоставить port/seq/ack и декодированные PC. Отсутствие wrapper trace не исключает внутренние вызовы lwIP. Windows-процедура пока не испытана; CI проверяет эквивалентный linker flag на Linux, не локальную загрузку.

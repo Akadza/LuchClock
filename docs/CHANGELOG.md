@@ -251,3 +251,7 @@ cc835ae: оба CI success (46857674866, 46857674782). .144, 63,504 с, все 9
 HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_abort и причины abort адаптера, очередь 32 без Serial в callback, drain при наличии TX space. Сохраняет return PC, порт, seq/ack, state, heap/maxblock; ограничение: внутримодульные вызовы могут не перехватываться. Без изменения библиотек, лимитов, API, управления и EEPROM. Host RED exit 134 → GREEN FIFO/overflow/reuse (C++11 UBSan). CI добавляет async-trace и проверку wrapper symbols, физический тест не выполнен. Детали и формат в 09-performance, флаг в 05-web-interface. Только experiment/async-http.
 
 02.12: исправлена ошибка генерации YAML в первом trace-коммите cf3ec26 (workflow 46865994472 не запустил компиляцию); повторно сформирован один шаг async-trace и один цикл артефактов. Код прошивки и тесты не изменены. Повторный CI ещё не подтверждён.
+
+## 2026-12-02 — подготовка локального async trace
+
+- cc00272: host 46866102835 и firmware 46866102680 success. Добавлена инструкция [Windows](async-trace-windows.md); физический тест и локальная процедура ещё не проверены. Следующий шаг — сборка .144 с ELF и проверкой wrapper symbols, затем согласованная загрузка и 120-секундный тест. Код не изменён.
