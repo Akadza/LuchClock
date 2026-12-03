@@ -272,3 +272,9 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
   covering TCP input ACKs against outstanding IP attempts.
 - Pinned core capture callback, no new wraps, normal builds unchanged.
 - Host parser/evidence tests and dedicated CI compile variant.
+
+### Experimental persistent WebSocket transport (pending hardware validation)
+
+- Optional read-only status/events over one persistent socket per browser.
+- Ordinary HTTP and collector retained as same-binary control; no SDK patch.
+- Bounded app slots, deadlines, admission, explicit UI fragment and host tests.

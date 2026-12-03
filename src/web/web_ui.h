@@ -1,6 +1,7 @@
 
 #pragma once
 #include <Arduino.h>
+#include "../../config.h"
 
 // Страница хранится во flash, а не занимает оперативную память.
 static const char WEB_UI[] PROGMEM = R"LUCHHTML(
@@ -9,6 +10,11 @@ static const char WEB_UI[] PROGMEM = R"LUCHHTML(
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+)LUCHHTML"
+#if HTTP_ASYNC_WS_PROBE
+R"LUCHHTML(<meta name="luchclock-ws-probe" content="enabled">)LUCHHTML"
+#endif
+R"LUCHHTML(
 <title>LuchClock — Башенные часы</title>
 <style>
 :root {
@@ -611,7 +617,52 @@ function updateManualButtons(state, remaining) {
   else if (pendingAction) text('commandInfo', 'Ожидание подтверждения команды от ESP');
   else text('commandInfo', 'Привод: ' + ({stopped:'остановлен',forward:'движется вперёд',reverse:'движется назад'}[state] || 'состояние неизвестно'));
 }
+// Experimental transport is explicit and never selected in normal builds.
+let probeSocket=null,probePending=false;
+function requestProbeSocket(path){
+  if(probePending)return Promise.reject(Error('WS request already pending'));
+  probePending=true;
+  return new Promise((resolve,reject)=>{
+    let socket=probeSocket,sent=false,done=false,timer;
+    function finish(error,body){
+      if(done)return;
+      done=true;clearTimeout(timer);probePending=false;
+      if(socket){
+        socket.onopen=socket.onmessage=socket.onerror=socket.onclose=null;
+        if(error){
+          if(probeSocket===socket)probeSocket=null;
+          try{socket.close();}catch(e){}
+        }
+      }
+      if(error)reject(error);
+      else resolve({ok:true,status:200,json:async()=>JSON.parse(body)});
+    }
+    function send(){
+      try{sent=true;socket.send(path==='/api/status'?'status':'events');}
+      catch(e){finish(e);}
+    }
+    try{
+      if(!socket || socket.readyState!==WebSocket.OPEN){
+        socket=new WebSocket('ws://'+location.host+'/api/probe/ws');
+        probeSocket=socket;
+      }
+      socket.onmessage=e=>{
+        if(!sent || typeof e.data!=='string')finish(Error('Invalid WS response'));
+        else finish(null,e.data);
+      };
+      socket.onerror=()=>finish(Error('WS error'));
+      socket.onclose=()=>finish(Error('WS closed'));
+      timer=setTimeout(()=>finish(Error('WS timeout')),5000);
+      if(socket.readyState===WebSocket.OPEN)send();
+      else socket.onopen=send;
+    }catch(e){finish(e);}
+  });
+}
 async function request(path,options={}){
+  if(location.hash==='#ws-probe' &&
+     document.querySelector('meta[name="luchclock-ws-probe"]') &&
+     (!options.method || options.method==='GET') &&
+     (path==='/api/status' || path==='/api/events'))return requestProbeSocket(path);
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),5000);
   try{

@@ -97,3 +97,14 @@ nonzero RX/TX counts. If absent or state 0, do not interpret missing observation
 as loss. Motor isolated. Repeat 600 s workload, close windows, capture 60 s more.
 Label async-phy-144; save Serial, samples.jsonl, report.html, pcapng, exact local
 ELF/map/bin (do not publish credentials). See 09-performance.md for fields.
+
+## Persistent WebSocket experiment
+
+Enable HTTP_ASYNC_WS_PROBE true in addition to the seven PHY flags; same eight
+linker wraps. Compile first and check RAM/IRAM, no motor attached. Boot must
+print [WS-PROBE] /api/probe/ws enabled. A: ordinary URL. B: URL with #ws-probe
+fragment (e.g. http://192.168.21.144/#ws-probe); reload page after changing
+fragment. Same browser polling and collector. Labels async-ws-control and
+async-ws-persistent. Keep PCAP/Serial/samples/report for each separately.
+Verify WebSocket handshake/frames in capture; do not call HTTP collector
+latency WebSocket latency. See 09-performance.md for limits.

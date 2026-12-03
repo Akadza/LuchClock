@@ -83,3 +83,10 @@
 #if HTTP_ASYNC_PHY_DETAIL && !HTTP_ASYNC_TCP_TX_DETAIL
 #error "PHY detail requires TCP TX detail"
 #endif
+
+#ifndef HTTP_ASYNC_WS_PROBE
+#define HTTP_ASYNC_WS_PROBE false
+#endif
+#if HTTP_ASYNC_WS_PROBE && !HTTP_ASYNC_PHY_DETAIL
+#error "Persistent WebSocket probe requires PHY detail"
+#endif
