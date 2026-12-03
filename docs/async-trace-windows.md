@@ -76,3 +76,13 @@ compiler.c.elf.extra_flags=-Wl,--wrap=tcp_rst,--wrap=tcp_abort,--wrap=tcp_input,
 ```
 
 Перезапустить IDE, сначала Verify, проверить все шесть __wrap_ символов через nm и фактические вызовы через objdump. Для возврата к предыдущему эксперименту удалить HTTP_ASYNC_TCP_DETAIL и вернуть только два исходных wrap. Не оставлять глобальные flags для обычной сборки. Не публиковать локальный ELF. CI собирает обе диагностические конфигурации.
+
+## Дополнительный эксперимент TX
+
+Оставить предыдущие пять flags и добавить `#define HTTP_ASYNC_TCP_TX_DETAIL true`. Закрыть IDE, в platform.local.txt заменить строку на:
+
+```text
+compiler.c.elf.extra_flags=-Wl,--wrap=tcp_rst,--wrap=tcp_abort,--wrap=tcp_input,--wrap=tcp_rexmit_rto_prepare,--wrap=tcp_rexmit_rto_commit,--wrap=tcp_rexmit_fast,--wrap=tcp_output,--wrap=ip4_output_if
+```
+
+Перезапустить IDE, Verify, проверить 8 wrapper symbols и ссылку tcp_out.o -> ip4_output_if в SDK. Не загружать до проверки памяти/компоновки; двигатель изолирован. Для возврата к ACK/RTO удалить TX flag и последние два wrap. Не менять UI, таймауты, сеть или другие контроллеры. Запускать 600 с на активном рабочем столе со всеми четырьмя видимыми окнами, затем 60 с без браузеров. IP ERR_OK не доказывает физическую передачу.

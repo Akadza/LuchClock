@@ -69,3 +69,10 @@
 #if HTTP_ASYNC_TCP_DETAIL && !HTTP_ASYNC_TRACE
 #error "TCP detail requires async trace"
 #endif
+
+#ifndef HTTP_ASYNC_TCP_TX_DETAIL
+#define HTTP_ASYNC_TCP_TX_DETAIL false
+#endif
+#if HTTP_ASYNC_TCP_TX_DETAIL && !HTTP_ASYNC_TCP_DETAIL
+#error "TCP TX detail requires ACK/RTO detail"
+#endif

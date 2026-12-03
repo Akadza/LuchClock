@@ -263,3 +263,5 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 - Async trace experiment: bounded slow slot lifetime observations at acceptance, dispatch and release; distinguish weak expiry/reuse from pending and response deadlines; unchanged four-slot limit. Validation pending.
 
 - Optional IPv4 TCP ACK and retransmission detail tracing, separate build flag; bounded history and RTO/fast snapshots, unchanged slots and timeouts. CI and hardware validation pending.
+
+- Optional TCP TX detail: bounded outstanding IPv4 segment attempt cache, ACK pruning and tcp_output snapshots; records IP result, not physical radio delivery. Separate flag, unchanged transport logic. Tests added; CI and hardware validation pending.

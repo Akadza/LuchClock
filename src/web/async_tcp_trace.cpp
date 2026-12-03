@@ -7,6 +7,9 @@
 #include "async_trace_queue.h"
 #if HTTP_ASYNC_TCP_DETAIL
 #include "async_tcp_detail_history.h"
+#if HTTP_ASYNC_TCP_TX_DETAIL
+#include "async_tcp_tx_history.h"
+#endif
 #endif
 extern "C" {
 #include <lwip/tcp.h>
@@ -135,6 +138,72 @@ struct AckSample {
   uint8_t flags,matched;
 };
 async_probe::RecentHistory<AckSample,48> ackHistory;
+
+#if HTTP_ASYNC_TCP_TX_DETAIL
+// Preserve attempts until a validated cumulative ACK covers them. The cache
+// is bounded and may contain closed-flow records; eviction is counted.
+struct TxSample {
+  uint32_t ms,remote,local,seq,ack;
+  uint16_t port,payload;
+  uint8_t flags,result;
+};
+struct QueueState {
+  uint32_t unacked,unsent,nxt,lastack;
+  uint8_t present;
+};
+struct OutputSample {
+  uint32_t ms,remote,local;
+  QueueState before,after;
+  uint16_t port;
+  uint8_t result,matched;
+};
+async_probe::OutstandingHistory<TxSample,32> txHistory;
+async_probe::RecentHistory<OutputSample,12> outputHistory;
+uint32_t txAttempts=0,outputCalls=0;
+QueueState readQueues(const tcp_pcb* p) {
+  return {p->unacked?lwip_ntohl(p->unacked->tcphdr->seqno):0,
+          p->unsent?lwip_ntohl(p->unsent->tcphdr->seqno):0,
+          p->snd_nxt,p->lastack,uint8_t((p->unacked?1:0)|(p->unsent?2:0))};
+}
+void pruneTx(const AckSample& a) {
+  if(a.matched!=3 || a.before==a.after)return;
+  txHistory.eraseIf([&](const TxSample& t){
+    return t.remote==a.remote && t.local==a.local && t.port==a.port &&
+      async_probe::ackCovers(a.after,t.seq,async_probe::seqSpan(t.payload,t.flags));
+  });
+}
+void dumpTxHistory(const tcp_pcb* p) {
+  const uint32_t remote=ip_addr_get_ip4_u32(&p->remote_ip);
+  const uint32_t local=ip_addr_get_ip4_u32(&p->local_ip);
+  const uint32_t now=millis();
+  unsigned tx=0,out=0;
+  txHistory.visit([&](const TxSample& t){
+    if(t.remote!=remote || t.local!=local || t.port!=p->remote_port ||
+       uint32_t(now-t.ms)>10000 ||
+       !async_probe::seqOverlap(t.seq,async_probe::seqSpan(t.payload,t.flags),
+                                p->lastack,p->snd_nxt-p->lastack))return true;
+    // 22: IP attempt. state TCP flags, caller remote IPv4, heap payload
+    // length, block err_t encoded unsigned byte, seq/ack TCP header.
+    queue.push({t.ms,t.remote,t.payload,t.result,t.seq,t.ack,t.port,22,t.flags});
+    return ++tx<4;
+  });
+  outputHistory.newest([&](const OutputSample& o){
+    if(uint32_t(now-o.ms)>10000)return false;
+    if(o.remote!=remote || o.local!=local || o.port!=p->remote_port)return true;
+    // 23/24: tcp_output before/after. heap/block queue heads,
+    // seq/ack snd_nxt/lastack. 24 state bit 4 = active PCB found after.
+    const auto& b=o.before;
+    const auto& a=o.after;
+    queue.push({o.ms,o.remote,b.unacked,b.unsent,b.nxt,b.lastack,o.port,23,b.present});
+    queue.push({o.ms,o.result,a.unacked,a.unsent,a.nxt,a.lastack,o.port,24,
+                uint8_t(a.present|(o.matched?4:0))});
+    return ++out<2;
+  });
+  // 25: counts emitted, cumulative evictions, IP attempts and output calls.
+  queue.push({now,txHistory.evictions(),tx,out,txAttempts,outputCalls,p->remote_port,25,0});
+}
+#endif
+
 tcp_pcb* findActive(uint32_t remote,uint32_t local,uint16_t port) {
   for(tcp_pcb* p=tcp_active_pcbs;p;p=p->next) {
     if(p->local_port==WEB_PORT && p->remote_port==port &&
@@ -206,13 +275,20 @@ extern "C" void __wrap_tcp_input(pbuf* p,netif* inp) {
   // Never access the old pbuf/PCB after input: they may have been freed.
   if(const auto* pcb=findActive(a.remote,a.local,a.port)){a.after=pcb->lastack;a.matched|=2;}
   ackHistory.push(a);
+#if HTTP_ASYNC_TCP_TX_DETAIL
+  pruneTx(a);
+#endif
 }
 
 extern "C" err_t __real_tcp_rexmit_rto_prepare(tcp_pcb*);
 extern "C" err_t __wrap_tcp_rexmit_rto_prepare(tcp_pcb* p) {
   const bool trace=webV4(p);
   const uint16_t port=trace?p->remote_port:0;
-  if(trace){tcpSnapshot(p,13);dumpAckHistory(p);}
+  if(trace){tcpSnapshot(p,13);dumpAckHistory(p);
+#if HTTP_ASYNC_TCP_TX_DETAIL
+    dumpTxHistory(p);
+#endif
+  }
   const err_t result=__real_tcp_rexmit_rto_prepare(p);
   if(trace)queue.push({millis(),0,0,0,0,0,port,21,static_cast<uint8_t>(result)});
   return result;
@@ -224,8 +300,59 @@ extern "C" void __wrap_tcp_rexmit_rto_commit(tcp_pcb* p) {
 }
 extern "C" void __real_tcp_rexmit_fast(tcp_pcb*);
 extern "C" void __wrap_tcp_rexmit_fast(tcp_pcb* p) {
-  if(webV4(p)){tcpSnapshot(p,18);dumpAckHistory(p);}
+  if(webV4(p)){tcpSnapshot(p,18);dumpAckHistory(p);
+#if HTTP_ASYNC_TCP_TX_DETAIL
+    dumpTxHistory(p);
+#endif
+  }
   __real_tcp_rexmit_fast(p);
 }
+
+#if HTTP_ASYNC_TCP_TX_DETAIL
+extern "C" err_t __real_tcp_output(tcp_pcb*);
+extern "C" err_t __wrap_tcp_output(tcp_pcb* p) {
+  if(!webV4(p))return __real_tcp_output(p);
+  ++outputCalls;
+  // Only calls with queued unsent data are retained. Empty/ACK-only calls
+  // are not useful for locating missing response data.
+  if(!p->unsent)return __real_tcp_output(p);
+  OutputSample o{};
+  o.ms=millis();
+  o.remote=ip_addr_get_ip4_u32(&p->remote_ip);
+  o.local=ip_addr_get_ip4_u32(&p->local_ip);
+  o.port=p->remote_port;
+  o.before=readQueues(p);
+  const err_t result=__real_tcp_output(p);
+  o.result=static_cast<uint8_t>(result);
+  if(const auto* active=findActive(o.remote,o.local,o.port)){
+    o.after=readQueues(active);o.matched=1;
+  }
+  outputHistory.push(o);
+  return result;
+}
+
+extern "C" err_t __real_ip4_output_if(pbuf*,const ip4_addr_t*,const ip4_addr_t*,
+                                     u8_t,u8_t,u8_t,netif*);
+extern "C" err_t __wrap_ip4_output_if(pbuf* p,const ip4_addr_t* src,const ip4_addr_t* dst,
+                                     u8_t ttl,u8_t tos,u8_t proto,netif* n) {
+  // At this entry pbuf contains the transport header, not an Ethernet frame.
+  // Non-TCP and header-included calls are passed through unchanged.
+  uint8_t header[20];
+  async_probe::TxHeader h{};
+  if(proto!=6 || !p || !src || !dst ||
+     pbuf_copy_partial(p,header,sizeof(header),0)!=sizeof(header) ||
+     !async_probe::parseTx(header,p->tot_len,h) || h.source!=WEB_PORT)
+    return __real_ip4_output_if(p,src,dst,ttl,tos,proto,n);
+  TxSample t{};
+  t.ms=millis();t.remote=ip4_addr_get_u32(dst);t.local=ip4_addr_get_u32(src);
+  t.port=h.destination;t.payload=h.payload;t.seq=h.seq;t.ack=h.ack;t.flags=h.flags;
+  const err_t result=__real_ip4_output_if(p,src,dst,ttl,tos,proto,n);
+  // Never read pbuf or address pointers after the real call.
+  t.result=static_cast<uint8_t>(result);
+  ++txAttempts;
+  txHistory.push(t,millis());
+  return result;
+}
+#endif
 #endif
 #endif
