@@ -9,6 +9,10 @@
 #include "async_tcp_detail_history.h"
 #if HTTP_ASYNC_TCP_TX_DETAIL
 #include "async_tcp_tx_history.h"
+#if HTTP_ASYNC_PHY_DETAIL
+#include "async_phy_history.h"
+extern "C" { extern void (*phy_capture)(int,const char*,size_t,int,int); }
+#endif
 #endif
 #endif
 extern "C" {
@@ -26,7 +30,11 @@ struct Record {
   uint16_t port;
   uint8_t kind, state;
 };
+#if HTTP_ASYNC_PHY_DETAIL
+async_probe::TraceQueue<Record,64> queue;
+#else
 async_probe::TraceQueue<Record,32> queue;
+#endif
 struct Lifetime {
   uint32_t id,accepted,dispatched,acceptHeap,acceptBlock,dispatchHeap,dispatchBlock;
   uint16_t port;
@@ -137,7 +145,9 @@ struct AckSample {
   uint16_t port,window;
   uint8_t flags,matched;
 };
+#if !HTTP_ASYNC_PHY_DETAIL
 async_probe::RecentHistory<AckSample,48> ackHistory;
+#endif
 
 #if HTTP_ASYNC_TCP_TX_DETAIL
 // Preserve attempts until a validated cumulative ACK covers them. The cache
@@ -146,7 +156,12 @@ struct TxSample {
   uint32_t ms,remote,local,seq,ack;
   uint16_t port,payload;
   uint8_t flags,result;
+#if HTTP_ASYNC_PHY_DETAIL
+  uint32_t id;
+  async_probe::LinkEvidence link;
+#endif
 };
+#if !HTTP_ASYNC_PHY_DETAIL
 struct QueueState {
   uint32_t unacked,unsent,nxt,lastack;
   uint8_t present;
@@ -157,14 +172,17 @@ struct OutputSample {
   uint16_t port;
   uint8_t result,matched;
 };
-async_probe::OutstandingHistory<TxSample,32> txHistory;
 async_probe::RecentHistory<OutputSample,12> outputHistory;
+#endif
+async_probe::OutstandingHistory<TxSample,32> txHistory;
 uint32_t txAttempts=0,outputCalls=0;
+#if !HTTP_ASYNC_PHY_DETAIL
 QueueState readQueues(const tcp_pcb* p) {
   return {p->unacked?lwip_ntohl(p->unacked->tcphdr->seqno):0,
           p->unsent?lwip_ntohl(p->unsent->tcphdr->seqno):0,
           p->snd_nxt,p->lastack,uint8_t((p->unacked?1:0)|(p->unsent?2:0))};
 }
+#endif
 void pruneTx(const AckSample& a) {
   if(a.matched!=3 || a.before==a.after)return;
   txHistory.eraseIf([&](const TxSample& t){
@@ -172,6 +190,51 @@ void pruneTx(const AckSample& a) {
       async_probe::ackCovers(a.after,t.seq,async_probe::seqSpan(t.payload,t.flags));
   });
 }
+#if HTTP_ASYNC_PHY_DETAIL
+uint32_t phyRx=0,phyTx=0,phyRxUnmatched=0,phyTxUnmatched=0;
+bool sameFlow(const TxSample& t,uint32_t remote,uint32_t local,uint16_t port) {
+  return t.remote==remote && t.local==local && t.port==port;
+}
+bool covered(const TxSample& t,uint32_t ack) {
+  return async_probe::ackCovers(ack,t.seq,async_probe::seqSpan(t.payload,t.flags));
+}
+void capturePhy(int iface,const char* data,size_t len,int out,int success) {
+  // SDK network task; no allocation, logging, yields or retained packet pointers.
+  if(iface!=0)return;
+  async_probe::PhyFrame f{};
+  if(!async_probe::parsePhyFrame(reinterpret_cast<const uint8_t*>(data),len,f))return;
+  const uint32_t now=millis();
+  if(out) {
+    if(f.source!=WEB_PORT || !async_probe::seqSpan(f.payload,f.flags))return;
+    ++phyTx;
+    TxSample* latest=nullptr;
+    txHistory.mutate([&](TxSample& t){
+      if(!sameFlow(t,lwip_htonl(f.destinationIp),lwip_htonl(f.sourceIp),f.destination) ||
+         t.seq!=f.seq || t.ack!=f.ack || t.payload!=f.payload || t.flags!=f.flags ||
+         uint32_t(now-t.ms)>10000)return;
+      if(!latest || uint32_t(txAttempts-t.id)<uint32_t(txAttempts-latest->id))latest=&t;
+    });
+    if(latest)latest->link.tx(now,success!=0);
+    else ++phyTxUnmatched;
+  } else {
+    if(f.destination!=WEB_PORT || !(f.flags&0x10))return;
+    ++phyRx;
+    bool matched=false;
+    txHistory.mutate([&](TxSample& t){
+      if(!sameFlow(t,lwip_htonl(f.sourceIp),lwip_htonl(f.destinationIp),f.source) ||
+         uint32_t(now-t.ms)>10000 || !covered(t,f.ack))return;
+      t.link.rx(now,f.ack,success!=0);matched=true;
+    });
+    if(!matched)++phyRxUnmatched;
+  }
+}
+void observeTcp(const AckSample& a,bool returned) {
+  txHistory.mutate([&](TxSample& t){
+    if(sameFlow(t,a.remote,a.local,a.port) && uint32_t(a.ms-t.ms)<=10000 && covered(t,a.ack))
+      t.link.tcp(a.ms,a.ack,a.before,a.after,a.matched,returned);
+  });
+}
+#endif
 void dumpTxHistory(const tcp_pcb* p) {
   const uint32_t remote=ip_addr_get_ip4_u32(&p->remote_ip);
   const uint32_t local=ip_addr_get_ip4_u32(&p->local_ip);
@@ -185,8 +248,19 @@ void dumpTxHistory(const tcp_pcb* p) {
     // 22: IP attempt. state TCP flags, caller remote IPv4, heap payload
     // length, block err_t encoded unsigned byte, seq/ack TCP header.
     queue.push({t.ms,t.remote,t.payload,t.result,t.seq,t.ack,t.port,22,t.flags});
+#if HTTP_ASYNC_PHY_DETAIL
+    // 26: per-attempt evidence; state PhyBits, caller RX ACK (hex),
+    // heap/block absolute driver TX/RX ms, seq attempt seq, ack TCP ACK.
+    queue.push({t.ms,t.link.rxAck,t.link.txAt,t.link.rxAt,t.seq,t.link.tcpAck,t.port,26,t.link.flags});
+    if(t.link.flags&async_probe::TcpEntered)
+      queue.push({t.link.tcpAt,0,t.link.tcpBefore,t.link.tcpAfter,t.seq,t.link.tcpAck,t.port,29,t.link.tcpMatched});
+#endif
     return ++tx<4;
   });
+#if HTTP_ASYNC_PHY_DETAIL
+  queue.push({now,txHistory.evictions(),phyRx,phyTx,phyRxUnmatched,phyTxUnmatched,
+              p->remote_port,27,uint8_t(phy_capture==capturePhy)});
+#else
   outputHistory.newest([&](const OutputSample& o){
     if(uint32_t(now-o.ms)>10000)return false;
     if(o.remote!=remote || o.local!=local || o.port!=p->remote_port)return true;
@@ -199,6 +273,7 @@ void dumpTxHistory(const tcp_pcb* p) {
                 uint8_t(a.present|(o.matched?4:0))});
     return ++out<2;
   });
+#endif
   // 25: counts emitted, cumulative evictions, IP attempts and output calls.
   queue.push({now,txHistory.evictions(),tx,out,txAttempts,outputCalls,p->remote_port,25,0});
 }
@@ -231,6 +306,7 @@ void tcpSnapshot(const tcp_pcb* p,uint8_t kind) {
   queue.push({millis(),kind,uint32_t(p->snd_queuelen),uint32_t(p->snd_buf),0,0,
               p->remote_port,17,p->nrtx});
 }
+#if !HTTP_ASYNC_PHY_DETAIL
 void dumpAckHistory(const tcp_pcb* p) {
   const uint32_t remote=ip_addr_get_ip4_u32(&p->remote_ip);
   const uint32_t local=ip_addr_get_ip4_u32(&p->local_ip);
@@ -249,11 +325,18 @@ void dumpAckHistory(const tcp_pcb* p) {
   // Explicit marker even when no history matches. Global ring may have overwritten it.
   queue.push({now,remote,seen,local,0,0,p->remote_port,20,0});
 }
+#endif
 bool webV4(const tcp_pcb* p) {
   return p && p->local_port==WEB_PORT && IP_IS_V4(&p->remote_ip) && IP_IS_V4(&p->local_ip);
 }
 }
 
+#if HTTP_ASYNC_PHY_DETAIL
+void async_trace::installPhyCapture() {
+  if(!phy_capture)phy_capture=capturePhy;
+  queue.push({millis(),0,0,0,0,0,0,28,uint8_t(phy_capture==capturePhy)});
+}
+#endif
 extern "C" void __real_tcp_input(pbuf*,netif*);
 extern "C" void __wrap_tcp_input(pbuf* p,netif* inp) {
   // Read only before lwIP consumes pbuf. tcp_input receives TCP header at payload.
@@ -271,10 +354,17 @@ extern "C" void __wrap_tcp_input(pbuf* p,netif* inp) {
   a.local=ip_addr_get_ip4_u32(ip_current_dest_addr());
   a.port=h.source;a.seq=h.sequence;a.ack=h.ack;a.window=h.window;a.flags=h.flags;
   if(const auto* pcb=findActive(a.remote,a.local,a.port)){a.before=pcb->lastack;a.matched=1;}
+#if HTTP_ASYNC_PHY_DETAIL
+  observeTcp(a,false);
+#endif
   __real_tcp_input(p,inp);
   // Never access the old pbuf/PCB after input: they may have been freed.
   if(const auto* pcb=findActive(a.remote,a.local,a.port)){a.after=pcb->lastack;a.matched|=2;}
+#if HTTP_ASYNC_PHY_DETAIL
+  observeTcp(a,true);
+#else
   ackHistory.push(a);
+#endif
 #if HTTP_ASYNC_TCP_TX_DETAIL
   pruneTx(a);
 #endif
@@ -284,7 +374,10 @@ extern "C" err_t __real_tcp_rexmit_rto_prepare(tcp_pcb*);
 extern "C" err_t __wrap_tcp_rexmit_rto_prepare(tcp_pcb* p) {
   const bool trace=webV4(p);
   const uint16_t port=trace?p->remote_port:0;
-  if(trace){tcpSnapshot(p,13);dumpAckHistory(p);
+  if(trace){tcpSnapshot(p,13);
+#if !HTTP_ASYNC_PHY_DETAIL
+    dumpAckHistory(p);
+#endif
 #if HTTP_ASYNC_TCP_TX_DETAIL
     dumpTxHistory(p);
 #endif
@@ -300,7 +393,10 @@ extern "C" void __wrap_tcp_rexmit_rto_commit(tcp_pcb* p) {
 }
 extern "C" void __real_tcp_rexmit_fast(tcp_pcb*);
 extern "C" void __wrap_tcp_rexmit_fast(tcp_pcb* p) {
-  if(webV4(p)){tcpSnapshot(p,18);dumpAckHistory(p);
+  if(webV4(p)){tcpSnapshot(p,18);
+#if !HTTP_ASYNC_PHY_DETAIL
+    dumpAckHistory(p);
+#endif
 #if HTTP_ASYNC_TCP_TX_DETAIL
     dumpTxHistory(p);
 #endif
@@ -313,6 +409,9 @@ extern "C" err_t __real_tcp_output(tcp_pcb*);
 extern "C" err_t __wrap_tcp_output(tcp_pcb* p) {
   if(!webV4(p))return __real_tcp_output(p);
   ++outputCalls;
+#if HTTP_ASYNC_PHY_DETAIL
+  return __real_tcp_output(p);
+#else
   // Only calls with queued unsent data are retained. Empty/ACK-only calls
   // are not useful for locating missing response data.
   if(!p->unsent)return __real_tcp_output(p);
@@ -329,6 +428,7 @@ extern "C" err_t __wrap_tcp_output(tcp_pcb* p) {
   }
   outputHistory.push(o);
   return result;
+#endif
 }
 
 extern "C" err_t __real_ip4_output_if(pbuf*,const ip4_addr_t*,const ip4_addr_t*,
@@ -346,11 +446,20 @@ extern "C" err_t __wrap_ip4_output_if(pbuf* p,const ip4_addr_t* src,const ip4_ad
   TxSample t{};
   t.ms=millis();t.remote=ip4_addr_get_u32(dst);t.local=ip4_addr_get_u32(src);
   t.port=h.destination;t.payload=h.payload;t.seq=h.seq;t.ack=h.ack;t.flags=h.flags;
+#if HTTP_ASYNC_PHY_DETAIL
+  // Insert before output: capture runs synchronously inside it.
+  t.id=++txAttempts;
+  txHistory.push(t,t.ms);
   const err_t result=__real_ip4_output_if(p,src,dst,ttl,tos,proto,n);
-  // Never read pbuf or address pointers after the real call.
+  txHistory.mutate([&](TxSample& entry){
+    if(entry.id==t.id){entry.result=static_cast<uint8_t>(result);entry.link.flags|=async_probe::IpReturned;}
+  });
+#else
+  const err_t result=__real_ip4_output_if(p,src,dst,ttl,tos,proto,n);
   t.result=static_cast<uint8_t>(result);
   ++txAttempts;
   txHistory.push(t,millis());
+#endif
   return result;
 }
 #endif

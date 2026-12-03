@@ -20,6 +20,9 @@ void AsyncHttpProbeServer::begin(Dispatch dispatch) {
   dispatch_=dispatch;
   // No POST handlers. The catch-all sees complete requests only.
   server_.onNotFound([this](AsyncWebServerRequest* request){receive(request);});
+#if HTTP_ASYNC_PHY_DETAIL
+  async_trace::installPhyCapture();
+#endif
   server_.begin();
 }
 

@@ -272,3 +272,41 @@ Optional HTTP_ASYNC_TCP_DETAIL (requires HTTP_ASYNC_TRACE) adds fixed 48-entry g
 Physical repeat, 600/600 collector samples. Serial confirms three full-slot rejections with oldest current stage 16/36/18 ms, and five prepare/commit pairs with ACK history: 58001/64311/50050 have snd_nxt-lastack=1 in LAST_ACK; 49850 has 364 sequence units outstanding; 63876 has 1072 bytes outstanding and slot lifetime 2235 ms (pending 3 ms). Observed ACKs advanced lastack where expected; those observations do not prove all ACKs arrived. All exported drop fields zero. No observed reset, no new cumulative loop/motor maximum. User notes Windows virtual desktop switching and intermittent focus; next test keep four windows visible on active desktop and do not deliberately focus or switch them. Do not equate any browser timing change with packet loss.
 
 Optional HTTP_ASYNC_TCP_TX_DETAIL (requires HTTP_ASYNC_TCP_DETAIL) adds external tcp_output and ip4_output_if wrappers; no modification of SDK/library or driver callbacks. IP entry is TCP pbuf before IP header creation; only IPv4 web-source packets consuming sequence space (data/SYN/FIN) observed. Save scalar values before calls, return exact real result; no post-call access to old pbuf/PCB. For tcp_output retain only calls with unsent queue, re-find active PCB by tuple after call. 32-entry outstanding TX cache evicts oldest if full, prunes only on observed cumulative lastack advance covering the full sequence span; closed connections may leave stale records. 12-entry output ring. At RTO prepare/fast entry dump up to four IP attempts overlapping current outstanding interval and up to two output calls from same tuple within 10 s. Not exhaustive, eviction and tuple reuse possible; queue remains 32. No absence-of-record proof. Kind 22: historical time, state TCP flags, caller remote IPv4 native, heap payload bytes, block err_t encoded unsigned byte, seq/ack header. Kind 23: output before, state queue presence bits, caller remote IPv4, heap/block unacked/unsent head sequence, seq/ack snd_nxt/lastack. Kind 24: output after, state queue presence + bit 4 active PCB matched, caller err_t unsigned, remaining fields same. Kind 25: summary at RTO, caller cumulative TX cache evictions, heap/block number of exported TX/output samples, seq/ack cumulative matching IP attempts/tcp_output calls. Historical samples can be out of order. An ERR_OK at IP entry confirms only acceptance by this software path, not physical transmission; no claim of driver or radio delivery. CI checks archive cross-object reference and wrapper symbols; verify local ELF and runtime events before interpreting missing records. Additional RAM and CPU cost not yet measured. No slot/deadline/UI/library changes. CI/hardware validation pending.
+
+## PHY boundary experiment (test 16, pending hardware validation)
+
+Optional HTTP_ASYNC_PHY_DETAIL=true requires all six existing async/profile/TX flags.
+No new linker wraps; use the same eight as TX detail. Pinned core 3.1.2 uses
+NonOS link-layer glue commit 8e3c4eec00ec7f3962705ee095a310642953b5fb.
+Its phy_capture callback observes station Ethernet frames after SDK linkoutput
+(success means driver accepted, not radio delivery) and before RX glue copy
+(success means allocation succeeded, not TCP acceptance). Early TX failures
+before the callback are not observed there. No raw 802.11 or closed SDK queue
+internals. Install before async server begins; never replace an existing callback.
+
+The 48-entry ACK and 12-entry tcp_output rings are replaced by evidence in the
+32-entry outstanding TX cache. Queue capacity becomes 64. No payload retained.
+Station IPv4 TCP web flows only; Ethernet padding ignored; fragmented IPv4,
+VLAN, IPv6 and invalid lengths not parsed. Bounded work, no allocation/yield/Serial.
+
+At RTO/fast retransmit, kind 22 is the IP attempt; adjacent kind 26 is evidence
+for that attempt (same t_ms, port, seq):
+- state bits: 1 driver accepted, 2 driver rejected, 4 covering RX ACK with
+  allocated glue buffer, 8 covering RX ACK with allocation failure, 16 covering
+  ACK seen at tcp_input, 32 active PCB matched before, 64 matched after,
+  128 IP call returned (kind 22 result valid).
+- caller RX ACK in hex; heap/block driver TX/RX uptime ms (successful event
+  preferred, otherwise failure); seq attempt sequence; ack last covering TCP
+  input ACK. TX/RX bits aggregate observations, not necessarily identical frames.
+- kind 29 (if TCP entered): t_ms input time, state match bits 1 before, 2 after,
+  4 real TCP input returned; heap/block lastack before/after, seq attempt seq,
+  ack observed input ACK. Latest covering observation; absent PCB values invalid.
+- kind 27 state callback ownership; caller cache evictions; heap/block cumulative
+  parsed station web RX/TX; seq/ack cumulative unmatched RX/TX.
+- kind 28 state 1 installed, 0 occupied. Kind 25 remains; block zero.
+  Old kinds 14/19/20/23/24 intentionally omitted in PHY mode.
+Absence is not proof of loss: cache may evict, at most four matching attempts
+exported per RTO, capture installed after Wi-Fi setup, TCP wrapper can miss
+internal calls, tuple/sequence reuse and deferred identical TX may be ambiguous.
+RX coverage does not assert ACK validity. Correlate with PCAP, dropped, counters.
+No new hardware validation or performance claim until on-target testing.

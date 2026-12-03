@@ -47,6 +47,9 @@ public:
   template<class Predicate> void eraseIf(Predicate pred) {
     for(auto& e:entries_)if(e.used && pred(e.value))e.used=false;
   }
+  template<class Visitor> void mutate(Visitor visitor) {
+    for(auto& e:entries_)if(e.used)visitor(e.value);
+  }
   template<class Visitor> void visit(Visitor visitor) const {
     for(const auto& e:entries_)if(e.used && !visitor(e.value))break;
   }

@@ -19,6 +19,9 @@ struct SlotObserver {
   static void released(size_t index,uint32_t now,uint8_t reason);
 };
 void drain();
+#if HTTP_ASYNC_PHY_DETAIL
+void installPhyCapture();
+#endif
 #else
 inline void drain() {}
 #endif

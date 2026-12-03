@@ -76,3 +76,10 @@
 #if HTTP_ASYNC_TCP_TX_DETAIL && !HTTP_ASYNC_TCP_DETAIL
 #error "TCP TX detail requires ACK/RTO detail"
 #endif
+
+#ifndef HTTP_ASYNC_PHY_DETAIL
+#define HTTP_ASYNC_PHY_DETAIL false
+#endif
+#if HTTP_ASYNC_PHY_DETAIL && !HTTP_ASYNC_TCP_TX_DETAIL
+#error "PHY detail requires TCP TX detail"
+#endif

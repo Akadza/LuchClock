@@ -86,3 +86,14 @@ compiler.c.elf.extra_flags=-Wl,--wrap=tcp_rst,--wrap=tcp_abort,--wrap=tcp_input,
 ```
 
 Перезапустить IDE, Verify, проверить 8 wrapper symbols и ссылку tcp_out.o -> ip4_output_if в SDK. Не загружать до проверки памяти/компоновки; двигатель изолирован. Для возврата к ACK/RTO удалить TX flag и последние два wrap. Не менять UI, таймауты, сеть или другие контроллеры. Запускать 600 с на активном рабочем столе со всеми четырьмя видимыми окнами, затем 60 с без браузеров. IP ERR_OK не доказывает физическую передачу.
+
+## PHY boundary detail (Arduino IDE)
+
+Keep six existing flags and add #define HTTP_ASYNC_PHY_DETAIL true.
+Same eight linker wraps, board, libraries and Wi-Fi sleep mode as test 15.
+Verify only before upload, inspect RAM/IRAM and ELF for phy_capture and eight
+wrappers. After boot check [AT] kind 28 state 1; at RTO kind 27 state 1 with
+nonzero RX/TX counts. If absent or state 0, do not interpret missing observations
+as loss. Motor isolated. Repeat 600 s workload, close windows, capture 60 s more.
+Label async-phy-144; save Serial, samples.jsonl, report.html, pcapng, exact local
+ELF/map/bin (do not publish credentials). See 09-performance.md for fields.

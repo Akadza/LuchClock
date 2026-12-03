@@ -265,3 +265,10 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 - Optional IPv4 TCP ACK and retransmission detail tracing, separate build flag; bounded history and RTO/fast snapshots, unchanged slots and timeouts. CI and hardware validation pending.
 
 - Optional TCP TX detail: bounded outstanding IPv4 segment attempt cache, ACK pruning and tcp_output snapshots; records IP result, not physical radio delivery. Separate flag, unchanged transport logic. Tests added; CI and hardware validation pending.
+
+### Experimental PHY boundary trace (unvalidated on hardware)
+
+- Optional PHY detail records SDK Ethernet TX acceptance, RX allocation and
+  covering TCP input ACKs against outstanding IP attempts.
+- Pinned core capture callback, no new wraps, normal builds unchanged.
+- Host parser/evidence tests and dedicated CI compile variant.
