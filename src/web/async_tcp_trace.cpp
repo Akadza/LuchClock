@@ -5,9 +5,16 @@
 #include <cstdio>
 #include <cstring>
 #include "async_trace_queue.h"
+#if HTTP_ASYNC_TCP_DETAIL
+#include "async_tcp_detail_history.h"
+#endif
 extern "C" {
 #include <lwip/tcp.h>
 #include <lwip/priv/tcp_priv.h>
+#if HTTP_ASYNC_TCP_DETAIL
+#include <lwip/ip.h>
+#include <lwip/pbuf.h>
+#endif
 }
 
 namespace {
@@ -117,4 +124,108 @@ void __wrap_tcp_abort(tcp_pcb* pcb) {
            reinterpret_cast<uintptr_t>(__builtin_extract_return_addr(__builtin_return_address(0))));
   __real_tcp_abort(pcb);
 }
+
+#if HTTP_ASYNC_TCP_DETAIL
+namespace {
+// IPv4 experiment only. Addresses in native lwIP representation.
+// History is global and bounded; absence of an entry is not evidence of packet loss.
+struct AckSample {
+  uint32_t ms,remote,local,seq,ack,before,after;
+  uint16_t port,window;
+  uint8_t flags,matched;
+};
+async_probe::RecentHistory<AckSample,48> ackHistory;
+tcp_pcb* findActive(uint32_t remote,uint32_t local,uint16_t port) {
+  for(tcp_pcb* p=tcp_active_pcbs;p;p=p->next) {
+    if(p->local_port==WEB_PORT && p->remote_port==port &&
+       IP_IS_V4(&p->remote_ip) && IP_IS_V4(&p->local_ip) &&
+       ip_addr_get_ip4_u32(&p->remote_ip)==remote &&
+       ip_addr_get_ip4_u32(&p->local_ip)==local)return p;
+  }
+  return nullptr;
+}
+void tcpSnapshot(const tcp_pcb* p,uint8_t kind) {
+  // 13 prepare-before, 16 commit-before, 18 fast-before.
+  // state PCB state; caller remote IPv4; heap/block send/cwnd windows;
+  // seq snd_nxt; ack lastack. Companion 15: queue heads and timers.
+  queue.push({millis(),ip_addr_get_ip4_u32(&p->remote_ip),
+              uint32_t(p->snd_wnd),uint32_t(p->cwnd),p->snd_nxt,p->lastack,
+              p->remote_port,kind,static_cast<uint8_t>(p->state)});
+  const uint32_t unacked=p->unacked?lwip_ntohl(p->unacked->tcphdr->seqno):0;
+  const uint32_t unsent=p->unsent?lwip_ntohl(p->unsent->tcphdr->seqno):0;
+  // Kind 15 state: queue presence bits; caller: triggering kind;
+  // heap: rto ticks (signed 16-bit encoded unsigned); block: rtime likewise;
+  // seq/ack: first unacked/unsent sequence; kind 17: nrtx, snd_queuelen.
+  const uint8_t present=(p->unacked?1:0)|(p->unsent?2:0);
+  queue.push({millis(),kind,uint16_t(p->rto),uint16_t(p->rtime),unacked,unsent,
+              p->remote_port,15,present});
+  queue.push({millis(),kind,uint32_t(p->snd_queuelen),uint32_t(p->snd_buf),0,0,
+              p->remote_port,17,p->nrtx});
+}
+void dumpAckHistory(const tcp_pcb* p) {
+  const uint32_t remote=ip_addr_get_ip4_u32(&p->remote_ip);
+  const uint32_t local=ip_addr_get_ip4_u32(&p->local_ip);
+  const uint32_t now=millis();
+  unsigned seen=0;
+  ackHistory.newest([&](const AckSample& a){
+    if(uint32_t(now-a.ms)>10000)return false;
+    if(a.port!=p->remote_port || a.remote!=remote || a.local!=local)return true;
+    // Kind 14: matched bits (1 before, 2 after), caller raw TCP flags,
+    // heap/block lastack before/after, seq/ack input sequence/ack.
+    queue.push({a.ms,a.flags,a.before,a.after,a.seq,a.ack,a.port,14,a.matched});
+    // Kind 19: same sample, raw advertised window; IPv4 source/destination.
+    queue.push({a.ms,a.remote,a.window,a.local,a.seq,a.ack,a.port,19,a.flags});
+    return ++seen<4;
+  });
+  // Explicit marker even when no history matches. Global ring may have overwritten it.
+  queue.push({now,remote,seen,local,0,0,p->remote_port,20,0});
+}
+bool webV4(const tcp_pcb* p) {
+  return p && p->local_port==WEB_PORT && IP_IS_V4(&p->remote_ip) && IP_IS_V4(&p->local_ip);
+}
+}
+
+extern "C" void __real_tcp_input(pbuf*,netif*);
+extern "C" void __wrap_tcp_input(pbuf* p,netif* inp) {
+  // Read only before lwIP consumes pbuf. tcp_input receives TCP header at payload.
+  uint8_t header[20];
+  async_probe::AckHeader h{};
+  if(!p || !IP_IS_V4(ip_current_src_addr()) || !IP_IS_V4(ip_current_dest_addr()) ||
+     pbuf_copy_partial(p,header,sizeof(header),0)!=sizeof(header) ||
+     !async_probe::parseAck(header,p->tot_len,h) || h.destination!=WEB_PORT) {
+    __real_tcp_input(p,inp);
+    return;
+  }
+  AckSample a{};
+  a.ms=millis();
+  a.remote=ip_addr_get_ip4_u32(ip_current_src_addr());
+  a.local=ip_addr_get_ip4_u32(ip_current_dest_addr());
+  a.port=h.source;a.seq=h.sequence;a.ack=h.ack;a.window=h.window;a.flags=h.flags;
+  if(const auto* pcb=findActive(a.remote,a.local,a.port)){a.before=pcb->lastack;a.matched=1;}
+  __real_tcp_input(p,inp);
+  // Never access the old pbuf/PCB after input: they may have been freed.
+  if(const auto* pcb=findActive(a.remote,a.local,a.port)){a.after=pcb->lastack;a.matched|=2;}
+  ackHistory.push(a);
+}
+
+extern "C" err_t __real_tcp_rexmit_rto_prepare(tcp_pcb*);
+extern "C" err_t __wrap_tcp_rexmit_rto_prepare(tcp_pcb* p) {
+  const bool trace=webV4(p);
+  const uint16_t port=trace?p->remote_port:0;
+  if(trace){tcpSnapshot(p,13);dumpAckHistory(p);}
+  const err_t result=__real_tcp_rexmit_rto_prepare(p);
+  if(trace)queue.push({millis(),0,0,0,0,0,port,21,static_cast<uint8_t>(result)});
+  return result;
+}
+extern "C" void __real_tcp_rexmit_rto_commit(tcp_pcb*);
+extern "C" void __wrap_tcp_rexmit_rto_commit(tcp_pcb* p) {
+  if(webV4(p))tcpSnapshot(p,16);
+  __real_tcp_rexmit_rto_commit(p);
+}
+extern "C" void __real_tcp_rexmit_fast(tcp_pcb*);
+extern "C" void __wrap_tcp_rexmit_fast(tcp_pcb* p) {
+  if(webV4(p)){tcpSnapshot(p,18);dumpAckHistory(p);}
+  __real_tcp_rexmit_fast(p);
+}
+#endif
 #endif

@@ -55,12 +55,22 @@ jobs:
           "$nm" "$RUNNER_TEMP/luchclock-async-trace"/*.elf > "$RUNNER_TEMP/async-trace-symbols.txt"
           grep -E ' [Tt] __wrap_tcp_rst$' "$RUNNER_TEMP/async-trace-symbols.txt"
           grep -E ' [Tt] __wrap_tcp_abort$' "$RUNNER_TEMP/async-trace-symbols.txt"
+      - name: Compile TCP ACK and retransmission detail variant
+        run: |
+          set -euo pipefail
+          printf '#define PROFILING_ENABLED true\n#define PROFILING_EXPORT_ENABLED true\n#define HTTP_ASYNC_PROBE true\n#define HTTP_ASYNC_TRACE true\n#define HTTP_ASYNC_TCP_DETAIL true\n' > config.local.h
+          arduino-cli compile --fqbn esp8266:esp8266:nodemcuv2 --warnings all --libraries "$RUNNER_TEMP/luchclock-async-libs" --build-property 'compiler.c.elf.extra_flags=-Wl,--wrap=tcp_rst,--wrap=tcp_abort,--wrap=tcp_input,--wrap=tcp_rexmit_rto_prepare,--wrap=tcp_rexmit_rto_commit,--wrap=tcp_rexmit_fast' --build-path "$RUNNER_TEMP/luchclock-async-detail" .
+          nm=$(find "$HOME/.arduino15/packages/esp8266/tools" -name xtensa-lx106-elf-nm -type f | head -n 1)
+          "$nm" "$RUNNER_TEMP/luchclock-async-detail"/*.elf > "$RUNNER_TEMP/async-detail-symbols.txt"
+          for name in tcp_input tcp_rexmit_rto_prepare tcp_rexmit_rto_commit tcp_rexmit_fast tcp_rst tcp_abort; do
+            grep -E " [Tt] __wrap_${name}$" "$RUNNER_TEMP/async-detail-symbols.txt"
+          done
       - name: Collect linker maps and symbol sizes
         run: |
           set -euo pipefail
           nm=$(find "$HOME/.arduino15/packages/esp8266/tools" -name xtensa-lx106-elf-nm -type f | head -n 1)
           test -n "$nm"
-          for variant in normal profile raw-probe async-probe async-trace; do
+          for variant in normal profile raw-probe async-probe async-trace async-detail; do
             dir="$RUNNER_TEMP/luchclock-$variant"
             mkdir -p "$RUNNER_TEMP/memory-report/$variant"
             cp "$dir"/*.elf "$dir"/*.map "$RUNNER_TEMP/memory-report/$variant/"

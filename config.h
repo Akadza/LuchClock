@@ -62,3 +62,10 @@
 #if HTTP_ASYNC_TRACE && !HTTP_ASYNC_PROBE
 #error "Async TCP trace requires async HTTP probe"
 #endif
+
+#ifndef HTTP_ASYNC_TCP_DETAIL
+#define HTTP_ASYNC_TCP_DETAIL false
+#endif
+#if HTTP_ASYNC_TCP_DETAIL && !HTTP_ASYNC_TRACE
+#error "TCP detail requires async trace"
+#endif

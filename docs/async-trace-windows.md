@@ -66,3 +66,13 @@ python -u tools/profiling/collect.py 192.168.21.144 --duration 120 --interval 1 
 ```
 
 Сохранить samples.jsonl, pcapng, Serial log, локальный ELF и хеши. Проверить dropped, сопоставить port/seq/ack и декодированные PC. Отсутствие wrapper trace не исключает внутренние вызовы lwIP. Windows-процедура пока не испытана; CI проверяет эквивалентный linker flag на Linux, не локальную загрузку.
+
+## Дополнительный эксперимент ACK/RTO (Arduino IDE)
+
+В config.local.h дополнительно `#define HTTP_ASYNC_TCP_DETAIL true`. В platform.local.txt заменить строку компоновщика на:
+
+```text
+compiler.c.elf.extra_flags=-Wl,--wrap=tcp_rst,--wrap=tcp_abort,--wrap=tcp_input,--wrap=tcp_rexmit_rto_prepare,--wrap=tcp_rexmit_rto_commit,--wrap=tcp_rexmit_fast
+```
+
+Перезапустить IDE, сначала Verify, проверить все шесть __wrap_ символов через nm и фактические вызовы через objdump. Для возврата к предыдущему эксперименту удалить HTTP_ASYNC_TCP_DETAIL и вернуть только два исходных wrap. Не оставлять глобальные flags для обычной сборки. Не публиковать локальный ELF. CI собирает обе диагностические конфигурации.
