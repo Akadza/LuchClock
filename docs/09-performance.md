@@ -344,3 +344,33 @@ collector and UI behavior. HTTP request count will fall by design; compare
 http_status/http_events handler counter deltas to verify workload. The
 collector measures HTTP, not WS round trip. WS protocol overhead and
 persistent client RAM differ; not proof of a cure for ACK loss.
+
+## 03.12 — физическое сравнение HTTP / WebSocket и второй платы
+
+Код 55088e8, профилирование и PHY trace включены. Локальная сборка RAM 45420, IRAM 61507, IROM 391472 Б. Сравнение №18/19 по ранее разобранным результатам, №20 повторно прочитаны Serial, HTML, JSONL и PCAPNG.
+
+| Показатель | №18 HTTP, плата 1 | №19 WS, плата 1 | №20 HTTP, плата 2 |
+|---|---:|---:|---:|
+| Collector success/attempt | 597/598 | 592/594 | 598/598 |
+| Median collector HTTP, ms | 43.23 | 46.32 | 46.00 |
+| P95 collector HTTP, ms | 68.26 | 78.99 | 126.20 |
+| Max successful collector HTTP, ms | 573.29 | 2559 (округл.) | 3504.61 |
+| RTO DATA в интервале collector | 3 | 7 | 2 |
+| RTO FIN в интервале collector | 0 | 0 | 0 |
+| TCP connections в capture | 3237 | 601 | 2950 |
+| TCP packets в capture | 38130 | 24519 | 35047 |
+| Sampled min heap, B | 20416 | 13320 | 20432 |
+| Sampled min largest block, B | 14216 | 9824 | 14400 |
+| Sampled max fragmentation, % | 32 | 44 | 31 |
+| Mean loop, us | 99.44 | 99.60 | 98.18 |
+| Mean motor_gap, us | 110.12 | 109.73 | 108.66 |
+| New motor_gap 25–100 ms | 0 | 0 | 7 |
+| New motor_gap >=100 ms | 0 | 0 | 0 |
+
+№19: 2354 status и 218 events через четыре постоянных WS по предыдущему разбору, ответы получены в захвате; шесть RTO в WS и один HTTP profiling. Heap после закрытия 32224 Б. Не считать HTTP collector latency измерением WS RTT; первые три handshake вне capture. WebSocket уменьшил число соединений примерно на 81%, пакетов на 36%, но наблюдаемый минимум heap на 7096 Б. Выбор рабочего транспорта не утверждён. Push/coalescing, reconnect/resync и память без trace — отдельные задачи. №16/17 ранее подтвердили повторение потерь ACK в рабочей и мобильной сети; №17 отдельный случай TIME_WAIT не объясняет общий RTO.
+
+№20: MAC второй платы отличается, адрес .225; имя отчёта async-ws-persistent ошибочное, PCAP показывает обычные HTTP GET (2151 status, 199 events, 598 profiling, 1 root, 1 favicon), WS Upgrade отсутствует. Edge первый GET на elapsed 318.838 с, 3 Chrome до него, поэтому нагрузка не идентична №18. Collector 0.005–599.939 с, uptime 69118–669073 мс, 5521615 новых loop/motor_gap. 6 loop и 7 motor_gap в bucket 25–100 мс, ни одного >=100 мс; накопительные максимумы boot 884804/884944 мкс не выросли. HTTP max 14813 мкс, sensor_read=0, sensor_probe delta 120. Нет наблюдаемого reset/disconnect в тесте, нет slot rejection/trace drops. PCAP 35047 TCP, 2950 flows, 0 RST, 0 zero window, capture drops=0. Последний пакет через 7.935 с после последнего sample, затем 71.351 с без пакетов до ISB end. Serial heap 31816 Б в конце. Не считать это доказательством отсутствия утечки на длительном интервале.
+
+RTO №20: 52701 uptime 48549 мс до захвата. Два в интервале collector: порт 56815, profiling, seq 36175/36711 по 536 Б, ПК frames 4975/4976, ACK 37247 frame 4977, повтор frame 5042 через 2.435 с после ACK; порт 51697 status, seq 36744/37280 по 536 Б, frames 5017/5018, ACK 37816 frame 5019, повтор frame 5129 через 2.391 с. Для четырёх исходных сегментов kind22 result 0 / kind26 state129 (IP вернулся, драйвер принял, covering RX/TCP ACK не наблюдался). Оба запроса завершены. Самый долгий profiling 3504.61 мс включает повтор SYN до GET и DATA RTO. Два RTO до Edge. Точная точка потери между ПК и наблюдаемой границей SDK не установлена; одинаковый симптом на двух экземплярах и двух сетях не требует дефекта конкретной платы. Третья плата отложена: не нужна для исключения уникальности симптома, но статистически не доказана равная надёжность плат.
+
+Следующий предлагаемый этап — минимальная async read-only сборка с profiling/export, без расширенного trace и WS, оценка запаса памяти и устойчивости; затем периферия/POST по отдельному согласованию. Не выдавать read-only результаты за PASS физического управления. Изменение только документации, код и версия не меняются.

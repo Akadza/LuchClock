@@ -278,3 +278,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 - Optional read-only status/events over one persistent socket per browser.
 - Ordinary HTTP and collector retained as same-binary control; no SDK patch.
 - Bounded app slots, deadlines, admission, explicit UI fragment and host tests.
+
+## 2026-12-03 — итоги PHY, WebSocket и проверки второго экземпляра ESP8266
+
+№16–20: PHY callback и WebSocket проверены на стенде; постоянные соединения сократили сетевые накладные расходы, не устранили RTO и уменьшили запас heap. WebSocket сохранён как перспективный транспорт, не утверждён для релиза. В №20 на второй плате 598/598 collector, два DATA RTO с ACK на ПК без наблюдаемого covering ACK в ESP, 7 новых motor_gap 25–100 мс, ни одного >=100 мс; Edge поздно (318.838 с), поэтому сравнение нагрузки ограничено. Третья плата отложена. Обновлены индекс спецификации, веб-требования, roadmap и подробные измерения в 09-performance. Следующая предлагаемая точка — минимальный async read-only стенд без глубокого trace/WS, периферия и команды отдельно; аппаратная безопасность не подтверждена. Код/версия/main/feature неизменны.
