@@ -6,7 +6,47 @@
 struct Request {};
 using Slots = async_probe::Slots<Request>;
 
+struct Observer {
+  static unsigned accepts,dispatches,releases;
+  static uint8_t reason;
+  static uint32_t stamp;
+  static void accepted(size_t i,const char*,uint32_t now,uint16_t port){assert(i==0 && port==1234);++accepts;stamp=now;}
+  static void dispatched(size_t i,uint32_t now){assert(i==0);++dispatches;stamp=now;}
+  static void released(size_t i,uint32_t now,uint8_t why){assert(i==0);++releases;reason=why;stamp=now;}
+};
+unsigned Observer::accepts=0,Observer::dispatches=0,Observer::releases=0;
+uint8_t Observer::reason=0;
+uint32_t Observer::stamp=0;
+void lifecycle() {
+  async_probe::Slots<Request,Observer> s;
+  auto a=std::make_shared<Request>();
+  assert(s.enqueue(a,"/",10,1234));
+  assert(Observer::accepts==1 && Observer::stamp==10);
+  assert(s.next(11).request==a);
+  assert(Observer::dispatches==1 && Observer::stamp==11);
+  a.reset();
+  auto b=std::make_shared<Request>();
+  assert(s.enqueue(b,"/",300,1234)); // reuse before next() observes expiry
+  assert(Observer::releases==1 && Observer::reason==1 && Observer::accepts==2);
+  assert(s.next(3300).abort);
+  assert(Observer::releases==2 && Observer::reason==2);
+  assert(!s.next(3301).request && Observer::releases==2);
+  assert(s.enqueue(b,"/",0xfffffff0u,1234));
+  assert(s.next(0xfffffff1u).request==b);
+  assert(s.next(0xfffffff1u+10000u).abort);
+  assert(Observer::releases==3 && Observer::reason==3);
+  assert(!s.next(10002).request && Observer::releases==3);
+  assert(s.enqueue(b,"/",10003,1234));
+  b.reset();
+  assert(!s.next(10004).request);
+  assert(Observer::releases==4 && Observer::reason==1);
+  std::weak_ptr<Request> empty;
+  assert(!s.enqueue(empty,"/",10005,1234));
+  assert(Observer::accepts==4);
+}
+
 int main() {
+  lifecycle();
   Slots slots;
   auto a=std::make_shared<Request>();
   assert(slots.enqueue(a,"/api/status",100));

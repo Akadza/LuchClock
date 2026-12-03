@@ -38,7 +38,13 @@ void AsyncHttpProbeServer::receive(AsyncWebServerRequest* request) {
   }
   // pause() disables the library RX timeout for this completed request.
   // The slot owns only a weak reference; its own deadline applies in loop().
-  if(!slots_.enqueue(request->pause(),path,millis())) {
+  const auto paused=request->pause();
+#if HTTP_ASYNC_TRACE
+  const bool accepted=slots_.enqueue(paused,path,millis(),request->client()->remotePort());
+#else
+  const bool accepted=slots_.enqueue(paused,path,millis());
+#endif
+  if(!accepted) {
     traceReject(async_trace::Kind::SlotRejected,request);
 #if HTTP_ASYNC_TRACE
     slots_.inspect(millis(),[request](size_t index,const char* path,bool pending,uint32_t age){

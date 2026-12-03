@@ -259,3 +259,5 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 - Async experiment: add trace-only occupied-slot snapshots on rejection and host snapshot assertions; no capacity/deadline changes. CI/hardware validation pending.
 
 - Async experiment B: increase slot capacity from three to four only; update capacity assertions and document separate capture windows. CI and physical validation pending.
+
+- Async trace experiment: bounded slow slot lifetime observations at acceptance, dispatch and release; distinguish weak expiry/reuse from pending and response deadlines; unchanged four-slot limit. Validation pending.

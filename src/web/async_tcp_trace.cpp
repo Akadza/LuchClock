@@ -17,6 +17,19 @@ struct Record {
   uint8_t kind, state;
 };
 async_probe::TraceQueue<Record,32> queue;
+struct Lifetime {
+  uint32_t id,accepted,dispatched,acceptHeap,acceptBlock,dispatchHeap,dispatchBlock;
+  uint16_t port;
+  uint8_t route;
+  bool started;
+};
+Lifetime lifetimes[4]{};
+uint32_t nextId=0;
+uint8_t routeId(const char* path) {
+  const char* const routes[]={"","/","/api/status","/api/events","/api/settings","/api/profiling"};
+  for(uint8_t i=1;i<6;++i)if(strcmp(path,routes[i])==0)return i;
+  return 0;
+}
 void record(async_trace::Kind kind, uint16_t port, uint8_t state,
             uint32_t caller, uint32_t seq=0, uint32_t ack=0) {
   // lwIP callbacks and loop are cooperative on ESP8266. No Serial or yields here.
@@ -32,10 +45,37 @@ void async_trace::reject(Kind kind, uint16_t port) {
 void async_trace::slotSnapshot(uint16_t port,uint8_t index,const char* path,bool pending,uint32_t age) {
   // Kind 9 reuses seq for stage age, ack for route ID, state for stage,
   // and caller for slot index. No allocation or extra heap sampling.
-  const char* const routes[]={"","/","/api/status","/api/events","/api/settings","/api/profiling"};
-  uint32_t route=0;
-  for(uint32_t i=1;i<6;++i)if(strcmp(path,routes[i])==0){route=i;break;}
+  const uint32_t route=routeId(path);
   queue.push({millis(),index,0,0,age,route,port,9,static_cast<uint8_t>(pending?1:2)});
+}
+
+void async_trace::SlotObserver::accepted(size_t index,const char* path,uint32_t now,uint16_t port) {
+  if(index>=4)return;
+  auto& l=lifetimes[index];
+  l={++nextId,now,0,ESP.getFreeHeap(),ESP.getMaxFreeBlockSize(),0,0,port,routeId(path),false};
+}
+
+void async_trace::SlotObserver::dispatched(size_t index,uint32_t now) {
+  if(index>=4)return;
+  auto& l=lifetimes[index];
+  l.dispatched=now;
+  l.started=true;
+  l.dispatchHeap=ESP.getFreeHeap();
+  l.dispatchBlock=ESP.getMaxFreeBlockSize();
+}
+
+void async_trace::SlotObserver::released(size_t index,uint32_t now,uint8_t reason) {
+  if(index>=4)return;
+  const auto& l=lifetimes[index];
+  const uint32_t total=now-l.accepted;
+  // Only slow lifetimes (>=250 ms) or deadline releases are exported.
+  // Event 11: acceptance; 12: dispatch (not actual TCP send); 10: release.
+  if(total>=250 || reason!=1) {
+    queue.push({l.accepted,l.id,l.acceptHeap,l.acceptBlock,static_cast<uint32_t>(index),0,l.port,11,l.route});
+    if(l.started)
+      queue.push({l.dispatched,l.id,l.dispatchHeap,l.dispatchBlock,l.dispatched-l.accepted,static_cast<uint32_t>(index),l.port,12,l.route});
+    queue.push({now,l.id,ESP.getFreeHeap(),ESP.getMaxFreeBlockSize(),total,l.started?now-l.dispatched:0,l.port,10,reason});
+  }
 }
 
 void async_trace::drain() {

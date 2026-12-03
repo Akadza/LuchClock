@@ -4,6 +4,7 @@
 #if HTTP_ASYNC_PROBE
 #include <ESPAsyncWebServer.h>
 #include "async_probe_slots.h"
+#include "async_tcp_trace.h"
 
 class AsyncHttpProbeServer {
 public:
@@ -18,7 +19,11 @@ private:
   static constexpr size_t maxDynamicBody=8192;
   static constexpr size_t minFreeHeap=8192;
   AsyncWebServer server_;
+#if HTTP_ASYNC_TRACE
+  async_probe::Slots<AsyncWebServerRequest,async_trace::SlotObserver> slots_;
+#else
   async_probe::Slots<AsyncWebServerRequest> slots_;
+#endif
   Dispatch dispatch_=nullptr;
   // Valid only during synchronous dispatch, protected by Work's shared_ptr.
   AsyncWebServerRequest* active_=nullptr;
