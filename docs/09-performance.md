@@ -386,3 +386,7 @@ RTO №20: 52701 uptime 48549 мс до захвата. Два в интерва
 ## 08.12.2026 — №43: входной trace, короткая валидация
 
 Локальный MinimalTcpProbe с PHY callback и тремя linker wrap ETH/IP4/UDP; компоновка и фактические вызовы подтверждены. На ESP 10/10 echo 64/1072 Б, seen=10/10/10/10, owned=1, dropped=0, queued=0. PHY→UDP 102–121 мкс, обработка UDP41 515–749 мкс. Подробности и границы измерения в [network-test-snapshots.md](network-test-snapshots.md). Длительный test43 ещё не выполнен; отсутствие потерь в smoke test не является исправлением. Код LuchClock не изменён.
+
+## 08.12.2026 — №43: длительный ingress trace
+
+1200 TX PowerShell, 1187 TX Ethernet, 1070 на каждой стадии PHY/ETH/IP4/UDP/UDP41 (одинаковый набор), 1069 RX Ethernet/PowerShell. 117 подтверждённых Ethernet TX отсутствуют уже PHY, 13 TX отсутствуют в Ethernet, один обработанный запрос без ответа. PHY→UDP ≤201 мкс, PCAP max RTT 1006.470 мс; диагностическая очередь без drops. Точное место до программного PHY callback неизвестно. Подробный снапшот и ограничения в [network-test-snapshots.md](network-test-snapshots.md). Только локальный стенд, не подтверждение исправления или безопасности.

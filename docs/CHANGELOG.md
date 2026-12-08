@@ -302,3 +302,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-08 — №43: короткая проверка ingress trace
 
 Три новых wrap в ELF реально вызываются; PHY callback установлен. На ESP все 10 UDP echo двух размеров зарегистрированы на четырёх стадиях PHY/ETH/IP4/UDP, dropped=0, PHY→UDP 102–121 мкс. Снапшот в network-test-snapshots.md, длительная проверка ещё не выполнена. Только документация experiment/async-http; локальный тестовый код не импортирован, транспорт релиза не утверждён.
+
+## 2026-12-08 — №43: длительная трассировка локализует основной пропуск до PHY
+
+1200 TX PowerShell, 1187 TX Ethernet, 1070 PHY/ETH/IP4/UDP/UDP41, 1069 RX. 117 подтверждённых TX без PHY, 13 без Ethernet TX (единый эпизод), один ответ отсутствует после UDP41 tx=1. PHY→UDP max 201 мкс, PCAP RTT max 1006.470 мс; dropped=0. Причина потерь до наблюдаемой границы SDK не доказана. Снапшот в network-test-snapshots.md, только документация experiment/async-http.
