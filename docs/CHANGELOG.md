@@ -306,3 +306,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-08 — №43: длительная трассировка локализует основной пропуск до PHY
 
 1200 TX PowerShell, 1187 TX Ethernet, 1070 PHY/ETH/IP4/UDP/UDP41, 1069 RX. 117 подтверждённых TX без PHY, 13 без Ethernet TX (единый эпизод), один ответ отсутствует после UDP41 tx=1. PHY→UDP max 201 мкс, PCAP RTT max 1006.470 мс; dropped=0. Причина потерь до наблюдаемой границы SDK не доказана. Снапшот в network-test-snapshots.md, только документация experiment/async-http.
+
+## 2026-12-08 — №44 preflight2: радиозахват UDP
+
+№44 preflight2: 120/120 Ethernet TX, 115/120 echo, 115 на каждой стадии PHY/ETH/IP4/UDP/UDP41, dropped=0. WPA2 M1/M2/M4 позволяют расшифровать радиообмен стенда. Радиоэкспорт: 144 кадра AP→ESP (109 уникальных seq), 226 ESP→AP (110 уникальных seq), 4/137 с Retry. Все 5 потерянных запросов отсутствуют в UDP-радиоэкспорте, но также отсутствуют 6 успешно доставленных запросов; физическое отсутствие передачи и причина потерь не доказаны. Только документация experiment/async-http.
