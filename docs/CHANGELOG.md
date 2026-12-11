@@ -377,3 +377,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-11 — уточнение полноты декомпиляции
 
 - Выявлены 193 offcut-warning blocks и 890 executable sections без FUNC; ограничение прежней оценки покрытия. Первичная сверка TX register packing lmacSetTxFrame по objdump. Далее exact linked test54 ELF/map и ROM symbols, затем targeted decompilation. Только документация.
+
+## 2026-12-11 — анализ связанного ELF test54
+
+- Получены disassembly/MAP/symbols и ROM linker scripts; восстановлены шесть локальных точек входа. Подготовлен linked Ghidra exporter с проверкой хеша, диапазонами SDK и отчётом конфликтов. Запуск ещё не выполнен, только документация.

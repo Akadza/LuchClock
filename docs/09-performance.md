@@ -507,3 +507,7 @@ TCP/HTTP при 11g fixed6/10dBm: 30/30, total median22.831/P95 60.391/P99 71.35
 ### 2026-12-11 — проверка границ Ghidra export
 
 193 блока с offcut warnings; 890 непустых executable sections без STT_FUNC, включая lmacSetTxFrame и RX/Retry helpers (не доказательство отсутствия их FUN_ blocks). Уточнена граница покрытия. Начата реконструкция TX register writes 0x3ff20cdc/ce0/ce8. Далее exact linked test54 ELF/map/symbols and ROM linker symbols, затем targeted Ghidra; raw firmware/credentials не публиковать. [Снапшоты](network-test-snapshots.md).
+
+### 2026-12-11 — связанный test54 ELF
+
+Получены MAP/disassembly/symbols/ROM linker scripts, восстановлены шесть локальных entry points по MAP + call0 (см. [снапшоты](network-test-snapshots.md)). Подготовлен локальный linked Ghidra export SDK ranges/anchors; не выполнен. ROM hardware implementation не получена. Без изменений прошивки.
