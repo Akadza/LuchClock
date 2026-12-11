@@ -429,3 +429,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-11 — M58 linked review
 
 - Проверены точные экспортированные ELF instructions/literals/IRAM и 7 FIQ call sites. Следующий шаг — изолированный короткий preflight. Фактической загрузки/аппаратного результата ещё нет.
+
+## 2026-12-11 — M58-P preflight
+
+- M58 metadata and retry chain confirmed on short STA test; identified R49 caller delta regression. Correction and retest pending. Only documentation; network root cause not established.
