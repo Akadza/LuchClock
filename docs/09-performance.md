@@ -563,3 +563,7 @@ Target compilation/link and BIN creation succeeded with expected test54 build op
 ### 2026-12-11 — M58-P
 
 30/30 HTTP200, median17.266 max95.528ms; last session 204 M47,102 valid M58,10 ACK errors followed by same seq/length Retry, no ring loss. Found legacy R49 zero: linked RX return-FIQ delta changed -759→-755. Correct exact caller filter and verify ELF before further bench. Initial serial duplicates and two External System resets, no reset during last recorded workload. No radio or demonstrated fix. [Снапшоты](network-test-snapshots.md).
+
+### 2026-12-11 — R49 correction linked check
+
+R49 filter -755 matches actual RX caller; raw instruction/literal verified, M47 call sites and memory layout unchanged. User clarified earlier resets manual, startup duplicate lines historical. Runtime retest pending. [Снапшоты](network-test-snapshots.md).

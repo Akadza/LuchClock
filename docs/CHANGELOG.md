@@ -433,3 +433,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-11 — M58-P preflight
 
 - M58 metadata and retry chain confirmed on short STA test; identified R49 caller delta regression. Correction and retest pending. Only documentation; network root cause not established.
+
+## 2026-12-11 — R49 correction verification
+
+- Подтверждён исправленный caller filter -755 и неизменность M47 call sites. Уточнено происхождение ручных reset предыдущего теста; runtime retest pending.
