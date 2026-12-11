@@ -373,3 +373,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-11 — получение Ghidra export
 
 - Headless импорт 139/139, проверены хеши объектов, разобраны4493 экспортированных блока. Все17 unmatched symbols — алиасы. Выявлены2077 внешних заглушек и один truncated исходный блок call_user_start; OK не равно корректной декомпиляции. Подробности и SHA256 в снапшотах. Только документация, SDK/экспорт в Git не публиковались.
+
+## 2026-12-11 — уточнение полноты декомпиляции
+
+- Выявлены 193 offcut-warning blocks и 890 executable sections без FUNC; ограничение прежней оценки покрытия. Первичная сверка TX register packing lmacSetTxFrame по objdump. Далее exact linked test54 ELF/map и ROM symbols, затем targeted decompilation. Только документация.
