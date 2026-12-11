@@ -385,3 +385,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-11 — связанный Ghidra export и анализ M47
 
 - Проверены 1121 linked blocks, 6/6 anchors, 60 warning blocks; offcut/halt_baddata отсутствуют. Найден аппаратный quality byte TXSuccess a3, путь в rate-control и статистика имеющегося M47; уточнены ограничения FIQ timing и RX counters. Только документация, без доказанной первопричины или новых прогонов.
+
+## 2026-12-11 — ROM/PHY dispatch
+
+- Подтверждены 13 замен указателей ROM PHY table в register_chipv6_phy; намечено получение точного Boot ROM read-only. Dump ещё не выполнен. Только документация.

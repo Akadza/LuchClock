@@ -515,3 +515,7 @@ TCP/HTTP при 11g fixed6/10dBm: 30/30, total median22.831/P95 60.391/P99 71.35
 ### 2026-12-11 — связанный Ghidra export и quality field
 
 1121 C blocks, 1061 OK/60 warning, 6/6 anchors, no halt_baddata/offcut. New finding FIQ reads 0x3ff20e04 bit24-valid, bits16–23→TXSuccess a3→descriptor+9→rate-control. Existing M47 3624 values min11 median51 max70, correlated with periodic RSSI, exact metric/units unknown. All4434 start records from separate-start path in this run; FIQ can coalesce start/completion in general. RX conditional counters and remaining PHY/ROM mapping next. [Снапшоты](network-test-snapshots.md).
+
+### 2026-12-11 — ROM/PHY dispatch
+
+register_chipv6_phy получает ROM function table через phy_get_romfuncs и заменяет 13 указателей реализациями SDK. Сопоставление псевдокода с linked objdump; косвенные вызовы пока не разрешены. Следом read-only dump 64 KiB boot ROM на стенде. [Снапшоты](network-test-snapshots.md).
