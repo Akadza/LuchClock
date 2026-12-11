@@ -267,3 +267,19 @@ Windows frame634/635 и 3671/3672; radio frame8620–8666 и 45421–45427. Ра
 Следующий шаг: отдельный контроль Windows Wi-Fi/USB/драйвера/энергосбережения и AP; не считать виновника доказанным. При одинаковой прошивке и нагрузке сравнить baseline, затем по одному изменению, сбор Windows PCAP с начала, радио с обоими handshake, Serial, PS, при необходимости Windows ETW/NDIS/WLAN события. Проверять актуальный BSSID/канал/маршрут после каждого подключения, VPN off. После локализации — №54–59 по плану в основной спецификации. Не переносить настройки в релиз до проверки на реальной сети и безопасности. 
 
 Источники №53: test53-P-rtt-20261211-082038.txt, test53-A-rtt-20261211-082543.txt, test53-serial.txt, test53-radio.csv, test53-radio.pcapng.gz, Ethernet45.pcapng, test53-rtt.ps1. 11.12 повторно разобраны PS, Serial, CSV и PCAPNG (EPB и UDP payload seq); значения окон и направления подтверждены. Сырые файлы, ключи Wi-Fi и ELF остаются локальными.
+
+### 2026-12-11 — №53: повторная offline проверка и решение о переходе к №54
+
+Повторный анализ пяти оригиналов №53: 1200/1200, 4800 IN43, 6000 OUT46, 1185 пар Windows, 46031 EPB радио, 4930 UDP DATA в предоставленном CSV. Дополнительные окна: seq21128 Windows RTT253.658 мс / наблюдаемое радио29.636 мс; seq21130 211.841/55.953 мс; seq21545 135.599/134.072 мс. Разность соседних интервалов Windows TX и IN43 PHY (без абсолютной синхронизации часов) для 21123→21124 +1201.687 мс, 22196→22197 +1230.550 мс. Это дополнительное свидетельство задержки до программной PHY-границы ESP, не доказательство конкретного виновника. Полнота радио не гарантирована; использован предоставленный расшифрованный CSV.
+
+SHA-256 исходных файлов (gzip как получен):
+
+- Ethernet45.pcapng: `783be666040e8b560493421630cddaa590fb115e4522581e4a062fdd65775a0b`
+- test53-A-rtt-20261211-082543.txt: `03f9ef35c549204336e75d88f549d5b13651bf0585909b93f371c9ff68ef25df`
+- test53-serial.txt: `0aa07e0e37eb52471cd8a719b54d690a609f91f5dd23544d9feb4db94ee6abb6`
+- test53-radio.pcapng.gz: `ede6516ac899398c7e0e7da73475a73a706e28e5deea363074ead15c82d80f1e`
+- test53-radio.csv: `51f18a443c7832187596e768ffb66697420bddf25c822a3a7c4618271ce1e50b`
+
+Windows read-only инвентаризация: Nano VID2357 PID011E, Realtek rtwlanu.sys 1030.52.1216.2025 от 2026-01-09, NDIS6.70, PnP OK/CM_PROB_NONE; оба PID0109 phantom на хосте. Wi-Fi 11g 54/54, RSSI -29, BSSID/канал как №53. RegistryKeyword: SendPacketByTimer=1, UsbTxAggMode=1, UsbTxAggDescNum=10, DynamicBatchEnable=1, bFwCtrlLPS=1, bLeisurePs=0, EnableUsbSS=0, InactivePs=0, HWRTSEnable=1, SmartScanChnlNum=8, WirelessMode=4, Vht24g=0. Точные значения семантики скрытых параметров не подтверждены. Get-NetAdapterPowerManagement вернул System Error31 (не PnP Code31). Balanced: Wi-Fi AC0/DC2, USB selective suspend AC/DC1; фактическое состояние USB suspend не измерено. Запрос WLAN/System за 05:25–05:47 UTC не дал вывода (ошибки подавлялись); отсутствие событий не доказано. netsh trace не активен, сценария WLAN нет, pktmon list --all: access denied. ETW не запускался, параметры Windows не менялись.
+
+По решению пользователя отдельная диагностика Windows №53b–53e отложена: не блокирует переход к TCP/HTTP №54. Возвращаем существующий MinimalTcpProbe HTTP-сервер (port80, response 1072 Б включая заголовки, Connection: close, server.setNoDelay(true) как до №41) в отдельной копии test54-source на базе присланного test51-source.zip; UDP begin/poll/autoPoll заменяются запуском TCP/accept/handleClient, остальные настройки и хуки прежние, UDP-specific IN43/OUT46 не измеряют TCP. P30 перед A1200; Windows PCAP, radio с handshake, Serial, клиентский лог. Сначала компиляция и проверка ELF. Это план, не выполненный прогон. Не переносить настройки в релиз. №55 MTU/MSS/payload, №56 TCP_NODELAY/буферизация/постоянные соединения, №57 RTS/CTS по показаниям, №58 корпоративная AP, №59 LuchClock.
