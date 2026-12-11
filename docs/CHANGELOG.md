@@ -401,3 +401,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-11 — независимый ROM objdump и PHY поля
 
 - Получено и сверено независимое ROM disassembly (21629 rows, zero byte mismatches). Объяснён конфликт exception anchor. Подтверждены CCA/backoff accesses; исправлена формулировка о 12-bit noise-floor field. Сбор основных программных материалов завершён, целевая реконструкция продолжается. Только документация.
+
+## 2026-12-11 — сверка публичных RE проектов
+
+- Исследованы существующие MAC/PHY источники и модель BekenEmulator, зафиксированы ограничения и сопоставление queue lifetime с linked test54. ESP32 Open MAC как методический ориентир. Только документация, без импорта стороннего кода и изменения прошивки.

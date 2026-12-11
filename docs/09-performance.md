@@ -531,3 +531,7 @@ register_chipv6_phy получает ROM function table через phy_get_romfu
 ### 2026-12-11 — ROM objdump проверен
 
 21629 rows match raw ROM bytes, 57319 distinct bytes covered; independent disassembly obtained. Confirmed CCA bit28 0x60009b00 and sense_backoff register writes; corrected noise-floor extraction: both ROM/SDK use bits20–31 of0x60009b64, scale differs (units unknown). Adaptive noise calibration path identified; no causal claim or register writes. Next targeted timing/status reconstruction and existing log correlation. [Снапшоты](network-test-snapshots.md).
+
+### 2026-12-11 — внешние RE источники
+
+Сверены старый esp8266_wifi_raw, частичные open_esplibs и BekenEmulator. Последний моделирует ACK по software boolean/timing, e04 invalid, c68/c6c не реализуют аппаратный timeout; не эталон RF. В точном test54 подтверждена упаковка остатка lifetime в per-queue word dd4-24*q, отдельного от ACK timeout. ESP32 Open MAC — методический источник, миграция не решена. [Снапшоты](network-test-snapshots.md).
