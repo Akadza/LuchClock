@@ -389,3 +389,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-11 — ROM/PHY dispatch
 
 - Подтверждены 13 замен указателей ROM PHY table в register_chipv6_phy; намечено получение точного Boot ROM read-only. Dump ещё не выполнен. Только документация.
+
+## 2026-12-11 — Boot ROM и PHY dispatch table
+
+- Получен 64 KiB ROM; восстановлены начальные указатели PHY и сопоставлены13 замен SDK. Подготовлен ROM export с335 candidate entries, пока не выполнен. Runtime RAM не измеряли, firmware не меняли. Только документация.

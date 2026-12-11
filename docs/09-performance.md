@@ -519,3 +519,7 @@ TCP/HTTP при 11g fixed6/10dBm: 30/30, total median22.831/P95 60.391/P99 71.35
 ### 2026-12-11 — ROM/PHY dispatch
 
 register_chipv6_phy получает ROM function table через phy_get_romfuncs и заменяет 13 указателей реализациями SDK. Сопоставление псевдокода с linked objdump; косвенные вызовы пока не разрешены. Следом read-only dump 64 KiB boot ROM на стенде. [Снапшоты](network-test-snapshots.md).
+
+### 2026-12-11 — Boot ROM получен
+
+64 KiB ROM checked SHA256; exception after read100% likely final print, normal reset if needed. Reconstructed ROM PHY initializer: pointer slot0x3fffc730→0x3fffc734, 70 candidate table slots from ROM0x4000eabc, 67 known function addresses, all13 SDK overrides matched. Static initialization, not live RAM. Prepared ROM Ghidra/objdump export (335 candidate entries), not run. [Снапшоты](network-test-snapshots.md).
