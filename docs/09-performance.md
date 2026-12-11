@@ -535,3 +535,7 @@ register_chipv6_phy получает ROM function table через phy_get_romfu
 ### 2026-12-11 — внешние RE источники
 
 Сверены старый esp8266_wifi_raw, частичные open_esplibs и BekenEmulator. Последний моделирует ACK по software boolean/timing, e04 invalid, c68/c6c не реализуют аппаратный timeout; не эталон RF. В точном test54 подтверждена упаковка остатка lifetime в per-queue word dd4-24*q, отдельного от ACK timeout. ESP32 Open MAC — методический источник, миграция не решена. [Снапшоты](network-test-snapshots.md).
+
+### 2026-12-11 — уточнение TX Status и RTS/CTS
+
+Все4433 starts с предшествующим M47 event повторяют предыдущий raw status. Status[23:16] используется кодами1/4, но не передаётся обработчику ACK Timeout; группы status5 различаются по start→completion, размер кадра ещё не сопоставлен. Raw radio test54-A:447 ESP→AP RTS,125 CTS RA ESP,119 adjacent RTS→CTS pairs TSFT67–69us, все6 Mbps; неполный observer, не доказательство количества потерь. ESP32 исключён пользователем. Далее matched-size/packet analysis, узкая read-only instrumentation при необходимости. [Снапшоты](network-test-snapshots.md).
