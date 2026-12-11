@@ -349,3 +349,9 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 
 - Стендовая сборка 11g fixed6/10dBm, P30/30 HTTP200; radio все30, Windows20/30 (поздний старт), RST после успешного ответа во всех30. Метрики, MAC Retry, артефакты и хеши в снапшотах.
 - Следом A1200 с неизменной прошивкой, полный Windows PCAP и raw Serial logger вместо ReadLine/Tee из-за аномалии файла. RST причина не установлена. Только документация experiment/async-http.
+
+## 2026-12-11 — №54-A TCP/HTTP
+
+- 1198/1200 HTTP200; 2 timeout при перемещении AP, восстановление, 9 секундных задержек вне инцидента. Полный Windows capture, radio, raw Serial. Seq120 response RTO, дополнительные SYN/GET retransmissions. Хеши/ограничения в снапшотах.
+- Исправлена интерпретация R49: печать первых16 и control-only предусмотрена кодом, r означает drained. A M47 continuous.
+- Далее №55a сравнение MSS536, сохранить MTU/радио/response, проверить сопутствующие flags. Код и release branches без изменений.
