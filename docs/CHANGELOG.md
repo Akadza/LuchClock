@@ -445,3 +445,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-11 — M58-A long STA test
 
 - Подтверждена metadata/radio корреляция разных ACK failure modes и связь двух длинных задержек с сериями ACK/CTS и новой передачей TCP. Зафиксированы ограничения clock/observer и план SoftAP сравнения. Только документация.
+
+## 2026-12-11 — M58-SoftAP candidate
+
+- Подготовлен локальный guarded SoftAP conversion/export kit, подтверждён AP fixed-rate mask по SDK, проверены шаблоны преобразования на fixture. Target build и аппаратный тест предстоят. Только документация в Git.
