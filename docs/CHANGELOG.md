@@ -393,3 +393,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-11 — Boot ROM и PHY dispatch table
 
 - Получен 64 KiB ROM; восстановлены начальные указатели PHY и сопоставлены13 замен SDK. Подготовлен ROM export с335 candidate entries, пока не выполнен. Runtime RAM не измеряли, firmware не меняли. Только документация.
+
+## 2026-12-11 — ROM Ghidra export и сравнение PHY
+
+- Проверены 373 ROM blocks, один конфликт anchor, 8 warning blocks. Обнаружен сбой objdump, подготовлен ELF wrapper без изменения ROM payload. Подтверждены различия SDK/ROM TX MAC, noise floor и RX init. Только документация; аппаратная причина не доказана.

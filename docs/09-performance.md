@@ -523,3 +523,7 @@ register_chipv6_phy получает ROM function table через phy_get_romfu
 ### 2026-12-11 — Boot ROM получен
 
 64 KiB ROM checked SHA256; exception after read100% likely final print, normal reset if needed. Reconstructed ROM PHY initializer: pointer slot0x3fffc730→0x3fffc734, 70 candidate table slots from ROM0x4000eabc, 67 known function addresses, all13 SDK overrides matched. Static initialization, not live RAM. Prepared ROM Ghidra/objdump export (335 candidate entries), not run. [Снапшоты](network-test-snapshots.md).
+
+### 2026-12-11 — ROM export и PHY comparison
+
+373 ROM blocks, 365 OK/8 warnings, 334/335 candidate anchors, exception-handler conflict; objdump crash 0xc0000005, empty assembly. Prepared byte-preserving synthetic ELF wrapper for independent disassembly, not executed yet. Confirmed SDK tx_mac_enable/disable ret.n, unlike ROM; differences in noise floor and RX initialization. No causal evidence for ACK loss. [Снапшоты](network-test-snapshots.md).
