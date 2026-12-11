@@ -397,3 +397,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-11 — ROM Ghidra export и сравнение PHY
 
 - Проверены 373 ROM blocks, один конфликт anchor, 8 warning blocks. Обнаружен сбой objdump, подготовлен ELF wrapper без изменения ROM payload. Подтверждены различия SDK/ROM TX MAC, noise floor и RX init. Только документация; аппаратная причина не доказана.
+
+## 2026-12-11 — независимый ROM objdump и PHY поля
+
+- Получено и сверено независимое ROM disassembly (21629 rows, zero byte mismatches). Объяснён конфликт exception anchor. Подтверждены CCA/backoff accesses; исправлена формулировка о 12-bit noise-floor field. Сбор основных программных материалов завершён, целевая реконструкция продолжается. Только документация.

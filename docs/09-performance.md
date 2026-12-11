@@ -527,3 +527,7 @@ register_chipv6_phy получает ROM function table через phy_get_romfu
 ### 2026-12-11 — ROM export и PHY comparison
 
 373 ROM blocks, 365 OK/8 warnings, 334/335 candidate anchors, exception-handler conflict; objdump crash 0xc0000005, empty assembly. Prepared byte-preserving synthetic ELF wrapper for independent disassembly, not executed yet. Confirmed SDK tx_mac_enable/disable ret.n, unlike ROM; differences in noise floor and RX initialization. No causal evidence for ACK loss. [Снапшоты](network-test-snapshots.md).
+
+### 2026-12-11 — ROM objdump проверен
+
+21629 rows match raw ROM bytes, 57319 distinct bytes covered; independent disassembly obtained. Confirmed CCA bit28 0x60009b00 and sense_backoff register writes; corrected noise-floor extraction: both ROM/SDK use bits20–31 of0x60009b64, scale differs (units unknown). Adaptive noise calibration path identified; no causal claim or register writes. Next targeted timing/status reconstruction and existing log correlation. [Снапшоты](network-test-snapshots.md).
