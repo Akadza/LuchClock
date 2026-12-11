@@ -539,3 +539,7 @@ register_chipv6_phy получает ROM function table через phy_get_romfu
 ### 2026-12-11 — уточнение TX Status и RTS/CTS
 
 Все4433 starts с предшествующим M47 event повторяют предыдущий raw status. Status[23:16] используется кодами1/4, но не передаётся обработчику ACK Timeout; группы status5 различаются по start→completion, размер кадра ещё не сопоставлен. Raw radio test54-A:447 ESP→AP RTS,125 CTS RA ESP,119 adjacent RTS→CTS pairs TSFT67–69us, все6 Mbps; неполный observer, не доказательство количества потерь. ESP32 исключён пользователем. Далее matched-size/packet analysis, узкая read-only instrumentation при необходимости. [Снапшоты](network-test-snapshots.md).
+
+### 2026-12-11 — M47/radio matched-size correlation
+
+Offline sync separated two TSFT domains. 3583 candidate unique matches <=5us: success3030/3012 adjacent timely ACK; 53002200 359/4; other ACK failures194/139. 135/143 ACK-observed failures followed by same seq/length Retry. Same-size durations5300 ~+6.4us,5057 ~−48.5us vs success; pattern persists outside movement. Association not hardware synchronized, monitor ACK not proof ESP valid reception. Next status/error-field and safe quality instrumentation assessment. [Снапшоты](network-test-snapshots.md).
