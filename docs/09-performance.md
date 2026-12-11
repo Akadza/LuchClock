@@ -583,3 +583,7 @@ Prepared local guarded M58-SoftAP kit, same HTTP workload/trace, AP mask2 code11
 ### 2026-12-11 — SoftAP linked verification
 
 Verify passed DIO40/4M, CPU80, SDK190703/MSS1460. M47/R49 instructions and call offsets unchanged vs corrected STA, RAM literals updated correctly, AP rate mask2/code11 confirmed. IRAM free4289. Next isolated 30 HTTP AP preflight; actual PHY rate and metadata on AP not tested. [Снапшоты](network-test-snapshots.md).
+
+### 2026-12-11 — SoftAP preflight
+
+30/30 HTTP, median13.47 P95 28.717 max132.65ms. Post-reset M58 valid633/633, queue2 DATA158 success/15 ACK,5 CTS, same retry/status families as STA. Previous session prefix lost608, new trace contiguous and last counter loss0, final counter absent. No radio yet. Next long AP comparison, separate beacon/management, monitor trace loss. [Снапшоты](network-test-snapshots.md).

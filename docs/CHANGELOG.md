@@ -453,3 +453,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-11 — SoftAP linked review
 
 - Подтверждена сборка M58-SoftAP и сохранение инструкций/смещений MAC/R49. Проверены новые адреса данных и AP fixed-rate API. Следом короткий аппаратный тест; только документация.
+
+## 2026-12-11 — SoftAP preflight
+
+- 30/30 HTTP, same ACK/CTS failure classes in SoftAP, M58/R49 working. Prior-session loss and incomplete final stats documented. Long capture next; documentation only.
