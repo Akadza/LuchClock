@@ -567,3 +567,7 @@ Target compilation/link and BIN creation succeeded with expected test54 build op
 ### 2026-12-11 — R49 correction linked check
 
 R49 filter -755 matches actual RX caller; raw instruction/literal verified, M47 call sites and memory layout unchanged. User clarified earlier resets manual, startup duplicate lines historical. Runtime retest pending. [Снапшоты](network-test-snapshots.md).
+
+### 2026-12-11 — M58-P2
+
+30/30 HTTP; R49 h=r=hit664, loss0, M47 204 / M58 102 valid, all8 ACK failures followed by same packet/sequence Retry. Same-size 50572200 early completion reproduced (single observation). Ready for long STA M58-A with simultaneous radio/Windows TCP/serial. No firmware changes or root-cause claim. [Снапшоты](network-test-snapshots.md).

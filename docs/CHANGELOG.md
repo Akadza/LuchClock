@@ -437,3 +437,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-11 — R49 correction verification
 
 - Подтверждён исправленный caller filter -755 и неизменность M47 call sites. Уточнено происхождение ручных reset предыдущего теста; runtime retest pending.
+
+## 2026-12-11 — M58-P2
+
+- Подтверждено восстановление R49 на ESP8266, валидные метаданные M58 и повторение раннего завершения одного ACK failure. Подготовка к длинному радиотесту; только документация.
