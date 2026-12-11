@@ -579,3 +579,7 @@ R49 filter -755 matches actual RX caller; raw instruction/literal verified, M47 
 ### 2026-12-11 — SoftAP candidate
 
 Prepared local guarded M58-SoftAP kit, same HTTP workload/trace, AP mask2 code11, CH1 WPA2 one station; no STA RSSI. Host pattern checks only, exact current .ino and target build not verified. Next Verify + linked offsets before isolated preflight. Compare actual radio rates and ACK/CTS classes. [Снапшоты](network-test-snapshots.md).
+
+### 2026-12-11 — SoftAP linked verification
+
+Verify passed DIO40/4M, CPU80, SDK190703/MSS1460. M47/R49 instructions and call offsets unchanged vs corrected STA, RAM literals updated correctly, AP rate mask2/code11 confirmed. IRAM free4289. Next isolated 30 HTTP AP preflight; actual PHY rate and metadata on AP not tested. [Снапшоты](network-test-snapshots.md).

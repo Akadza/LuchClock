@@ -449,3 +449,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-11 — M58-SoftAP candidate
 
 - Подготовлен локальный guarded SoftAP conversion/export kit, подтверждён AP fixed-rate mask по SDK, проверены шаблоны преобразования на fixture. Target build и аппаратный тест предстоят. Только документация в Git.
+
+## 2026-12-11 — SoftAP linked review
+
+- Подтверждена сборка M58-SoftAP и сохранение инструкций/смещений MAC/R49. Проверены новые адреса данных и AP fixed-rate API. Следом короткий аппаратный тест; только документация.
