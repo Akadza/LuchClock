@@ -555,3 +555,7 @@ Current test54 hooks received and verified. Separate M58 kit adds guarded comple
 ### 2026-12-11 — M58 Verify
 
 Target compilation/link and BIN creation succeeded with expected test54 build options and17 wraps. RAM42972, IRAM28479 (free4289), IROM258400 B. Exact ELF review pending; no upload/test. [Снапшоты](network-test-snapshots.md).
+
+### 2026-12-11 — M58 linked review
+
+Проверен M58-analysis.zip: 7/7 FIQ call sites, 6/6 wrapper prologue/epilogue/tail, raw literal addresses, ring extent, completion guard logic. IRAM free4289. Static review no critical findings; lifetime/overhead require bench verification. Next isolated STA preflight 30 HTTP + serial, no radio needed first. [Снапшоты](network-test-snapshots.md).

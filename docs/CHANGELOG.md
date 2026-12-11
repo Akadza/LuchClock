@@ -425,3 +425,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-11 — M58 Verify
 
 - Подтверждена компиляция и компоновка M58, размеры памяти и build flags. Проверка linked machine code предстоит; аппаратного прогона нет.
+
+## 2026-12-11 — M58 linked review
+
+- Проверены точные экспортированные ELF instructions/literals/IRAM и 7 FIQ call sites. Следующий шаг — изолированный короткий preflight. Фактической загрузки/аппаратного результата ещё нет.
