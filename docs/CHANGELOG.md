@@ -381,3 +381,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-11 — анализ связанного ELF test54
 
 - Получены disassembly/MAP/symbols и ROM linker scripts; восстановлены шесть локальных точек входа. Подготовлен linked Ghidra exporter с проверкой хеша, диапазонами SDK и отчётом конфликтов. Запуск ещё не выполнен, только документация.
+
+## 2026-12-11 — связанный Ghidra export и анализ M47
+
+- Проверены 1121 linked blocks, 6/6 anchors, 60 warning blocks; offcut/halt_baddata отсутствуют. Найден аппаратный quality byte TXSuccess a3, путь в rate-control и статистика имеющегося M47; уточнены ограничения FIQ timing и RX counters. Только документация, без доказанной первопричины или новых прогонов.

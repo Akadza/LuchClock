@@ -511,3 +511,7 @@ TCP/HTTP при 11g fixed6/10dBm: 30/30, total median22.831/P95 60.391/P99 71.35
 ### 2026-12-11 — связанный test54 ELF
 
 Получены MAP/disassembly/symbols/ROM linker scripts, восстановлены шесть локальных entry points по MAP + call0 (см. [снапшоты](network-test-snapshots.md)). Подготовлен локальный linked Ghidra export SDK ranges/anchors; не выполнен. ROM hardware implementation не получена. Без изменений прошивки.
+
+### 2026-12-11 — связанный Ghidra export и quality field
+
+1121 C blocks, 1061 OK/60 warning, 6/6 anchors, no halt_baddata/offcut. New finding FIQ reads 0x3ff20e04 bit24-valid, bits16–23→TXSuccess a3→descriptor+9→rate-control. Existing M47 3624 values min11 median51 max70, correlated with periodic RSSI, exact metric/units unknown. All4434 start records from separate-start path in this run; FIQ can coalesce start/completion in general. RX conditional counters and remaining PHY/ROM mapping next. [Снапшоты](network-test-snapshots.md).
