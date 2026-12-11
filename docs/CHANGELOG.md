@@ -365,3 +365,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 
 - Получены relocation-aware Xtensa dumps. Подтверждены hardware status dispatch, wDevForceAck6M, retry limits, duration table, frame ACK type and TX queue bitmaps; сопоставлено с M47 test54-A. Не полная декомпиляция и не доказанная первопричина.
 - Следом статическое исследование TX timing/register fields; без записи MMIO и без новых стендовых испытаний. Только документация experiment/async-http.
+
+## 2026-12-11 — подготовка полного экспорта SDK
+
+- Извлечены 139 объектов, индекс 1452 определённых FUNC symbols; подтверждены метаданные CALL0 и PC-relative literals. Локальный пакет для Ghidra headless, не выполненный экспорт. Только документация; закрытые библиотеки и исходные артефакты не загружены в Git.
