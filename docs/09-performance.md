@@ -551,3 +551,7 @@ Offline sync separated two TSFT domains. 3583 candidate unique matches <=5us: su
 ### 2026-12-11 — M58 diagnostic candidate
 
 Current test54 hooks received and verified. Separate M58 kit adds guarded completion-only packet metadata, unchanged M47 base events, ring +2048B and pending snapshot; no MMIO or FIQ patch. Host mock UART/ring test passed, target build not done. Next Verify and exact ELF review before flash. [Снапшоты](network-test-snapshots.md).
+
+### 2026-12-11 — M58 Verify
+
+Target compilation/link and BIN creation succeeded with expected test54 build options and17 wraps. RAM42972, IRAM28479 (free4289), IROM258400 B. Exact ELF review pending; no upload/test. [Снапшоты](network-test-snapshots.md).

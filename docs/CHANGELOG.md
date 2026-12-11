@@ -421,3 +421,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-11 — M58 diagnostic candidate
 
 - Подготовлен локальный отдельный test54-meta M58 kit с guarded completion packet metadata. Host mock drain test passed, target build and hardware not tested. Только документация в Git; production firmware не менялась.
+
+## 2026-12-11 — M58 Verify
+
+- Подтверждена компиляция и компоновка M58, размеры памяти и build flags. Проверка linked machine code предстоит; аппаратного прогона нет.
