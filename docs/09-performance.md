@@ -571,3 +571,7 @@ R49 filter -755 matches actual RX caller; raw instruction/literal verified, M47 
 ### 2026-12-11 — M58-P2
 
 30/30 HTTP; R49 h=r=hit664, loss0, M47 204 / M58 102 valid, all8 ACK failures followed by same packet/sequence Retry. Same-size 50572200 early completion reproduced (single observation). Ready for long STA M58-A with simultaneous radio/Windows TCP/serial. No firmware changes or root-cause claim. [Снапшоты](network-test-snapshots.md).
+
+### 2026-12-11 — M58-A
+
+1200/1200 HTTP, median35.9325 P95 101.846 P99 213.979 max2569.482ms. Metadata matches3766 radio DATA; timely ACK success3341/3362,5300 10/256,others104/148. 557/559 ACK failures same-packet Retry; two exceptions exactly #280/#354, repeated5300+CTS and new sequence ~2.5s later, TCP retransmission strongly supported. #123 SYN delay distinct. Main long-tail mechanism not isolated early5057. Next matched STA/SoftAP experiment, not arbitrary PHY changes. [Снапшоты](network-test-snapshots.md).
