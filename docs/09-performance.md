@@ -491,3 +491,7 @@ TCP/HTTP при 11g fixed6/10dBm: 30/30, total median22.831/P95 60.391/P99 71.35
 ### №54-A (11.12.2026)
 
 1198/1200 HTTP200, 2 timeouts during reported AP removal, test continued. Total median34.966/P95 100.051/P99 580.308/max3435.175 ms (successful); conservatively outside disturbed seq764–837:1126/1126, 9 >=1s. Windows full8425, radio137268, all1200 mapped. Seq120 initial ESP HTTP response in radio, not Windows, repeat after ~2.506s, consistent with TCP RTO; other delays at SYN/GET. All3988 observed ESP TCP frames6Mbps; AP→ESP3196/7650 Retry. M47 continuous9232, R49 16 calibration lines expected by source when no control frames (correction to P interpretation). Next №55a MSS536 comparison with same HTTP/MTU and radio, verify build flags; preset may affect memory. Details and hashes [snapshots](network-test-snapshots.md).
+
+### 2026-12-11 — анализ SDK вместо очередного прогона
+
+№55a отложен по запросу пользователя, скрининг далее S300. Статический анализ точного libpp.a по ELF relocations: ACK→Long/ShortRetryFail, CTS→ShortRetryFail; найден wDevForceAck6M (предварительно MMIO 0x3ff2040c, не подтверждённое назначение). Нужен Xtensa objdump для реконструкции условий и регистров, записи MMIO не производить. Подробности и SHA256 — [снапшоты](network-test-snapshots.md).
