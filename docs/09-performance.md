@@ -547,3 +547,7 @@ Offline sync separated two TSFT domains. 3583 candidate unique matches <=5us: su
 ### 2026-12-11 — дальнейшая диагностика
 
 #36 SoftAP подтверждает повторение симптома, но не конкретных M47 ошибок. Полный re-export не нужен; next exact test54 hook source, guarded packet metadata feasibility, verify ELF before bench. our_tx_eb global symbol confirmed. FIQ quality in a0 lost on call0, do not add unverified MMIO reads. [Снапшоты](network-test-snapshots.md).
+
+### 2026-12-11 — M58 diagnostic candidate
+
+Current test54 hooks received and verified. Separate M58 kit adds guarded completion-only packet metadata, unchanged M47 base events, ring +2048B and pending snapshot; no MMIO or FIQ patch. Host mock UART/ring test passed, target build not done. Next Verify and exact ELF review before flash. [Снапшоты](network-test-snapshots.md).

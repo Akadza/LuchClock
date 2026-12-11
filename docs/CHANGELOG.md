@@ -417,3 +417,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-11 — план целевой MAC диагностики
 
 - Зафиксированы пределы вывода SoftAP, проверен глобальный символ our_tx_eb, уточнена потеря FIQ quality при CALL0. План проверки точных исходников test54 и безопасного TX metadata trace; без новых тестов и изменения firmware.
+
+## 2026-12-11 — M58 diagnostic candidate
+
+- Подготовлен локальный отдельный test54-meta M58 kit с guarded completion packet metadata. Host mock drain test passed, target build and hardware not tested. Только документация в Git; production firmware не менялась.
