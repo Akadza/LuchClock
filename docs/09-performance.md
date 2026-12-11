@@ -495,3 +495,7 @@ TCP/HTTP при 11g fixed6/10dBm: 30/30, total median22.831/P95 60.391/P99 71.35
 ### 2026-12-11 — анализ SDK вместо очередного прогона
 
 №55a отложен по запросу пользователя, скрининг далее S300. Статический анализ точного libpp.a по ELF relocations: ACK→Long/ShortRetryFail, CTS→ShortRetryFail; найден wDevForceAck6M (предварительно MMIO 0x3ff2040c, не подтверждённое назначение). Нужен Xtensa objdump для реконструкции условий и регистров, записи MMIO не производить. Подробности и SHA256 — [снапшоты](network-test-snapshots.md).
+
+### 2026-12-11 — SDK reverse engineering, этап 2
+
+Получены Xtensa objdump dumps 11 libs/139 object modules. Подтверждены ветвление FIQ по аппаратному status, wDevForceAck6M writes, retry limits [5,20] default11, RC_GetAckTime как table duration, ACK type RMW, отдельный TX collision/timeout bitmap. M47 сохраняет latched a15/a12; 810 direct ACK timeout records подтверждены. Причина аппаратного статуса не доказана. Продолжить mapping TX configuration/timing/ROM, затем targeted read-only diagnostics. [Подробности](network-test-snapshots.md).

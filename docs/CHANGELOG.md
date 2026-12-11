@@ -360,3 +360,8 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 
 - Приоритет переключён на статический анализ SDK до №55a; архив/хеши, подтверждённые ссылки функций MAC и предварительная интерпретация wDevForceAck6M в снапшотах. Полная декомпиляция не выполнена, запись регистров и модификации SDK не проводились.
 - Скрининг дальнейших сетевых конфигураций S300; только документация experiment/async-http.
+
+## 2026-12-11 — анализ NONOS SDK, этап 2
+
+- Получены relocation-aware Xtensa dumps. Подтверждены hardware status dispatch, wDevForceAck6M, retry limits, duration table, frame ACK type and TX queue bitmaps; сопоставлено с M47 test54-A. Не полная декомпиляция и не доказанная первопричина.
+- Следом статическое исследование TX timing/register fields; без записи MMIO и без новых стендовых испытаний. Только документация experiment/async-http.
