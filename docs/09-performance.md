@@ -697,3 +697,8 @@ Verify passed, custom wraps absent, ordinary Arduino wraps retained. RAM30124 (-
 ### 2026-12-14 — SDK305 clean linked gate
 
 Verify passed, RAM30796/IRAM27187/free5581/IROM256844; normal core wraps only. Changed esf_buf_alloc (497->899 bytes) and FIQ (854->911), same eight type1 slots at setup; changed allocation literal and added post-pop pointer check require fresh diagnostic review. No internal fix proven. Short isolated P30 next, runtime checks mandatory.
+
+
+### 2026-12-14 — clean SDK305 short hardware gate
+
+30/30 HTTP200 med8.902 P95 53.387 max116.804ms; handshake median2.448 max14.266ms. Two slowest responses delayed after handshake, exact source unknown. Runtime config passed, min sampled heap45872. No RF/internal instrumentation. Proceed unchanged clean SDK305-A600; no causal SDK superiority claim from P30.

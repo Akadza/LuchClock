@@ -190,3 +190,6 @@ ACE-128 и AS5600 используют общую нормализованную
 
 
 **Актуальная точка продолжения (14.12.2026, SDKCompare-305 linked review):** Verify/export passed, archive SHA256 88bbe367f5891630c403b3a7def58ccc020da25e13f7624f4fbfc79a817ac7d0; SDK305 only, RAM30796 IRAM27187/free5581 IROM256844; no custom wraps. Fixed-rate calls and startup checks verified. esf_buf_alloc size497->899, literal head alloc-12 vs old -8, new post-pop pointer-check path (semantics pending), setup loop8*40 unchanged; FIQ854->911 bytes and changed MAC calls. Cannot reuse M61 assumptions or classify every NULL as empty-list in305. Next isolated SDKCompare-305-P30, verify runtime config, then matched A600 with radio; selective instrumentation later. No production changes. [Снапшоты](network-test-snapshots.md).
+
+
+**Актуальная точка продолжения (14.12.2026, SDKCompare-305-P):** 30/30 HTTP200, median8.902 P95 53.387 max116.804ms; TCP handshake median2.448 max14.266ms. #3/#6 основные задержки после handshake, captured request->response61.158/97.130ms. SDK3.0.5(b29dcd3), PHY2/ch1/sleep0/fixed mask2 code11 confirmed, heap min45872 final46632, no observed reset. Short gate passed; next unchanged SDKCompare-305-A600 with radio/serial/TCP, normal Windows scan, compare clean190703. No pool/MAC internal coverage, no causal conclusion yet. [Снапшоты](network-test-snapshots.md).
