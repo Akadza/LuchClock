@@ -747,3 +747,8 @@ Installer reported success; compile selects306 with expected CPU/MMU/MSS/DIO/HB2
 ### 2026-12-14 — clean SDK306 linked provenance
 
 Successful Verify after EAP guard R1. All11 original hashes verified against upstream archive, installed hashes consistent with adaptation report, map only306 and ordinary core wraps. New linked ppTxPkt1024/FIQ2249/output1036 bytes confirm distinct MAC code; version getter resolves SDK_VERSION from306. RAM29432/IRAM25771/free6997/IROM247772. Targeted startup/fixed-rate/heap/restart review passed for isolated P30, runtime pending. No production authorization.
+
+
+### 2026-12-14 — SDK306 hardware WPA2 blocker
+
+Four successful associations but no captured M3/M4; repeated M1/M2, all16 M2 MICs validate against intended client test credential, RSN matches prior SDKs, AP EAPOL6Mbps. Actual AP PMK and higher-layer receive/validation not established. P30 not run, request Serial and local credential equality; targeted passive WPA diagnosis next. No network performance conclusion.
