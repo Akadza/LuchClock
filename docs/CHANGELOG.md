@@ -641,3 +641,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-14 — Auth306 target export
 
 - Проверены пять связанных диагностических обёрток и хеши SDK. Пользователь сообщил о загрузке и повторном отказе WPA2. Нужен Serial с AUTHCFG/AUTHPSK/AUTHRX; причина не установлена. Основная прошивка неизменна.
+
+## 2026-12-14 — Auth306 runtime / SDKCompare306Open
+
+- Зафиксированы runtime PMK mismatch, EAPOL M2 и проверки RSN/MIC; источник копируемого ключа g_ic+0x321. Причина записи неизвестна. По запросу пользователя подготовлен отдельный открытый диагностический скетч без wrappers, host tests passed; Verify pending. Только документация в Git, основная прошивка неизменна.

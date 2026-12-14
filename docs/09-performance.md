@@ -771,3 +771,7 @@ Original source validation failure reproduced; local source formatting differs o
 ### 2026-12-14 — Auth306 linked build
 
 Target Verify/export succeeded; five new wraps and SDK callsites verified, 11 SDK hashes match. User uploaded before review and reports WPA2 still failing. No runtime counters yet, no new HTTP performance results; capture Serial next.
+
+### 2026-12-14 — Auth306 runtime / OPEN candidate
+
+Observed PMK mismatches already before client association, all 24 non-null get results mismatch, all 16 candidate M2 received and RSN/MIC calculation rc successful. Setup copies 32B from g_ic+0x321; writer and cause remain unknown. User requested open network; separate clean306 OPEN candidate prepared and host-tested. No target build yet and no HTTP metrics. Open and WPA2 require distinct comparison conditions.
