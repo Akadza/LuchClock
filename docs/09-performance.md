@@ -662,3 +662,8 @@ Verify passed, 21 wraps, RAM47992 IRAM28499/free4269 IROM262896; exact pool head
 ### 2026-12-14 — independent TX-stall monitor reference
 
 Reviewed actual Mongoose OS b66ffe4 patch: eight pending slots, recycle progress canary, configurable periodic check, default restart recovery; optional deliberate Q0 TX-start delay. Not evidence of same SDK/root cause. M61 has finer per-slot and actual list coverage; use offline progress checks first, no artificial FIQ delay or auto-reset. Next M61 short preflight then lifecycle and separate SDK305 controlled comparison.
+
+
+### 2026-12-14 — M61 short preflight
+
+30/30 HTTP200, median15.184 P95 29.259 max44.319ms. Pool335 attempts/23 NULL/312 success/313 recycle including initial busy. All eight held at first failure, first returns complete within31.762ms, max hold164.452ms. No list/shadow mismatch; all periodic samples freeff. TX60 SYNACK failures0. Transient exhaustion rather than demonstrated permanent leak. Startup fills cap4; reserve future SYNACK-specific detail. Proceed unchanged M61-A600 radio capture; separate SDK305 planned.

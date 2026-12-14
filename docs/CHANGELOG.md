@@ -532,3 +532,8 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-14 — Mongoose OS monitor reference
 
 - Изучена оригинальная реализация b66ffe4; запланирован log-only контроль прогресса recycle после M61 preflight, отдельный SDK305 test. Без изменения прошивки, автоматического reboot или FIQ timing. Только документация.
+
+
+## 2026-12-14 — M61 short preflight
+
+- Подтверждены 23 временных отказа TX allocation с полным балансом возвратов, первое восстановление 8 EB за 31.762ms; 30/30 HTTP200. Диагностика прошла короткий gate; обнаружено исчерпание лимита подробностей до HTTP. Запланирован A600 без изменений, отдельный бюджет SYNACK и SDK305 comparison. Только документация.
