@@ -722,3 +722,8 @@ Same clean SDKCompare HTTP/AP settings, seven task-context wrappers for pool lif
 ### 2026-12-14 — M62 static gate blocked / R1; fallback candidates
 
 Original M62 Verify passes but head/base literals moved from -12/-12 to -16/-16. No Upload; R1 decodes verified L32R sites, host tests both layouts+UBSan pass, linked gate pending. NONOS306 compare contains TX hang and busy-network leak fixes beyond sparse release notes; need audit vs actual Arduino305 (diverged tags, differing blob hashes). RTOS3.4 PHY/MAC/SoftAP/TX error changes relevant; isolated minimal benchmark if required, not immediate full migration. No production changes.
+
+
+### 2026-12-14 — direct NONOS306 priority
+
+User chose direct306 clean benchmark; postpone M62-R1. Exact Arduino SDK integration scripts reviewed, require actual object/ABI/ROM/startup and heap/symbol adaptation, no blind raw library substitution. Obtain upstream tagged archive, stage separately, same clean SDKCompare workload, linked gate before P30/A600. 305 baseline retained, no production changes.

@@ -592,3 +592,8 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-14 — M62 R1 and SDK fallback plan
 
 - Статический gate остановлен из-за смещений литералов; подготовлен R1 с декодированием L32R, пять host fixtures + UBSan passed. Verify/export повторно, без Upload. Зафиксированы кандидаты NONOS306 (TX hang/leak commits) и RTOS3.4 (MAC/PHY/SoftAP changes), отдельные эксперименты до решения о переносе. Только документация.
+
+
+## 2026-12-14 — direct NONOS306 experiment priority
+
+- По решению пользователя отложен M62-R1 на305, приоритет отдельной чистой сборки NONOS306. Изучены требования адаптации Arduino SDK; нужен официальный архив и проверка совместимости до сборки. Только документация.
