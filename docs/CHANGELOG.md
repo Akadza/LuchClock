@@ -497,3 +497,8 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-14 — M60 R1
 
 - Исправлен конфликт имени диагностического флага INPUT с Arduino.h; host regression passed. Целевая пересборка предстоит. Только документация в Git.
+
+
+## 2026-12-14 — M60 R1 Verify / linked review
+
+- Подтверждены целевая сборка и статическая проверка ключевых вызовов/ABI, PS guards, M47/R49 и RAM literals. Разрешён только короткий изолированный preflight; аппаратный результат предстоит. Только документация в Git.

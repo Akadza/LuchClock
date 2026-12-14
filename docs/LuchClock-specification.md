@@ -148,3 +148,6 @@ ACE-128 и AS5600 используют общую нормализованную
 
 
 **Актуальная точка продолжения (14.12.2026, M60 first Verify/R1):** ошибка компиляции до линковки из-за Arduino INPUT macro в Tx60Core.h; переименованы два использования в TX60_INPUT_MISMATCH (бит8 прежний), host regression reproduced/fixed, fixture passed. Повторный Verify и экспорт M60-AP-analysis.zip предстоят, Upload запрещён до linked review. [Снапшоты](network-test-snapshots.md).
+
+
+**Актуальная точка продолжения (14.12.2026, M60 R1 linked review):** Verify успешен DIO40/4M, RAM46104 IRAM28499/free4269 IROM260176, 20 wraps. Подтверждены оба вызова output из low_level_output, alloc/PP offsets0x9b/0x23f, исходные args/rc, PS guards, M47/R49 относительные offsets и RAM literals. Static gate пройден для изолированного M60-AP-P (30 HTTP, serial+Windows TCP), runtime TX60 coverage и отсутствие reset ещё проверить. ESP32 исключён, №55a отложен; production firmware без изменений. Команды пользователю в одну строку. [Снапшоты](network-test-snapshots.md).

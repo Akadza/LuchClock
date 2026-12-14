@@ -627,3 +627,8 @@ Prepared guarded M59 copy with three new SDK wraps and scoped SYNACK raw return/
 ### 2026-12-14 — M60 first Verify/R1
 
 Compile failed before link due to Arduino INPUT macro collision. R1 renames flag without changing bit8; host regression reproduces failure and passes after fix. Target re-Verify and linked review pending; no runtime comparison.
+
+
+### 2026-12-14 — M60 R1 linked review
+
+Verify passed, DIO40/4M, 20 wraps; RAM46104 (+1156), IRAM28499/free4269 unchanged, IROM260176 (+1440). Linked output/alloc/PP calls and ABI, PS guards, original FIQ/R49 offsets and data literals checked. Next isolated 30 HTTP preflight serial+Windows TCP. Runtime coverage and stability unverified; no performance conclusion.
