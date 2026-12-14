@@ -591,3 +591,7 @@ Verify passed DIO40/4M, CPU80, SDK190703/MSS1460. M47/R49 instructions and call 
 ### 2026-12-14 — exploratory workload
 
 Default exploratory SoftAP runs reduced to600 sequential requests with unchanged cadence and timeouts. Normalize by ACK-eligible DATA attempts and HTTP request count, separate management/beacons; percentiles unscaled, report capture coverage. Longer runs only when needed for rare events or validation. [Снапшоты](network-test-snapshots.md).
+
+### 2026-12-14 — SoftAP A600
+
+600/600 HTTP, median8.8445 P95 29.0272 P99 52.10433ms, two >=1s; six >=250ms mostly connect. Queue2 DATA353/2615 ACK errors, radio matches2163 with ACK success1908/2025,5300 4/53,other70/85; 5041 26/26. Differential coverage and trace losses (last lost252) limit inference. No terminal retry chain identified; #158–162 before SYNACK, next targeted ingress/queue/PS investigation. [Снапшоты](network-test-snapshots.md).
