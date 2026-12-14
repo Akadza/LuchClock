@@ -163,3 +163,6 @@ ACE-128 и AS5600 используют общую нормализованную
 
 
 **Актуальная точка продолжения (14.12.2026, M61 candidate):** подтверждённый M60 type1 NULL -> -13. M61-AP-kit.zip SHA256 ce2a1834deb1f060bb28957086424118546f2c6ab06e5458a43e2b663a43ee68. Добавлен recycle wrap (21), bounded per-slot lifecycle, actual free-list read-only snapshot, shadow coverage и первые возвраты после первого отказа. M60 head3ffe9630/base3ffe9650, относительная структура +0x20/stride40/8/next32; M61 реальные адреса проверить в pool-words и map. Host3 tests + UBSan passed. Windows Verify/linked review предстоят, НЕ Upload. Production и GPO без изменений. [Снапшоты](network-test-snapshots.md).
+
+
+**Актуальная точка продолжения (14.12.2026, M61 linked review):** Verify190703 DIO, 21 wraps, RAM47992 IRAM28499/free4269 IROM262896. Actual head3ffe98a0/base3ffe98c0 exact linked literals/map verified; 10 external recycle redirects +4 setup direct; ABI/PS/read bounds checked, old FIQ bodies byte-identical, R49 -755. Static gate for M61-AP-P 30 HTTP only, runtime/stack margin/coverage still unknown. SDK3.0.5 interesting (3.0.3 TX hang fix, 3.0.4 AP leak fix), specific esf_buf leak not proven, 191122 already tested #31. Separate SDK305 candidate without unvalidated internals after M61 baseline. Production unchanged. [Снапшоты](network-test-snapshots.md).

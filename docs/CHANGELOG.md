@@ -522,3 +522,8 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-14 — M61 diagnostic candidate
 
 - Подготовлен комплект M61 для анализа lifecycle 8 TX EB, actual free-list, recovery. Host tests passed; Verify/linked review pending. Только документация в Git.
+
+
+## 2026-12-14 — M61 Verify and SDK hypothesis
+
+- M61 target build and critical linked review passed for isolated short preflight. Recorded prior SDK191122 test and upstream 3.x Wi-Fi changes; plan separate SDK305 comparison, no direct switch in M61. Only docs in Git.

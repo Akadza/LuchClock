@@ -652,3 +652,8 @@ Verify passed, DIO40/4M, 20 wraps; RAM46104 (+1156), IRAM28499/free4269 unchange
 ### 2026-12-14 — M61 diagnostic candidate
 
 New recycle wrapper and bounded per-slot lifecycle/actual free-list checks, capture four failure snapshots and first failure recovery. Same firmware settings as M60. No SDK pool/register changes; task-only, no new interrupt lock. Exact layout/ABI review required before upload. Host3 regression tests and UBSan passed; target unverified, no performance claim.
+
+
+### 2026-12-14 — M61 linked gate / SDK alternative
+
+Verify passed, 21 wraps, RAM47992 IRAM28499/free4269 IROM262896; exact pool head/base and all 10 recycle callsites verified, old FIQ bodies identical. Short preflight only. SDK3.0.5 planned separate version-controlled minimal HTTP comparison; upstream 3.0.3 TX-hang and 3.0.4 AP leak fixes relevant but no proof of our exact descriptor problem. Prior191122 did not eliminate delays. No switch of SDK in M61.
