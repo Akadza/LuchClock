@@ -687,3 +687,8 @@ Verify passed, custom wraps absent, ordinary Arduino wraps retained. RAM30124 (-
 ### 2026-12-14 — clean SDK190703 short baseline
 
 30/30 HTTP200 med10.040 P95 27.291 max206.220ms; captured SYN/SYNACK median2.574 max4.835ms; first slow curl mostly outside captured handshake. Runtime config passed, min sampled heap46608. No radio/internal instrumentation. No causal performance conclusion from P30. Proceed unchanged clean A600.
+
+
+### 2026-12-14 — clean SDK190703 long baseline
+
+600/600 HTTP200 med6.620 P95 27.519 P99 836.947 max1480.337ms;13>=250ms,3>=1s. TCP median1.625 max1474.598ms,3 repeat SYN. Radio2061 AP DATA all6Mbps,134 Retry-bit,131 Probe Request. Long delays reproduced without custom wraps; no proof of observer-caused changes or scan causality. Internal pool/ACK status unavailable. Next SDK305 Verify/linked gate and matched tests.

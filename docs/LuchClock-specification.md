@@ -184,3 +184,6 @@ ACE-128 и AS5600 используют общую нормализованную
 
 
 **Актуальная точка продолжения (14.12.2026, SDKCompare-190703-P):** 30/30 HTTP200, median10.040 P95 27.291 max206.220ms; all30 unique SYN/SYNACK, captured handshake median2.574 max4.835ms. First curl206ms mostly outside captured handshake, exact client-side subdivision unknown. SDK190703, runtime PHY2/ch1/sleep0/fixed mask2 code11 confirmed, heap min46608 final47368, no observed reset. Short gate passed; next unchanged SDKCompare-190703-A600 with radio/serial/TCP, normal Windows scan. No pool or MAC internal coverage in clean build; separate SDK305 linked gate after baseline. [Снапшоты](network-test-snapshots.md).
+
+
+**Актуальная точка продолжения (14.12.2026, clean SDK190703-A600):** 600/600 HTTP200, median6.620 P95 27.519 P99 836.947 max1480.337ms;13>=250ms/3>=1s; TCP handshake median1.625/max1474.598ms, 3 repeated SYN. Heap min47176, final47368. Radio all2061 AP DATA at6Mbps, 131 client Probe Request (approx120 during HTTP), PM55/55. Long delays persist without 21 diagnostic wraps; no causal claim of worsening, internal pool/MAC not observed. Next same SDKCompare with SDK3.0.5 experimental, Verify/export305/linked review before Upload. Then P30/A600 matched conditions, later selective SDK-specific instrumentation. [Снапшоты](network-test-snapshots.md).
