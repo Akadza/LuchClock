@@ -612,3 +612,8 @@ DIO restored, build passed, IRAM free4269. Raw FIQ and MAC/R49 wrapper instructi
 ### 2026-12-14 — M59-AP-A600
 
 600/600 HTTP median12.124 P95 29.318 P99 318.001 max983.019ms; 8 >=250ms, 0 >=1000ms. Windows TCP exact600 SYN59 groups, all GLUE_OUT0, max ETH→OUT1057us. All8 slow SYNACKs matched successful q2 MAC and radio frames; OUT→start191–3594us, PM0 before response, four probe bursts. Measured ESP path does not account for long connect delay; possible client scan/queue/PS, not proven. Last M47 loss0/printed4947/skipped17258, M58 valid2472/2472, 304 q2 ACK failures all next same Retry, 3 CTS. Rare -13 preflight separate, not reproduced. Next controlled client comparison and offline MAC/radio review, separate SDK failure tracing only as justified. [Снапшоты](network-test-snapshots.md).
+
+
+### 2026-12-14 — TX pools and ACK phase, offline
+
+Exact M59 esf_buf_setup initializes type1 pool8 EB, all8 used across A600; separate PP wait ring10 and pp_post return after enqueue confirmed. Specific -13 branch unproven. Strict2117/2472 radio pairs, timely ACK success1980/1990,5300 11/38,other79/89; same-size5057 median -48.24us, n9 completion estimated0.27–14.67us after observed ACK start vs44us airtime, repeat on success-only calibration. Differential capture coverage/clock/RF limitations. Next scoped M60 raw output/alloc/ppTxPkt diagnostics; no new firmware or MMIO changes. [Снапшоты](network-test-snapshots.md).

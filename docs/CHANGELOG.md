@@ -482,3 +482,8 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-14 — M59-AP-A600
 
 - Независимо проверены HTTP/Serial/Windows TCP и восемь проблемных SYNACK в радиоэфире. Зафиксированы нулевые reported trace losses, отсутствие -13 в длинном прогоне и отдельная гипотеза pre-ingress delay. Только документация; сетевое исправление не реализовано.
+
+
+## 2026-12-14 — M59 TX pool and ACK phase analysis
+
+- Подтверждена статическая ёмкость TX descriptor pool, уточнены ветки PP submit и возврат события, проверено время ранних ACK failures относительно радио ACK на строгих парах. Зафиксирован план узкого M60 trace. Только документация; root cause и исправление не доказаны.
