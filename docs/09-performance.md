@@ -762,3 +762,8 @@ Runtime version and matched configuration confirmed; association heap49120->4822
 ### 2026-12-14 — Auth306 pre-build gate
 
 Preparation rejects normalized baseline source SHA256 before successful target build. Supplied SDKCompare306 archive and template hashes match documented values; SDKCompare306 host checks repeated successfully. Need exact Auth306 script and redacted local source to distinguish real source drift from normalization issue. Preserve gate and matched conditions; no Upload or P30.
+
+
+### 2026-12-14 — Auth306 R1
+
+Original source validation failure reproduced; local source formatting differs only, tokens match baseline. R1 accepts exactly two independently reviewed normalized hashes, host positive and negative checks pass; no changes to probe or SDK. Rechecked original clean306 evidence and radio M1/M2-only exchange. Target Verify and linked gate pending; no new performance data.
