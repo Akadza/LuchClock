@@ -595,3 +595,7 @@ Default exploratory SoftAP runs reduced to600 sequential requests with unchanged
 ### 2026-12-14 — SoftAP A600
 
 600/600 HTTP, median8.8445 P95 29.0272 P99 52.10433ms, two >=1s; six >=250ms mostly connect. Queue2 DATA353/2615 ACK errors, radio matches2163 with ACK success1908/2025,5300 4/53,other70/85; 5041 26/26. Differential coverage and trace losses (last lost252) limit inference. No terminal retry chain identified; #158–162 before SYNACK, next targeted ingress/queue/PS investigation. [Снапшоты](network-test-snapshots.md).
+
+### 2026-12-14 — targeted ingress / M59
+
+Five delayed connects #158–162 have PM Null Data transitions near delayed SYNACK; three Probe Request bursts; incoming SYN-sized encrypted DATA→outgoing SYNACK-sized frame ~1–3ms. Hypothesis client scan/queue before ingress, not proof. M59 candidate logs true SYN at ETH/IP4 and SYNACK at GLUE enter/return, suppresses detailed queue0 events with separate counters, unchanged FIQ. Verify/linked check then preflight. [Снапшоты](network-test-snapshots.md).

@@ -465,3 +465,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-14 — M58-AP-A600
 
 - Подтверждены аппаратные классы ACK failures в SoftAP, выявлена отдельная группа connect delays. Зафиксированы потери M47 и ограничения выборки radio; дальнейшее исследование ingress/queue. Только документация.
+
+## 2026-12-14 — M59 diagnostic candidate
+
+- Выявлены PM/probe события в кластере задержек, подготовлен локальный M59 kit с TCP SYN stage trace и сокращением foreground вывода. Только документация в Git, target build pending.
