@@ -707,3 +707,8 @@ Verify passed, RAM30796/IRAM27187/free5581/IROM256844; normal core wraps only. C
 ### 2026-12-14 — clean SDK305 long comparison
 
 600/600 HTTP200 med6.894 P95 27.477 P99 635.735 max1004.662ms;11>=250ms/1>=1s vs13/3 on clean190703. No repeated SYN, handshake max987.460ms. Radio1973 AP DATA at6Mbps,206 Retry-bit vs134/2061 on190703;65 probes vs131. Slow handshake clusters persist, one isolated slow request with no nearby probe. One pair, different scan activity; internal pool/ACK fixes not measured. Next exact installed SDK305 library audit and staged passive port, repeat controlled pairs if comparing performance.
+
+
+### 2026-12-14 — SDK305 object/DWARF audit
+
+Exact installed SDK archive verified against all4 exported library hashes. DWARF confirms 40-byte EB layout and normal TX type1, named free lists and function arguments. New pb>0x40000000 guard after head pop logs and returns NULL without visible reinsertion; no such log observed in clean A600, not established runtime fault. Retain distinction between transient pool exhaustion, rare internal refusal, MAC retries and client delivery. Stage passive pool/SYN probe with separate SYN detail; FIQ after fresh review. Keep mechanical timing independent of network. No production changes.
