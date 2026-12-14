@@ -677,3 +677,8 @@ Reviewed actual Mongoose OS b66ffe4 patch: eight pending slots, recycle progress
 ### 2026-12-14 — SDKCompare v1 candidate
 
 Same HTTP handler and AP configuration as M61, SDK190703 vs experimental SDK305, all SDK-specific diagnostics removed. Mock tests both macros + UBSan passed; target compilation and hardware not yet tested. Matching radio rate/conditions and repeated comparison required. Stripped build cannot directly measure pool exhaustion or MAC completion phase. Prepare/backup/restore flags and export exact build metadata for linked gate.
+
+
+### 2026-12-14 — SDKCompare-190703 linked review
+
+Verify passed, custom wraps absent, ordinary Arduino wraps retained. RAM30124 (-17868 vs M61), IRAM26979/free5789, IROM249460. Fixed-rate API calls and startup checks verified; runtime pending. Proceed P30, then matched clean baseline/SDK305. Reintroduce only revalidated pool/SYN/MAC probes later; no internal-fix conclusion from clean comparison alone.

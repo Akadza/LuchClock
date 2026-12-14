@@ -547,3 +547,8 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-14 — SDKCompare v1 candidate
 
 - Подготовлен независимый комплект сравнения 190703/305, без прежних низкоуровневых обёрток. Host tests passed, Verify/linked review pending. Только документация в Git, production без изменений.
+
+
+## 2026-12-14 — SDKCompare-190703 preflight
+
+- Проверены целевая сборка и критические linked участки, отсутствие 21 custom wrap. Разрешён короткий аппаратный тест; запланирована выборочная адаптация диагностики к 305. Только документация.
