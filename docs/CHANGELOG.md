@@ -502,3 +502,8 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-14 — M60 R1 Verify / linked review
 
 - Подтверждены целевая сборка и статическая проверка ключевых вызовов/ABI, PS guards, M47/R49 и RAM literals. Разрешён только короткий изолированный preflight; аппаратный результат предстоит. Только документация в Git.
+
+
+## 2026-12-14 — M60 runtime preflight
+
+- M60-AP-P passed 30 HTTP requests, exact TCP and TX60 success-path coverage confirmed, no -13. Next A600 unchanged firmware. Only documentation in Git.

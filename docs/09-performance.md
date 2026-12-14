@@ -632,3 +632,8 @@ Compile failed before link due to Arduino INPUT macro collision. R1 renames flag
 ### 2026-12-14 — M60 R1 linked review
 
 Verify passed, DIO40/4M, 20 wraps; RAM46104 (+1156), IRAM28499/free4269 unchanged, IROM260176 (+1440). Linked output/alloc/PP calls and ABI, PS guards, original FIQ/R49 offsets and data literals checked. Next isolated 30 HTTP preflight serial+Windows TCP. Runtime coverage and stability unverified; no performance conclusion.
+
+
+### 2026-12-14 — M60-AP-P runtime preflight
+
+30/30 HTTP200, median16.132ms p95 30.479 max31.562; connect median4.139 max22.662. Exact SYN59/Windows match all30; TX60 g/o/a/p30, all error/coverage counters0, first detail correct. No unexpected reset, heap min31072. No SDK failure reproduced. M59-P median12.375ms is separate short sample, not causal overhead evidence. Next unchanged A600 serial/TCP/radio. [Снапшоты](network-test-snapshots.md).
