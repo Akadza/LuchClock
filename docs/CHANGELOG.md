@@ -517,3 +517,8 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-14 — M60 B600
 
 - Подтверждён один отказ type1 TX allocation (empty free-list), повторная отправка успешна; причина опустошения списка не установлена. Scan-off не подтверждён после переподключения; не считать контролируемым A/B. Только документация в Git.
+
+
+## 2026-12-14 — M61 diagnostic candidate
+
+- Подготовлен комплект M61 для анализа lifecycle 8 TX EB, actual free-list, recovery. Host tests passed; Verify/linked review pending. Только документация в Git.
