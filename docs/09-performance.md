@@ -787,3 +787,7 @@ Verify/export passed; 11 hashes match adaptation manifest, no custom wrappers, n
 ### 2026-12-14 — SDK306 OPEN-A600
 
 600/600 HTTP200 median5.826 P95 28.916 P99 265.175 max2276.414ms. Seven >=250ms: four delayed observed client SYN in radio, two delayed observed SYNACK after prompt radio SYN, one response delivery failure #183 (first response within ~3ms of GET, eight observed MAC retries, same TCP seq retransmitted after ~2.27s). Cleartext radio key matching 4070/4202 Windows TCP records, 2015 AP DATA all6Mbps, retry159. Serial min49224 final49584. No direct SDK pool or MAC status attribution. Matched 305 OPEN control prepared/host tested, target Verify pending.
+
+### 2026-12-14 — SDK305 OPEN linked build
+
+Verify/export passed, target NONOSDK305 only, no custom wrappers, null passphrase confirmed. RAM30844 IRAM27187 IROM256956. P30 pending. Prior 305 WPA2 library hash equality not independently verified.
