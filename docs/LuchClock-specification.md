@@ -145,3 +145,6 @@ ACE-128 и AS5600 используют общую нормализованную
 
 
 **Актуальная точка продолжения (14.12.2026, M60 candidate):** подготовлен локальный M60-AP-kit.zip, три SDK wrappers output/alloc/pp в SYNACK GLUE context, first/failure detail + counters, guarded copy M59 и install/restore flags, 20 wraps. Host fixtures/UBSan прошли; PowerShell/target Verify/hardware ещё не выполнялись. Следом Verify DIO40 и M60-AP-analysis.zip + verbose log, точная linked проверка ABI/call sites/IRAM и старых FIQ offsets до Upload. ESP32 исключён, №55a отложен; production firmware без изменений. [Снапшоты](network-test-snapshots.md).
+
+
+**Актуальная точка продолжения (14.12.2026, M60 first Verify/R1):** ошибка компиляции до линковки из-за Arduino INPUT macro в Tx60Core.h; переименованы два использования в TX60_INPUT_MISMATCH (бит8 прежний), host regression reproduced/fixed, fixture passed. Повторный Verify и экспорт M60-AP-analysis.zip предстоят, Upload запрещён до linked review. [Снапшоты](network-test-snapshots.md).

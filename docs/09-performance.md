@@ -622,3 +622,8 @@ Exact M59 esf_buf_setup initializes type1 pool8 EB, all8 used across A600; separ
 ### 2026-12-14 — M60 candidate
 
 Prepared guarded M59 copy with three new SDK wraps and scoped SYNACK raw return/alloc/PP trace; first/failure detail ring16 and aggregate counters. Host fixture and UBSan passed, intended file diff/20 wraps verified. No target build/Windows PowerShell/physical test yet; Verify/export and linked review before Upload. No SDK/pool/MMIO or production changes. [Снапшоты](network-test-snapshots.md).
+
+
+### 2026-12-14 — M60 first Verify/R1
+
+Compile failed before link due to Arduino INPUT macro collision. R1 renames flag without changing bit8; host regression reproduces failure and passes after fix. Target re-Verify and linked review pending; no runtime comparison.

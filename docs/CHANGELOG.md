@@ -492,3 +492,8 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-14 — M60 diagnostic candidate
 
 - Подготовлен локальный M60 kit для узкого исследования SDK output/alloc/PP failures, с guarded M59 copy и обратимыми linker flags. Host mock/UBSan passed; Verify и linked review предстоят. Только документация в Git.
+
+
+## 2026-12-14 — M60 R1
+
+- Исправлен конфликт имени диагностического флага INPUT с Arduino.h; host regression passed. Целевая пересборка предстоит. Только документация в Git.
