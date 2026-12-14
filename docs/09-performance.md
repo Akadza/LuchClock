@@ -791,3 +791,7 @@ Verify/export passed; 11 hashes match adaptation manifest, no custom wrappers, n
 ### 2026-12-14 — SDK305 OPEN linked build
 
 Verify/export passed, target NONOSDK305 only, no custom wrappers, null passphrase confirmed. RAM30844 IRAM27187 IROM256956. P30 pending. Prior 305 WPA2 library hash equality not independently verified.
+
+### 2026-12-14 — SDK305 OPEN-P
+
+30/30 HTTP200 median26.186 P95 987.256 P99 1040.537 max1053.646ms. Three >=250ms, two >=1s. One repeated SYN, four initial connections have SYN/SYNACK delays 242–1048ms. No radio/localization in P30. Proceed matched OPEN-A600.
