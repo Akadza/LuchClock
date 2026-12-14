@@ -487,3 +487,8 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-14 — M59 TX pool and ACK phase analysis
 
 - Подтверждена статическая ёмкость TX descriptor pool, уточнены ветки PP submit и возврат события, проверено время ранних ACK failures относительно радио ACK на строгих парах. Зафиксирован план узкого M60 trace. Только документация; root cause и исправление не доказаны.
+
+
+## 2026-12-14 — M60 diagnostic candidate
+
+- Подготовлен локальный M60 kit для узкого исследования SDK output/alloc/PP failures, с guarded M59 copy и обратимыми linker flags. Host mock/UBSan passed; Verify и linked review предстоят. Только документация в Git.

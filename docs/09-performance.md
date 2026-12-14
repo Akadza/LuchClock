@@ -617,3 +617,8 @@ DIO restored, build passed, IRAM free4269. Raw FIQ and MAC/R49 wrapper instructi
 ### 2026-12-14 — TX pools and ACK phase, offline
 
 Exact M59 esf_buf_setup initializes type1 pool8 EB, all8 used across A600; separate PP wait ring10 and pp_post return after enqueue confirmed. Specific -13 branch unproven. Strict2117/2472 radio pairs, timely ACK success1980/1990,5300 11/38,other79/89; same-size5057 median -48.24us, n9 completion estimated0.27–14.67us after observed ACK start vs44us airtime, repeat on success-only calibration. Differential capture coverage/clock/RF limitations. Next scoped M60 raw output/alloc/ppTxPkt diagnostics; no new firmware or MMIO changes. [Снапшоты](network-test-snapshots.md).
+
+
+### 2026-12-14 — M60 candidate
+
+Prepared guarded M59 copy with three new SDK wraps and scoped SYNACK raw return/alloc/PP trace; first/failure detail ring16 and aggregate counters. Host fixture and UBSan passed, intended file diff/20 wraps verified. No target build/Windows PowerShell/physical test yet; Verify/export and linked review before Upload. No SDK/pool/MMIO or production changes. [Снапшоты](network-test-snapshots.md).
