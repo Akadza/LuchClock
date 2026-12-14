@@ -767,3 +767,7 @@ Preparation rejects normalized baseline source SHA256 before successful target b
 ### 2026-12-14 — Auth306 R1
 
 Original source validation failure reproduced; local source formatting differs only, tokens match baseline. R1 accepts exactly two independently reviewed normalized hashes, host positive and negative checks pass; no changes to probe or SDK. Rechecked original clean306 evidence and radio M1/M2-only exchange. Target Verify and linked gate pending; no new performance data.
+
+### 2026-12-14 — Auth306 linked build
+
+Target Verify/export succeeded; five new wraps and SDK callsites verified, 11 SDK hashes match. User uploaded before review and reports WPA2 still failing. No runtime counters yet, no new HTTP performance results; capture Serial next.
