@@ -795,3 +795,8 @@ Verify/export passed, target NONOSDK305 only, no custom wrappers, null passphras
 ### 2026-12-14 — SDK305 OPEN-P
 
 30/30 HTTP200 median26.186 P95 987.256 P99 1040.537 max1053.646ms. Three >=250ms, two >=1s. One repeated SYN, four initial connections have SYN/SYNACK delays 242–1048ms. No radio/localization in P30. Proceed matched OPEN-A600.
+
+
+### 2026-12-14 — HANDOFF offline recheck
+
+Recomputed archived HTTP metrics for 305 OPEN-P, 306 OPEN-P/A600; all counts and linear-percentile values match previous snapshots. Re-executed capture-specific 306 A600 analyzer: matching flow/radio counts, clock alignment and selected slow SYN timing reproduced. Both clean OPEN kits pass host tests, UBSan and unsupported SDK guard locally; source diff limited to guard/build marker. Current baseline CI success (host 49292603509, firmware 49292603453). No new on-target performance measurements or exhaustive binary verification. 305 OPEN-A600 pending; compare matched open configurations only. WPA2 and internal cause of radio/TCP delays unresolved.
