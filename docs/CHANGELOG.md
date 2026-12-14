@@ -582,3 +582,8 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-14 — SDK305 archive audit
 
 - Проверены хеши установленного SDK305, обнаружены DWARF types и новая ветка отказа pb>0x40000000 после pop. Уточнён план пассивной диагностики и ограничения выводов. Только документация.
+
+
+## 2026-12-14 — M62-AP candidate
+
+- Подготовлена отдельная диагностическая сборка SDK305 с семью wraps, уточнением класса NULL, резервом SYNACK и пассивным контролем recycle. Host tests passed; Verify/linked review pending. Только документация в Git, production без изменений.

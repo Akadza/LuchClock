@@ -712,3 +712,8 @@ Verify passed, RAM30796/IRAM27187/free5581/IROM256844; normal core wraps only. C
 ### 2026-12-14 — SDK305 object/DWARF audit
 
 Exact installed SDK archive verified against all4 exported library hashes. DWARF confirms 40-byte EB layout and normal TX type1, named free lists and function arguments. New pb>0x40000000 guard after head pop logs and returns NULL without visible reinsertion; no such log observed in clean A600, not established runtime fault. Retain distinction between transient pool exhaustion, rare internal refusal, MAC retries and client delivery. Stage passive pool/SYN probe with separate SYN detail; FIQ after fresh review. Keep mechanical timing independent of network. No production changes.
+
+
+### 2026-12-14 — M62 SDK305 staged diagnostic candidate
+
+Same clean SDKCompare HTTP/AP settings, seven task-context wrappers for pool lifecycle and TCP stages. Bounded before-head/after-list failure observations, separate SYN detail budget, passive recycle progress. No FIQ hooks or automatic recovery. Four host fixtures ordinary+UBSan pass; target/linked review required, no hardware result yet.
