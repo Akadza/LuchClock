@@ -783,3 +783,7 @@ Verify/export passed; 11 hashes match adaptation manifest, no custom wrappers, n
 ### 2026-12-14 — SDK306 OPEN-P
 
 30/30 HTTP200, median5.887 P95 28.493 P99 63.777 max78.083ms. SYN/SYN-ACK median1.308 max1.794ms; ten curl connect >20ms correspond to ~20–23ms ACK-to-GET intervals. #20 GET-to-response54.718ms not localized. OPEN runtime confirmed; sampled heap min48960 final49584; Serial pre-RST duplicate fragments. Proceed OPEN-A600; matched OPEN control required for SDK comparison.
+
+### 2026-12-14 — SDK306 OPEN-A600
+
+600/600 HTTP200 median5.826 P95 28.916 P99 265.175 max2276.414ms. Seven >=250ms: four delayed observed client SYN in radio, two delayed observed SYNACK after prompt radio SYN, one response delivery failure #183 (first response within ~3ms of GET, eight observed MAC retries, same TCP seq retransmitted after ~2.27s). Cleartext radio key matching 4070/4202 Windows TCP records, 2015 AP DATA all6Mbps, retry159. Serial min49224 final49584. No direct SDK pool or MAC status attribution. Matched 305 OPEN control prepared/host tested, target Verify pending.
