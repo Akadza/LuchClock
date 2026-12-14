@@ -742,3 +742,8 @@ Audited restart helper+0xe8 and raw object bytes, common ROM linker assignments 
 ### 2026-12-14 — SDK306 first Verify blocked
 
 Installer reported success; compile selects306 with expected CPU/MMU/MSS/DIO/HB2F settings, fails at explicit unknown-SDK WPA2 Enterprise #error. Export0 is downstream. R1 narrowly exempts306 without enabling old EAP patch; host fixture preprocess tests pass. Verify/linked review pending, no runtime result. No production changes.
+
+
+### 2026-12-14 — clean SDK306 linked provenance
+
+Successful Verify after EAP guard R1. All11 original hashes verified against upstream archive, installed hashes consistent with adaptation report, map only306 and ordinary core wraps. New linked ppTxPkt1024/FIQ2249/output1036 bytes confirm distinct MAC code; version getter resolves SDK_VERSION from306. RAM29432/IRAM25771/free6997/IROM247772. Targeted startup/fixed-rate/heap/restart review passed for isolated P30, runtime pending. No production authorization.

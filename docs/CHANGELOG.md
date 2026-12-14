@@ -612,3 +612,8 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-14 — SDK306 EAP guard R1
 
 - SDK306 установлен, первая компиляция остановлена защитным #error в WPA2 Enterprise patch. Подготовлен узкий R1, сохраняющий прежние SDK и отказ для прочих неизвестных SDK. Host fixtures passed, Verify повторно; без Upload. Только документация.
+
+
+## 2026-12-14 — SDKCompare306 linked gate
+
+- Verify/export успешны после EAP R1; подтверждено происхождение всех SDK-библиотек и нового MAC-кода, проверены ключевые startup/API bindings. Разрешён короткий изолированный тест P30. Работа на устройстве ещё не подтверждена. Только документация.
