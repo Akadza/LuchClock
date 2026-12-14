@@ -775,3 +775,7 @@ Target Verify/export succeeded; five new wraps and SDK callsites verified, 11 SD
 ### 2026-12-14 — Auth306 runtime / OPEN candidate
 
 Observed PMK mismatches already before client association, all 24 non-null get results mismatch, all 16 candidate M2 received and RSN/MIC calculation rc successful. Setup copies 32B from g_ic+0x321; writer and cause remain unknown. User requested open network; separate clean306 OPEN candidate prepared and host-tested. No target build yet and no HTTP metrics. Open and WPA2 require distinct comparison conditions.
+
+### 2026-12-14 — SDK306 OPEN linked build
+
+Verify/export passed; 11 hashes match adaptation manifest, no custom wrappers, null passphrase at linked softAP call confirmed. Reported open association, pending Serial and P30; no HTTP performance results yet. Compare only under matched security conditions.
