@@ -757,3 +757,8 @@ Four successful associations but no captured M3/M4; repeated M1/M2, all16 M2 MIC
 ### 2026-12-14 — SDK306 runtime / Auth306 diagnostic candidate
 
 Runtime version and matched configuration confirmed; association heap49120->48224->49120, no HTTP. Prepared five passive WPA-stage wrappers and independent local PMK equality check, host fixtures+UBSan passed. No secret output or security bypass; linked review pending. P30 blocked until WPA2 association completes.
+
+
+### 2026-12-14 — Auth306 pre-build gate
+
+Preparation rejects normalized baseline source SHA256 before successful target build. Supplied SDKCompare306 archive and template hashes match documented values; SDKCompare306 host checks repeated successfully. Need exact Auth306 script and redacted local source to distinguish real source drift from normalization issue. Preserve gate and matched conditions; no Upload or P30.
