@@ -457,3 +457,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-11 — SoftAP preflight
 
 - 30/30 HTTP, same ACK/CTS failure classes in SoftAP, M58/R49 working. Prior-session loss and incomplete final stats documented. Long capture next; documentation only.
+
+## 2026-12-14 — exploratory test protocol
+
+- По запросу пользователя сокращены исследовательские SoftAP прогоны до600 HTTP, зафиксированы восстановление стенда и правила нормализации. Новых тестов и изменений firmware нет.

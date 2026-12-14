@@ -587,3 +587,7 @@ Verify passed DIO40/4M, CPU80, SDK190703/MSS1460. M47/R49 instructions and call 
 ### 2026-12-11 — SoftAP preflight
 
 30/30 HTTP, median13.47 P95 28.717 max132.65ms. Post-reset M58 valid633/633, queue2 DATA158 success/15 ACK,5 CTS, same retry/status families as STA. Previous session prefix lost608, new trace contiguous and last counter loss0, final counter absent. No radio yet. Next long AP comparison, separate beacon/management, monitor trace loss. [Снапшоты](network-test-snapshots.md).
+
+### 2026-12-14 — exploratory workload
+
+Default exploratory SoftAP runs reduced to600 sequential requests with unchanged cadence and timeouts. Normalize by ACK-eligible DATA attempts and HTTP request count, separate management/beacons; percentiles unscaled, report capture coverage. Longer runs only when needed for rare events or validation. [Снапшоты](network-test-snapshots.md).
