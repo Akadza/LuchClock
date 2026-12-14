@@ -181,3 +181,6 @@ ACE-128 и AS5600 используют общую нормализованную
 
 
 **Актуальная точка продолжения (14.12.2026, SDKCompare-190703 linked gate):** Verify/export passed, archive SHA256 40b811ff5e48e24a3cc7ad9fa38c1b2d5610b925bd5ebcb57d4ec44e81c983a0. SDK190703 only, no custom wraps (2 normal Arduino wraps remain), RAM30124 IRAM26979/free5789 IROM249460. Actual fixed-rate API calls mask2/code11 and startup guards before server.begin checked. Short isolated P30 authorized, runtime configuration/PHY still verify, then A600 and separate SDK305 linked gate. Clean comparison does not replace M61; plan selective revalidation of pool lifecycle/SYN/MAC probes for 305. Production unchanged. [Снапшоты](network-test-snapshots.md).
+
+
+**Актуальная точка продолжения (14.12.2026, SDKCompare-190703-P):** 30/30 HTTP200, median10.040 P95 27.291 max206.220ms; all30 unique SYN/SYNACK, captured handshake median2.574 max4.835ms. First curl206ms mostly outside captured handshake, exact client-side subdivision unknown. SDK190703, runtime PHY2/ch1/sleep0/fixed mask2 code11 confirmed, heap min46608 final47368, no observed reset. Short gate passed; next unchanged SDKCompare-190703-A600 with radio/serial/TCP, normal Windows scan. No pool or MAC internal coverage in clean build; separate SDK305 linked gate after baseline. [Снапшоты](network-test-snapshots.md).

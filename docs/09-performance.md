@@ -682,3 +682,8 @@ Same HTTP handler and AP configuration as M61, SDK190703 vs experimental SDK305,
 ### 2026-12-14 — SDKCompare-190703 linked review
 
 Verify passed, custom wraps absent, ordinary Arduino wraps retained. RAM30124 (-17868 vs M61), IRAM26979/free5789, IROM249460. Fixed-rate API calls and startup checks verified; runtime pending. Proceed P30, then matched clean baseline/SDK305. Reintroduce only revalidated pool/SYN/MAC probes later; no internal-fix conclusion from clean comparison alone.
+
+
+### 2026-12-14 — clean SDK190703 short baseline
+
+30/30 HTTP200 med10.040 P95 27.291 max206.220ms; captured SYN/SYNACK median2.574 max4.835ms; first slow curl mostly outside captured handshake. Runtime config passed, min sampled heap46608. No radio/internal instrumentation. No causal performance conclusion from P30. Proceed unchanged clean A600.
