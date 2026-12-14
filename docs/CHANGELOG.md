@@ -473,3 +473,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-14 — M59 DIO linked verification
 
 - Подтверждены DIO, корректные MAC/R49 смещения, RAM literals и SYN59 call flow. Следом короткий аппаратный тест; только документация.
+
+## 2026-12-14 — M59 preflight
+
+- Подтверждены SYN stage trace и сокращение вывода; локализованы две задержки в синхронном отказе SDK output, изучен linked call path. Следом600 запросов; только документация.

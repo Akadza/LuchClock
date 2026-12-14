@@ -603,3 +603,7 @@ Five delayed connects #158–162 have PM Null Data transitions near delayed SYNA
 ### 2026-12-14 — M59 DIO linked verification
 
 DIO restored, build passed, IRAM free4269. Raw FIQ and MAC/R49 wrapper instructions unchanged vs M58 AP; RAM literals correct. SYN59 ETH/IP4 and GLUE before/after call flow verified. Next isolated 30 HTTP with serial and Windows TCP capture, check stages and loss/skip accounting before600. No runtime results yet. [Снапшоты](network-test-snapshots.md).
+
+### 2026-12-14 — M59 preflight
+
+30/30 HTTP, median12.375ms. All30 SYN/SYNACK sequence matches. Two delayed connections #2/#6: GLUE_OUT -13 then same SYNACK retry after500.166/509.641ms; no repeated client SYN, no retained q2 TX start near failed submit. First SYN processing <1ms. Last M47 seen2762 printed436 skipped2326 lost0; SYN59 loss0. Exact linked path identifies low_level_output/ieee80211_output_pbuf/esf_buf_alloc/ppTxPkt as targets, raw return1 maps -13, exact branch unproven. Next600 with radio and all logs. [Снапшоты](network-test-snapshots.md).
