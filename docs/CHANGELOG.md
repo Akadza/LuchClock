@@ -587,3 +587,8 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-14 — M62-AP candidate
 
 - Подготовлена отдельная диагностическая сборка SDK305 с семью wraps, уточнением класса NULL, резервом SYNACK и пассивным контролем recycle. Host tests passed; Verify/linked review pending. Только документация в Git, production без изменений.
+
+
+## 2026-12-14 — M62 R1 and SDK fallback plan
+
+- Статический gate остановлен из-за смещений литералов; подготовлен R1 с декодированием L32R, пять host fixtures + UBSan passed. Verify/export повторно, без Upload. Зафиксированы кандидаты NONOS306 (TX hang/leak commits) и RTOS3.4 (MAC/PHY/SoftAP changes), отдельные эксперименты до решения о переносе. Только документация.

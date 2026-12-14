@@ -717,3 +717,8 @@ Exact installed SDK archive verified against all4 exported library hashes. DWARF
 ### 2026-12-14 — M62 SDK305 staged diagnostic candidate
 
 Same clean SDKCompare HTTP/AP settings, seven task-context wrappers for pool lifecycle and TCP stages. Bounded before-head/after-list failure observations, separate SYN detail budget, passive recycle progress. No FIQ hooks or automatic recovery. Four host fixtures ordinary+UBSan pass; target/linked review required, no hardware result yet.
+
+
+### 2026-12-14 — M62 static gate blocked / R1; fallback candidates
+
+Original M62 Verify passes but head/base literals moved from -12/-12 to -16/-16. No Upload; R1 decodes verified L32R sites, host tests both layouts+UBSan pass, linked gate pending. NONOS306 compare contains TX hang and busy-network leak fixes beyond sparse release notes; need audit vs actual Arduino305 (diverged tags, differing blob hashes). RTOS3.4 PHY/MAC/SoftAP/TX error changes relevant; isolated minimal benchmark if required, not immediate full migration. No production changes.
