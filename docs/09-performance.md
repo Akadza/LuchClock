@@ -667,3 +667,8 @@ Reviewed actual Mongoose OS b66ffe4 patch: eight pending slots, recycle progress
 ### 2026-12-14 — M61 short preflight
 
 30/30 HTTP200, median15.184 P95 29.259 max44.319ms. Pool335 attempts/23 NULL/312 success/313 recycle including initial busy. All eight held at first failure, first returns complete within31.762ms, max hold164.452ms. No list/shadow mismatch; all periodic samples freeff. TX60 SYNACK failures0. Transient exhaustion rather than demonstrated permanent leak. Startup fills cap4; reserve future SYNACK-specific detail. Proceed unchanged M61-A600 radio capture; separate SDK305 planned.
+
+
+### 2026-12-14 — M61 long baseline
+
+600/600 HTTP200 med10.330 P95 29.451 P99 721.171 max1118.870ms;10>=250ms, TX60 zero. Pool46 NULL all by55s, complete final balance and 130 all-free periodic samples, first recovery163.624ms. Long delays in two later clusters with probe/PM activity, normal ESP ETH→OUT. Early ACK class persists. No permanent leak proof, no scan causality proof. Prioritize separate SDK305 controlled comparison with matching minimal baseline, no unreviewed low-level wraps.

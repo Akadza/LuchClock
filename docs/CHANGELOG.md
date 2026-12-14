@@ -537,3 +537,8 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-14 — M61 short preflight
 
 - Подтверждены 23 временных отказа TX allocation с полным балансом возвратов, первое восстановление 8 EB за 31.762ms; 30/30 HTTP200. Диагностика прошла короткий gate; обнаружено исчерпание лимита подробностей до HTTP. Запланирован A600 без изменений, отдельный бюджет SYNACK и SDK305 comparison. Только документация.
+
+
+## 2026-12-14 — M61 long baseline
+
+- 600/600 HTTP200, 46 transient allocation refusals early, complete return balance, no persistent leak observed. Ten later long connection delays independent of observed allocation refusals; probe/PM clusters. Planned separate SDK190703/305 comparison. Docs only.
