@@ -752,3 +752,8 @@ Successful Verify after EAP guard R1. All11 original hashes verified against ups
 ### 2026-12-14 — SDK306 hardware WPA2 blocker
 
 Four successful associations but no captured M3/M4; repeated M1/M2, all16 M2 MICs validate against intended client test credential, RSN matches prior SDKs, AP EAPOL6Mbps. Actual AP PMK and higher-layer receive/validation not established. P30 not run, request Serial and local credential equality; targeted passive WPA diagnosis next. No network performance conclusion.
+
+
+### 2026-12-14 — SDK306 runtime / Auth306 diagnostic candidate
+
+Runtime version and matched configuration confirmed; association heap49120->48224->49120, no HTTP. Prepared five passive WPA-stage wrappers and independent local PMK equality check, host fixtures+UBSan passed. No secret output or security bypass; linked review pending. P30 blocked until WPA2 association completes.
