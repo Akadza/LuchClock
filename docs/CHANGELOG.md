@@ -527,3 +527,8 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-14 — M61 Verify and SDK hypothesis
 
 - M61 target build and critical linked review passed for isolated short preflight. Recorded prior SDK191122 test and upstream 3.x Wi-Fi changes; plan separate SDK305 comparison, no direct switch in M61. Only docs in Git.
+
+
+## 2026-12-14 — Mongoose OS monitor reference
+
+- Изучена оригинальная реализация b66ffe4; запланирован log-only контроль прогресса recycle после M61 preflight, отдельный SDK305 test. Без изменения прошивки, автоматического reboot или FIQ timing. Только документация.

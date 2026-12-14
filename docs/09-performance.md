@@ -657,3 +657,8 @@ New recycle wrapper and bounded per-slot lifecycle/actual free-list checks, capt
 ### 2026-12-14 — M61 linked gate / SDK alternative
 
 Verify passed, 21 wraps, RAM47992 IRAM28499/free4269 IROM262896; exact pool head/base and all 10 recycle callsites verified, old FIQ bodies identical. Short preflight only. SDK3.0.5 planned separate version-controlled minimal HTTP comparison; upstream 3.0.3 TX-hang and 3.0.4 AP leak fixes relevant but no proof of our exact descriptor problem. Prior191122 did not eliminate delays. No switch of SDK in M61.
+
+
+### 2026-12-14 — independent TX-stall monitor reference
+
+Reviewed actual Mongoose OS b66ffe4 patch: eight pending slots, recycle progress canary, configurable periodic check, default restart recovery; optional deliberate Q0 TX-start delay. Not evidence of same SDK/root cause. M61 has finer per-slot and actual list coverage; use offline progress checks first, no artificial FIQ delay or auto-reset. Next M61 short preflight then lifecycle and separate SDK305 controlled comparison.
