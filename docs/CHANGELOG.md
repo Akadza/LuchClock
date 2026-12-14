@@ -507,3 +507,8 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-14 — M60 runtime preflight
 
 - M60-AP-P passed 30 HTTP requests, exact TCP and TX60 success-path coverage confirmed, no -13. Next A600 unchanged firmware. Only documentation in Git.
+
+
+## 2026-12-14 — M60 A600
+
+- 600 HTTP successful, no SDK submit failure; long connect delays and early ACK status replicated. Recorded incomplete MAC coverage and next Windows autoconfig comparison. Only documentation in Git.

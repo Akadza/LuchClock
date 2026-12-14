@@ -637,3 +637,8 @@ Verify passed, DIO40/4M, 20 wraps; RAM46104 (+1156), IRAM28499/free4269 unchange
 ### 2026-12-14 — M60-AP-P runtime preflight
 
 30/30 HTTP200, median16.132ms p95 30.479 max31.562; connect median4.139 max22.662. Exact SYN59/Windows match all30; TX60 g/o/a/p30, all error/coverage counters0, first detail correct. No unexpected reset, heap min31072. No SDK failure reproduced. M59-P median12.375ms is separate short sample, not causal overhead evidence. Next unchanged A600 serial/TCP/radio. [Снапшоты](network-test-snapshots.md).
+
+
+### 2026-12-14 — M60-AP-A600
+
+600/600 HTTP200 median10.474 P95 27.699 P99 160.134 max1255.446ms. No TX60 errors/coverage losses (630 SYNACK P+A600), five slow paths despite accepted SDK output. 602 incoming SYN vs600 SYNACK, duplicate ESP interarrival~1.5ms. M47 lost5, strict2104/2589; early5057 n2 3.31–3.34us after observed ACK start replicated. Next same firmware controlled per-interface Windows WLAN autoconfig off/on comparison; no proved scan cause or SDK fix. [Снапшоты](network-test-snapshots.md).

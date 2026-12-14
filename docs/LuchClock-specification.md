@@ -154,3 +154,6 @@ ACE-128 и AS5600 используют общую нормализованную
 
 
 **Актуальная точка продолжения (14.12.2026, M60-AP-P):** 30/30 HTTP200, median16.132ms max31.562ms; 30/30 exact SYN59/Windows, TX60 g/o/a/p30, all errors/coverage losses0, first detail correct outPC40105d2f offsets9b/23f sameEB1. No unexpected reset; heap min31072. Ошибка -13 не воспроизведена; preflight пройден. Далее M60-AP-A600 на прежних условиях с Serial/Windows TCP/Ubuntu radio, без изменения прошивки. ESP32 исключён, №55a отложен; production без изменений. [Снапшоты](network-test-snapshots.md).
+
+
+**Актуальная точка продолжения (14.12.2026, M60-AP-A600):** 600/600 HTTP200, median10.474 P95 27.699 max1255.446ms; TX60 600/600 no errors/coverage losses, -13 не воспроизведён (630 SYNACK P+A600). 5 slow, ETH->GLUE_OUT 1.021–1.273ms, q2 start +131–707us, 4 strict radio matches (one missing); two duplicate SYN pairs ESP interarrival~1.5ms. M47 lost5, strict2104/2589; ранний 5057 replicated n2 3.31–3.34us after observed ACK start,5051 n6 9.28–13.26us. Далее контролируемый B600: та же прошивка, только per-interface WLAN autoconfig off после соединения/restore yes; проверка PM/probe and delay hypothesis, не доказанное исправление. ESP32 исключён, №55a отложен; production без изменений. [Снапшоты](network-test-snapshots.md).
