@@ -512,3 +512,8 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-14 — M60 A600
 
 - 600 HTTP successful, no SDK submit failure; long connect delays and early ACK status replicated. Recorded incomplete MAC coverage and next Windows autoconfig comparison. Only documentation in Git.
+
+
+## 2026-12-14 — M60 B600
+
+- Подтверждён один отказ type1 TX allocation (empty free-list), повторная отправка успешна; причина опустошения списка не установлена. Scan-off не подтверждён после переподключения; не считать контролируемым A/B. Только документация в Git.

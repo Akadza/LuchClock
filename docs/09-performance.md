@@ -642,3 +642,8 @@ Verify passed, DIO40/4M, 20 wraps; RAM46104 (+1156), IRAM28499/free4269 unchange
 ### 2026-12-14 — M60-AP-A600
 
 600/600 HTTP200 median10.474 P95 27.699 P99 160.134 max1255.446ms. No TX60 errors/coverage losses (630 SYNACK P+A600), five slow paths despite accepted SDK output. 602 incoming SYN vs600 SYNACK, duplicate ESP interarrival~1.5ms. M47 lost5, strict2104/2589; early5057 n2 3.31–3.34us after observed ACK start replicated. Next same firmware controlled per-interface Windows WLAN autoconfig off/on comparison; no proved scan cause or SDK fix. [Снапшоты](network-test-snapshots.md).
+
+
+### 2026-12-14 — M60 B600 allocation failure
+
+600/600 HTTP200 median12.839 P95 29.445 P99 52.049 max889.876ms. Request170 type1 alloc NULL -> output1 -> glue-13, PP not called, same SYNACK retry success524316us later. Exact linked allocation branch confirms empty free-list, not why empty. Three separate slow ingress/delivery cases. Scan-off intervention unverified after reset/reassociation; observed probe count74 equal A. No causal A/B performance conclusion. Early ACK phase replicated. Next correct scan control and descriptor lifecycle diagnosis. [Снапшоты](network-test-snapshots.md).
