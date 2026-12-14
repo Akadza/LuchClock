@@ -779,3 +779,7 @@ Observed PMK mismatches already before client association, all 24 non-null get r
 ### 2026-12-14 — SDK306 OPEN linked build
 
 Verify/export passed; 11 hashes match adaptation manifest, no custom wrappers, null passphrase at linked softAP call confirmed. Reported open association, pending Serial and P30; no HTTP performance results yet. Compare only under matched security conditions.
+
+### 2026-12-14 — SDK306 OPEN-P
+
+30/30 HTTP200, median5.887 P95 28.493 P99 63.777 max78.083ms. SYN/SYN-ACK median1.308 max1.794ms; ten curl connect >20ms correspond to ~20–23ms ACK-to-GET intervals. #20 GET-to-response54.718ms not localized. OPEN runtime confirmed; sampled heap min48960 final49584; Serial pre-RST duplicate fragments. Proceed OPEN-A600; matched OPEN control required for SDK comparison.
