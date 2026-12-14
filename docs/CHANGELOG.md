@@ -562,3 +562,8 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-14 — SDKCompare-190703-A600
 
 - Чистый SDK190703: 600/600 HTTP200, 13 задержек >=250ms, 3 >=1s, скорость AP DATA подтверждена6Mbps. Длинные задержки сохраняются без custom wraps. Следующий шаг Verify SDK305, без Upload до проверки. Только документация.
+
+
+## 2026-12-14 — SDKCompare-305 linked review
+
+- Подтверждена сборка SDK305 без custom wraps, изменены alloc/FIQ internals, сохранён пул8. Разрешён короткий аппаратный gate; адаптация диагностики требует новой проверки. Только документация.

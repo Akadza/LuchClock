@@ -692,3 +692,8 @@ Verify passed, custom wraps absent, ordinary Arduino wraps retained. RAM30124 (-
 ### 2026-12-14 — clean SDK190703 long baseline
 
 600/600 HTTP200 med6.620 P95 27.519 P99 836.947 max1480.337ms;13>=250ms,3>=1s. TCP median1.625 max1474.598ms,3 repeat SYN. Radio2061 AP DATA all6Mbps,134 Retry-bit,131 Probe Request. Long delays reproduced without custom wraps; no proof of observer-caused changes or scan causality. Internal pool/ACK status unavailable. Next SDK305 Verify/linked gate and matched tests.
+
+
+### 2026-12-14 — SDK305 clean linked gate
+
+Verify passed, RAM30796/IRAM27187/free5581/IROM256844; normal core wraps only. Changed esf_buf_alloc (497->899 bytes) and FIQ (854->911), same eight type1 slots at setup; changed allocation literal and added post-pop pointer check require fresh diagnostic review. No internal fix proven. Short isolated P30 next, runtime checks mandatory.
