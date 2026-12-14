@@ -477,3 +477,8 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-14 — M59 preflight
 
 - Подтверждены SYN stage trace и сокращение вывода; локализованы две задержки в синхронном отказе SDK output, изучен linked call path. Следом600 запросов; только документация.
+
+
+## 2026-12-14 — M59-AP-A600
+
+- Независимо проверены HTTP/Serial/Windows TCP и восемь проблемных SYNACK в радиоэфире. Зафиксированы нулевые reported trace losses, отсутствие -13 в длинном прогоне и отдельная гипотеза pre-ingress delay. Только документация; сетевое исправление не реализовано.

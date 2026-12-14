@@ -607,3 +607,8 @@ DIO restored, build passed, IRAM free4269. Raw FIQ and MAC/R49 wrapper instructi
 ### 2026-12-14 — M59 preflight
 
 30/30 HTTP, median12.375ms. All30 SYN/SYNACK sequence matches. Two delayed connections #2/#6: GLUE_OUT -13 then same SYNACK retry after500.166/509.641ms; no repeated client SYN, no retained q2 TX start near failed submit. First SYN processing <1ms. Last M47 seen2762 printed436 skipped2326 lost0; SYN59 loss0. Exact linked path identifies low_level_output/ieee80211_output_pbuf/esf_buf_alloc/ppTxPkt as targets, raw return1 maps -13, exact branch unproven. Next600 with radio and all logs. [Снапшоты](network-test-snapshots.md).
+
+
+### 2026-12-14 — M59-AP-A600
+
+600/600 HTTP median12.124 P95 29.318 P99 318.001 max983.019ms; 8 >=250ms, 0 >=1000ms. Windows TCP exact600 SYN59 groups, all GLUE_OUT0, max ETH→OUT1057us. All8 slow SYNACKs matched successful q2 MAC and radio frames; OUT→start191–3594us, PM0 before response, four probe bursts. Measured ESP path does not account for long connect delay; possible client scan/queue/PS, not proven. Last M47 loss0/printed4947/skipped17258, M58 valid2472/2472, 304 q2 ACK failures all next same Retry, 3 CTS. Rare -13 preflight separate, not reproduced. Next controlled client comparison and offline MAC/radio review, separate SDK failure tracing only as justified. [Снапшоты](network-test-snapshots.md).
