@@ -599,3 +599,7 @@ Default exploratory SoftAP runs reduced to600 sequential requests with unchanged
 ### 2026-12-14 — targeted ingress / M59
 
 Five delayed connects #158–162 have PM Null Data transitions near delayed SYNACK; three Probe Request bursts; incoming SYN-sized encrypted DATA→outgoing SYNACK-sized frame ~1–3ms. Hypothesis client scan/queue before ingress, not proof. M59 candidate logs true SYN at ETH/IP4 and SYNACK at GLUE enter/return, suppresses detailed queue0 events with separate counters, unchanged FIQ. Verify/linked check then preflight. [Снапшоты](network-test-snapshots.md).
+
+### 2026-12-14 — M59 DIO linked verification
+
+DIO restored, build passed, IRAM free4269. Raw FIQ and MAC/R49 wrapper instructions unchanged vs M58 AP; RAM literals correct. SYN59 ETH/IP4 and GLUE before/after call flow verified. Next isolated 30 HTTP with serial and Windows TCP capture, check stages and loss/skip accounting before600. No runtime results yet. [Снапшоты](network-test-snapshots.md).

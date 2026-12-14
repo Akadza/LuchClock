@@ -469,3 +469,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-14 — M59 diagnostic candidate
 
 - Выявлены PM/probe события в кластере задержек, подготовлен локальный M59 kit с TCP SYN stage trace и сокращением foreground вывода. Только документация в Git, target build pending.
+
+## 2026-12-14 — M59 DIO linked verification
+
+- Подтверждены DIO, корректные MAC/R49 смещения, RAM literals и SYN59 call flow. Следом короткий аппаратный тест; только документация.
