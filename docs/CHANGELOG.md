@@ -542,3 +542,8 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-14 — M61 long baseline
 
 - 600/600 HTTP200, 46 transient allocation refusals early, complete return balance, no persistent leak observed. Ten later long connection delays independent of observed allocation refusals; probe/PM clusters. Planned separate SDK190703/305 comparison. Docs only.
+
+
+## 2026-12-14 — SDKCompare v1 candidate
+
+- Подготовлен независимый комплект сравнения 190703/305, без прежних низкоуровневых обёрток. Host tests passed, Verify/linked review pending. Только документация в Git, production без изменений.

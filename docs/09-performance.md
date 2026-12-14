@@ -672,3 +672,8 @@ Reviewed actual Mongoose OS b66ffe4 patch: eight pending slots, recycle progress
 ### 2026-12-14 — M61 long baseline
 
 600/600 HTTP200 med10.330 P95 29.451 P99 721.171 max1118.870ms;10>=250ms, TX60 zero. Pool46 NULL all by55s, complete final balance and 130 all-free periodic samples, first recovery163.624ms. Long delays in two later clusters with probe/PM activity, normal ESP ETH→OUT. Early ACK class persists. No permanent leak proof, no scan causality proof. Prioritize separate SDK305 controlled comparison with matching minimal baseline, no unreviewed low-level wraps.
+
+
+### 2026-12-14 — SDKCompare v1 candidate
+
+Same HTTP handler and AP configuration as M61, SDK190703 vs experimental SDK305, all SDK-specific diagnostics removed. Mock tests both macros + UBSan passed; target compilation and hardware not yet tested. Matching radio rate/conditions and repeated comparison required. Stripped build cannot directly measure pool exhaustion or MAC completion phase. Prepare/backup/restore flags and export exact build metadata for linked gate.
