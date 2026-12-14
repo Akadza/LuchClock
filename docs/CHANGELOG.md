@@ -602,3 +602,8 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-14 — NONOS306 archive and matched configuration
 
 - Проверен официальный архив, выявлены существенные изменения размеров MAC/TX функций. Зафиксированы неизменные параметры контрольного теста. Требуется точная Xtensa-дизассемблировка до адаптации Arduino; установка не выполнялась. Только документация.
+
+
+## 2026-12-14 — SDKCompare306 integration candidate
+
+- Подготовлен комплект установки отдельного NONOS306 с проверками символов/хешей, сохранением прежних SDK и откатом. Host tests passed, Windows Xtensa/Verify/linked review pending. WPA2 Enterprise не поддержан в эксперименте. Только документация в Git.

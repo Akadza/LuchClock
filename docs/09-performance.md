@@ -732,3 +732,8 @@ User chose direct306 clean benchmark; postpone M62-R1. Exact Arduino SDK integra
 ### 2026-12-14 — matched NONOS306 comparison contract
 
 Upstream306 verified against tag metadata. Same API constants for fixed6Mbps/11g/no sleep. Object symbol sizes ppTxPkt373->1032, FIQ918->2345, output641->1048; all11 PHY object executable sections identical. Preserve prior Arduino3.1.2 build/AP/HTTP/client settings and verify actual RF rate; SDK adaptation and exact Xtensa audit pending. No causal performance result or production modification.
+
+
+### 2026-12-14 — SDK306 clean integration candidate
+
+Audited restart helper+0xe8 and raw object bytes, common ROM linker assignments equal, fixed-rate API present. Prepared separate SDK306 menu/libs with guarded Arduino symbol adaptation and unchanged allocated-section fingerprint requirement. WPA2 Enterprise patch not ported; personal SoftAP only. Same HTTP/AP/Arduino settings, host tests passed, Windows Xtensa/target Verify pending. Linked gate before flash.
