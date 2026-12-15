@@ -810,3 +810,8 @@ Recomputed archived HTTP metrics for 305 OPEN-P, 306 OPEN-P/A600; all counts and
 ### 2026-12-15 — NewSTA P20 observer check
 
 User confirms deliberate Windows adapter replacement; Ubuntu adapter unchanged. 20/20 HTTP200 body973 median7.687/P95 28.842/max31.671ms. Unfiltered radio still matches only 60/140 TCP records (57/60 AP→STA, 3/80 STA→AP; 2/20 SYN, 20/20 SYNACK, no complete flow). Old capture filter is not sufficient explanation. All observed AP DATA for pair 6Mbps, three observed STA DATA 54Mbps. Check monitor placement/USB and repeat short preflight before 306 A600 on new STA. Do not equate missing observed frames with network losses. Historical #45 and #52 support legacy observation and fixed6 on ESP respectively, not universal superiority of 11g.
+
+
+### 2026-12-15 — NewSTA P20 repeat: observer restored
+
+Corrected radio upload named SDKCompare-306-OPEN-A600-R2-radio.pcapng.gz is actually the 06:29 UTC 305 P20 repeat (20 flows, full TCP payload matches previous Windows P20, pasted 305-open1 Serial). 20/20 HTTP200; median20.029/max28.492ms. Radio matches 136/140 (97.1%), STA78/80 AP58/60, SYN20/20 SYNACK20/20, complete17/20; observed TCP rate STA54/AP6 Mbps. Cause of previous incomplete observation not isolated. Proceed 306 OPEN A600 R2 with same new client and current physical setup, unique filenames; repeat 305 long baseline if necessary for complete radio comparison.
