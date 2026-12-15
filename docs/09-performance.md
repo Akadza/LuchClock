@@ -805,3 +805,8 @@ Recomputed archived HTTP metrics for 305 OPEN-P, 306 OPEN-P/A600; all counts and
 ### 2026-12-15 — SDK305 OPEN-A600 (client interface changed)
 
 600/600 exit0 HTTP200 body973, median7.987/P95 29.981/P99 33.280/max347.726ms; >=250ms 2, >=1000ms 0. Both slow cases in TCP connect (#164 343.084ms, #203 256.015ms); GET-to-response 4.448/7.696ms. Serial min48000 final48192, requests600 errors0, no post-RST restart or SLOW. Compared with 306 OPEN-A600, lower observed tail but different Windows client MAC/GUID and poor radio coverage (1925/4200, 39/600 SYN, 580/600 SYNACK), so NOT a controlled SDK comparison. Missing radio SYN for both slow cases; cause unlocalized. Restore original adapter and validate bidirectional radio capture before any further A600 or low-level instrumentation. See snapshot.
+
+
+### 2026-12-15 — NewSTA P20 observer check
+
+User confirms deliberate Windows adapter replacement; Ubuntu adapter unchanged. 20/20 HTTP200 body973 median7.687/P95 28.842/max31.671ms. Unfiltered radio still matches only 60/140 TCP records (57/60 AP→STA, 3/80 STA→AP; 2/20 SYN, 20/20 SYNACK, no complete flow). Old capture filter is not sufficient explanation. All observed AP DATA for pair 6Mbps, three observed STA DATA 54Mbps. Check monitor placement/USB and repeat short preflight before 306 A600 on new STA. Do not equate missing observed frames with network losses. Historical #45 and #52 support legacy observation and fixed6 on ESP respectively, not universal superiority of 11g.
