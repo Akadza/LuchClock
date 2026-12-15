@@ -820,3 +820,7 @@ Corrected radio upload named SDKCompare-306-OPEN-A600-R2-radio.pcapng.gz is actu
 ### 2026-12-15 — SDK306 OPEN-A600-R2, new STA
 
 600/600 exit0 HTTP200 body973; median7.979/P95 29.221/P99 30.922/max348.758ms, three >=250ms, zero >=1s. With new client, close to 305 OPEN-A600 (median7.987/P99 33.280/max347.726); prior 306 large tail not reproduced. Not proof of SDK equivalence or isolated adapter causality. Serial min49056 final49584, requests600 errors0, no post-last-RST reset/SLOW. Radio 4089/4200 exact TCP matches, 507 complete flows. #165/#166 delayed observed STA SYN 342.459/267.068ms, nearby scan/PM, air SYN-to-SYNACK 1.030/1.229ms. #581 prompt observed SYN 1.457ms then 271.436ms to observed SYNACK; ACK after SYN, AP beacon/multicast continued. Internal ingress/lwIP/SDK/queue cause unknown. Next repeat clean 305 A600 with restored observer and unchanged new STA for radio localization; then narrow instrumentation, linked gate before upload. No production changes.
+
+### 2026-12-15 — post-pop guard persists in SDK306
+
+Exact clean OPEN linked exports show both SDK305 and SDK306 remove type1 EB from free-list before unsigned pbuf > 0x40000000 check, then ets_printf and return NULL without visible recycle on that branch. Eight normal TX EB remain. Static potential descriptor disappearance only; not demonstrated in valid traffic, not the same as confirmed SDK190703 transient exhaustion. M62/R1 source archives recovered; next proposed staged 305 OPEN instrumentation and linked gate.
