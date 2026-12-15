@@ -815,3 +815,8 @@ User confirms deliberate Windows adapter replacement; Ubuntu adapter unchanged. 
 ### 2026-12-15 — NewSTA P20 repeat: observer restored
 
 Corrected radio upload named SDKCompare-306-OPEN-A600-R2-radio.pcapng.gz is actually the 06:29 UTC 305 P20 repeat (20 flows, full TCP payload matches previous Windows P20, pasted 305-open1 Serial). 20/20 HTTP200; median20.029/max28.492ms. Radio matches 136/140 (97.1%), STA78/80 AP58/60, SYN20/20 SYNACK20/20, complete17/20; observed TCP rate STA54/AP6 Mbps. Cause of previous incomplete observation not isolated. Proceed 306 OPEN A600 R2 with same new client and current physical setup, unique filenames; repeat 305 long baseline if necessary for complete radio comparison.
+
+
+### 2026-12-15 — SDK306 OPEN-A600-R2, new STA
+
+600/600 exit0 HTTP200 body973; median7.979/P95 29.221/P99 30.922/max348.758ms, three >=250ms, zero >=1s. With new client, close to 305 OPEN-A600 (median7.987/P99 33.280/max347.726); prior 306 large tail not reproduced. Not proof of SDK equivalence or isolated adapter causality. Serial min49056 final49584, requests600 errors0, no post-last-RST reset/SLOW. Radio 4089/4200 exact TCP matches, 507 complete flows. #165/#166 delayed observed STA SYN 342.459/267.068ms, nearby scan/PM, air SYN-to-SYNACK 1.030/1.229ms. #581 prompt observed SYN 1.457ms then 271.436ms to observed SYNACK; ACK after SYN, AP beacon/multicast continued. Internal ingress/lwIP/SDK/queue cause unknown. Next repeat clean 305 A600 with restored observer and unchanged new STA for radio localization; then narrow instrumentation, linked gate before upload. No production changes.
