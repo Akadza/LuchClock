@@ -800,3 +800,8 @@ Verify/export passed, target NONOSDK305 only, no custom wrappers, null passphras
 ### 2026-12-14 — HANDOFF offline recheck
 
 Recomputed archived HTTP metrics for 305 OPEN-P, 306 OPEN-P/A600; all counts and linear-percentile values match previous snapshots. Re-executed capture-specific 306 A600 analyzer: matching flow/radio counts, clock alignment and selected slow SYN timing reproduced. Both clean OPEN kits pass host tests, UBSan and unsupported SDK guard locally; source diff limited to guard/build marker. Current baseline CI success (host 49292603509, firmware 49292603453). No new on-target performance measurements or exhaustive binary verification. 305 OPEN-A600 pending; compare matched open configurations only. WPA2 and internal cause of radio/TCP delays unresolved.
+
+
+### 2026-12-15 — SDK305 OPEN-A600 (client interface changed)
+
+600/600 exit0 HTTP200 body973, median7.987/P95 29.981/P99 33.280/max347.726ms; >=250ms 2, >=1000ms 0. Both slow cases in TCP connect (#164 343.084ms, #203 256.015ms); GET-to-response 4.448/7.696ms. Serial min48000 final48192, requests600 errors0, no post-RST restart or SLOW. Compared with 306 OPEN-A600, lower observed tail but different Windows client MAC/GUID and poor radio coverage (1925/4200, 39/600 SYN, 580/600 SYNACK), so NOT a controlled SDK comparison. Missing radio SYN for both slow cases; cause unlocalized. Restore original adapter and validate bidirectional radio capture before any further A600 or low-level instrumentation. See snapshot.
