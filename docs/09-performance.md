@@ -828,3 +828,7 @@ Exact clean OPEN linked exports show both SDK305 and SDK306 remove type1 EB from
 ### 2026-12-15 — M62-OPEN-R2 candidate
 
 New passive observability on 305 OPEN: shadow full interval totals/max/current, per-EB max completed hold, independent first possible removal/high-pbuf NULL evidence. Retains actual free-list checks and SYN59/TX60 correlation. Six host suites normal+UBSan pass; target/linked/runtime gates pending. Treat full intervals as observations conditional on wrapper coverage, not atomic RF timing. Instrumentation may perturb performance; compare separately.
+
+### 2026-12-15 — M62-OPEN-R2 linked preflight
+
+Verify passed, RAM37032 IRAM27219 IROM263852. Three R1 L32R sites resolve pinned head/base 3ffe9720/3ffe9740 (literal -16), exact map agrees; seven custom wraps and selected forwarding verified. P30 next; no runtime pool evidence yet. 305 for instrumentation convenience, not performance superiority over306.
