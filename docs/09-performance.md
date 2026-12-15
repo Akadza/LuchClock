@@ -824,3 +824,7 @@ Corrected radio upload named SDKCompare-306-OPEN-A600-R2-radio.pcapng.gz is actu
 ### 2026-12-15 — post-pop guard persists in SDK306
 
 Exact clean OPEN linked exports show both SDK305 and SDK306 remove type1 EB from free-list before unsigned pbuf > 0x40000000 check, then ets_printf and return NULL without visible recycle on that branch. Eight normal TX EB remain. Static potential descriptor disappearance only; not demonstrated in valid traffic, not the same as confirmed SDK190703 transient exhaustion. M62/R1 source archives recovered; next proposed staged 305 OPEN instrumentation and linked gate.
+
+### 2026-12-15 — M62-OPEN-R2 candidate
+
+New passive observability on 305 OPEN: shadow full interval totals/max/current, per-EB max completed hold, independent first possible removal/high-pbuf NULL evidence. Retains actual free-list checks and SYN59/TX60 correlation. Six host suites normal+UBSan pass; target/linked/runtime gates pending. Treat full intervals as observations conditional on wrapper coverage, not atomic RF timing. Instrumentation may perturb performance; compare separately.
