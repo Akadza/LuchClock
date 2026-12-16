@@ -750,3 +750,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-16 — M63 LOCAL R1 linked preflight
 
 - Проверены адреса пула, все14 проверок caller, фактическое вычисление expectedPC, SDK hashes и вызовы IGMP join/UDP bind. Допуск к изолированному функциональному тесту двух фаз, физических результатов ещё нет.
+
+## 2026-12-16 — M63 LOCAL regression results
+
+- Подтверждены 36/36 локальных UDP (18 multicast), DHCP DORA, ARP, восстановление HTTP после переподключения. Один curl exit45 связан по времени с STA disassociation; это не отказ TX-пула. ESP без сбросов, 0 NULL/full. Windows capture неполный, radio/serial сохранили повторную фазу. Далее универсализация/WPA2, не повторять тот же тест без необходимости.

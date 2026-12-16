@@ -880,3 +880,7 @@ M63-LOCAL-R1 adds a diagnostic IPv4 UDP receiver to unchanged R2 filter/wrapper 
 ### 2026-12-16 — M63 LOCAL linked preflight
 
 Diagnostic UDP receiver builds with verified pool/caller checks and live-base arithmetic, RAM37540 (+272 vs R2), IRAM27219 unchanged, IROM268536. Physical join, local delivery and DHCP/ARP/reconnect pending; not a performance build.
+
+### 2026-12-16 — M63 local network regression
+
+36/36 UDP received exactly (18 unicast18 multicast), including first phase2 with curl local bind exit45. DHCP DORA and ARP confirmed, two successful HTTP, no reset, 545 alloc/546 recycle incl initial1, no NULL/full, peak7,43 clean checks. Client STA disassoc reason8 shortly before failed bind, later association/DHCP success. Windows capture interrupted; radio/serial cover retry. IPv4 local delivery confirmed, root of client reconnect interruption unknown; not a new performance benchmark.
