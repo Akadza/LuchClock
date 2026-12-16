@@ -726,3 +726,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-16 — M63-OPEN-R1 target linked preflight
 
 - Проверен связанный код M63: пул, 12 проверок инструкций, оба CALL0, штатное освобождение multicast-копии и ветка локальной обработки. Допуск к изолированному runtime gate и прежнему MCAST после проверки старта. Физическое исправление ещё не подтверждено.
+
+## 2026-12-16 — M63 R2 startup-gate correction
+
+- Найдено неверное смещение в машинном коде самой проверки R1 (−26 байт); защита остановила старт. R2 вычисляет адрес от runtime base и выводит конкретную несовпавшую проверку. 7 host suites normal+UBSan passed; Verify/export mandatory. Результатов MCAST R1 нет, код SDK и основной прошивки неизменны.

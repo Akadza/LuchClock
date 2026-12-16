@@ -856,3 +856,7 @@ Single-client bench-only suppression of audited hostap_input clone output for ex
 ### 2026-12-16 — M63 linked gate
 
 Export verified: SDK305 pinned hashes, 7 wraps, pool addresses3ffe9790/3ffe97b0. M63 caller fingerprint all12 comparisons and 2 call targets pass; stock ref/free path and original group continuation retained. RAM37172 (+140), IRAM27219 unchanged, IROM265260 (+1408). Runtime/controlled MCAST pending, not production.
+
+### 2026-12-16 — M63 R1 gate blocked, R2 candidate
+
+R1 actual setup literal40201f68 contains4021bde4 rather than expected4021bdfe, causing mismatch 0x0b1c42 vs 0x0c1266. Runtime startup stopped as designed. R2 forces live base arithmetic and records first failing check, retains filter/pool unchanged. Host regression and all seven suites pass normal+UBSan; target link/runtime pending. No mitigation measurements yet.
