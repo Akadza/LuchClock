@@ -872,3 +872,7 @@ Same 36-trial 0/4/8 workload: 36/36 HTTP200; group8 first SYNACK failures12/12 -
 ### 2026-12-16 — M63 A1200 sustained regression
 
 1200/1200 HTTP200, median12.758 P95 29.907 P99 33.216 max245.327ms; last600 max38.754. 4118 alloc success/4119 recycle incl initial1, no NULL/full, peak5, final freeff,257 clean checks, sampled heap41408..41768 final41768. M63 suppressions188, no reset during workload. All1200 first SYNACK successful. Residual #169/#170 245/242ms correspond to first observed STA SYN ~232ms after Windows, PM/probe clusters, ESP ETH->GLUE_OUT631/821us; not TX pool failures. Bench regression passed, not universal fix or production validation.
+
+### 2026-12-16 — local network regression preparation
+
+M63-LOCAL-R1 adds a diagnostic IPv4 UDP receiver to unchanged R2 filter/wrapper headers; not a performance build. Seven existing host suites pass normal+UBSan. Pending Verify, local multicast join/delivery and DHCP/ARP/reconnect tests. No new measured latency or physical pass.

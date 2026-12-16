@@ -742,3 +742,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-16 — M63-OPEN-R2 A1200
 
 - Длительный тест 1200/1200 HTTP200, 0 NULL, 0 full, peak5, 257 согласованных проверок, heap восстановился, без сбросов. Две остаточные задержки связаны по времени с поздним появлением SYN в эфире на фоне PM/probe клиента, не с отказом пула. Далее локальная доставка multicast и регрессия сетевых функций; production unchanged.
+
+## 2026-12-16 — M63-LOCAL-R1 diagnostic regression kit
+
+- Подготовлен отдельный UDP-приёмник для проверки локальной IPv4 multicast-доставки до/после переподключения; фильтр и SDK неизменны, 7 прежних host suites normal+UBSan passed. Verify/export before Upload, физический результат ещё не получен.
