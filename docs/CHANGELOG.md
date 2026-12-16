@@ -730,3 +730,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-16 — M63 R2 startup-gate correction
 
 - Найдено неверное смещение в машинном коде самой проверки R1 (−26 байт); защита остановила старт. R2 вычисляет адрес от runtime base и выводит конкретную несовпавшую проверку. 7 host suites normal+UBSan passed; Verify/export mandatory. Результатов MCAST R1 нет, код SDK и основной прошивки неизменны.
+
+## 2026-12-16 — M63 R2 linked preflight
+
+- Подтверждено исправление вычисления адреса проверки R1 в связанном коде R2; все14 проверок, пул и SDK hashes совпадают. Допуск к изолированному runtime gate, затем MCAST. Физических результатов ещё нет.
