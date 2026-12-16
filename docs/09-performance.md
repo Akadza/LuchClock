@@ -919,3 +919,8 @@ New passive per-generation EB trace, completed age>=50ms or observed active buff
 ### 2026-12-16 — M65 linked preflight
 
 Verify passed RAM40172 (+2888 vs M64) IRAM27219 unchanged IROM268316; export guard repaired for exact Arduino #line copy equivalence (all11 hashes reproduced). Linked pool/clone/queue/beacon symbols and accesses, 1000us loop sample and task guards checked. Targeted static pass, motor-off START runtime pending. No new measured performance.
+
+
+### 2026-12-16 — M65 START result
+
+20 complete per-generation records all broadcast ARP/UDP, 66.273..198.334ms, all observed buffered; max span195.977ms (98.8% of age). PP begins78..236us, rc0, recycle ppProcTxDone. 0 pool NULL/full, peak7, one HTTP15.629ms, no reset, 27 clean complete COV. Approx17 output length/time matches and16 authenticated incoming broadcast candidates; TKIP payload unknown. Client autoassociation before marker and no verified disconnect phase. Mechanism confirmed, not exact ACK or all latency causes; next favor STA isolated reference, optional broadcast stress only for research. SDK305 only.
