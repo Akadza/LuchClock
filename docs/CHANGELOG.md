@@ -746,3 +746,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-16 — M63-LOCAL-R1 diagnostic regression kit
 
 - Подготовлен отдельный UDP-приёмник для проверки локальной IPv4 multicast-доставки до/после переподключения; фильтр и SDK неизменны, 7 прежних host suites normal+UBSan passed. Verify/export before Upload, физический результат ещё не получен.
+
+## 2026-12-16 — M63 LOCAL R1 linked preflight
+
+- Проверены адреса пула, все14 проверок caller, фактическое вычисление expectedPC, SDK hashes и вызовы IGMP join/UDP bind. Допуск к изолированному функциональному тесту двух фаз, физических результатов ещё нет.

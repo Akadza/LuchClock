@@ -876,3 +876,7 @@ Same 36-trial 0/4/8 workload: 36/36 HTTP200; group8 first SYNACK failures12/12 -
 ### 2026-12-16 — local network regression preparation
 
 M63-LOCAL-R1 adds a diagnostic IPv4 UDP receiver to unchanged R2 filter/wrapper headers; not a performance build. Seven existing host suites pass normal+UBSan. Pending Verify, local multicast join/delivery and DHCP/ARP/reconnect tests. No new measured latency or physical pass.
+
+### 2026-12-16 — M63 LOCAL linked preflight
+
+Diagnostic UDP receiver builds with verified pool/caller checks and live-base arithmetic, RAM37540 (+272 vs R2), IRAM27219 unchanged, IROM268536. Physical join, local delivery and DHCP/ARP/reconnect pending; not a performance build.
