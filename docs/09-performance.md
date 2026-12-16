@@ -888,3 +888,7 @@ Diagnostic UDP receiver builds with verified pool/caller checks and live-base ar
 ### 2026-12-16 — M64 candidate
 
 Generalize M63 classifier to any nonzero individual source MAC within immutable single-client AP-only WPA2 bench configuration. Exact clone/pbuf/context checks, HTTP and instrumentation retained. Host alternate-source regression red/green, seven suites normal+UBSan pass. Target build, WPA2, alternate physical client and performance validation pending.
+
+### 2026-12-16 — M64 WPA linked gate
+
+All14 fingerprint checks and runtime address arithmetic verified, pool head3ffe9800/base3ffe9820, WPA2 auth3/max1 readback and generalized source MAC checks present in linked code. RAM37284 (+16 vs M63 R2), IRAM27219 and IROM265500 unchanged. Physical WPA2 MCAST pending, no new measured latency.

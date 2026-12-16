@@ -758,3 +758,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-16 — M64-WPA-R1 candidate
 
 - WLAN log confirmed driver disconnect in LOCAL retry; no change to valid local delivery result. Prepared single-client WPA2 SDK305 candidate without fixed STA MAC, all prior protection checks retained. Seven host suites normal+UBSan passed; Verify/export mandatory, no physical result yet.
+
+## 2026-12-16 — M64 WPA R1 linked preflight
+
+- Проверены адреса пула, 14 проверок caller, live-base arithmetic, SDK hashes, WPA2/max1 gate и отсутствие фиксированного MAC в linked classifier. Допуск к изолированному WPA2 MCAST с захватом EAPOL. Физических результатов ещё нет.
