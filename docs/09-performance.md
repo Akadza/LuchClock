@@ -836,3 +836,7 @@ Verify passed, RAM37032 IRAM27219 IROM263852. Three R1 L32R sites resolve pinned
 ### 2026-12-16 — M62-OPEN-R2 P30
 
 SDK305 OPEN confirmed transient empty TX list (9 NULL, all empty classification), request8 SYNACK GLUE -13 with alloc NULL and no PP submission; retry succeeded 535.812ms later, HTTP544.863ms. Six observed full intervals total421.940ms max134.431ms, max completed EB hold206.700ms. 333 successful alloc+initial busy1=334 recycle, freeff at end, no observed highpb/removed, 30 consistency checks clean. 30/30 HTTP200. No proof of permanent leak or cause of long holds. Next instrumented A600 with radio.
+
+### 2026-12-16 — M62-OPEN-R2 A600
+
+600/600 HTTP200, P99 33.804ms max517.914ms; 32 empty NULL, 10 full intervals total1319.144ms max197.843ms, max hold203.800ms, all EB returned, 170 clean checks. #394 direct GLUE -13 alloc NULL, retry508.878ms. Eight incoming IGMPv3/MLDv2 reports at -140..-114ms match eight busy slot allocation times and byte-identical AP multicast relay at +15..19ms after DTIM count0. DTIM period2, beacon100TU. Strong new multicast relay/DTIM hypothesis; per-EB frame identity and causality not yet proven. Prioritize targeted bounded stimulus or per-EB tracing, not repeated baseline A600.
