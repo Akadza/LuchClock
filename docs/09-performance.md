@@ -840,3 +840,7 @@ SDK305 OPEN confirmed transient empty TX list (9 NULL, all empty classification)
 ### 2026-12-16 — M62-OPEN-R2 A600
 
 600/600 HTTP200, P99 33.804ms max517.914ms; 32 empty NULL, 10 full intervals total1319.144ms max197.843ms, max hold203.800ms, all EB returned, 170 clean checks. #394 direct GLUE -13 alloc NULL, retry508.878ms. Eight incoming IGMPv3/MLDv2 reports at -140..-114ms match eight busy slot allocation times and byte-identical AP multicast relay at +15..19ms after DTIM count0. DTIM period2, beacon100TU. Strong new multicast relay/DTIM hypothesis; per-EB frame identity and causality not yet proven. Prioritize targeted bounded stimulus or per-EB tracing, not repeated baseline A600.
+
+### 2026-12-16 — targeted buffered EB path review
+
+Linked 305 ppMapTxQueue return2 feeds ppTxPkt ten-pointer buffered ring; HdlAllBuffedEb processes ring and is called by beacon TX callback, supporting but not proving multicast/DTIM hypothesis for #394. Next bounded 36-trial 0/4/8 tagged UDP multicast vs HTTP-only comparison on existing instrumentation. Exact per-EB attribution still missing; generic UDP nonrelay is inconclusive. No new physical test results.
