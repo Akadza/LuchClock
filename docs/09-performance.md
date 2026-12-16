@@ -900,3 +900,7 @@ All14 fingerprint checks and runtime address arithmetic verified, pool head3ffe9
 ### 2026-12-16 — M64 alternate STA
 
 36/36 HTTP200, group8 median13.1035 max32.329ms, all NULL/full0, peak5,364 success/365 recycle incl initial1,69 complete COV checks clean, freeff. 36 first SYNACK successful. New physical STA503EAA4A8546 with verified WPA2 handshake,137/144 exact tagged STA air matches, no observed AP frames to target multicast MAC. Group TKIP not decoded, previous session excluded. Next sustained WPA2 A1200; no firmware change.
+
+### 2026-12-16 — M64 WPA2 A1200
+
+1200/1200 HTTP200, median12.941 P95 29.816 P99 36.125 max255.538ms. 4200 successful alloc/4201 recycle incl initial1,0 NULL/full,peak5,257 complete COV clean, freeff, heap39864..40136 final40136, no workload reset. All1200 first SYNACK successful. #161 slow control request first observed radio SYN +245.240ms with STA probes, ESP876us, not pool failure. WPA2 handshake MIC verified,12907 authenticated CCMP frames,7907/8400 TCP keys matched. SDK305/M64 is validated single-client AP-only bench reference; SDK306 migration deferred as recommendation in light of planned ESP32-S3 Zero. Other modes and integration pending.

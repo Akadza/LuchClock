@@ -770,3 +770,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-16 — M64 WPA2 alternate physical STA
 
 - Другой физический адаптер MAC503EAA4A8546: 36/36 HTTP,0 NULL/full/SYNACK failures, peak5, max32.329ms, WPA2 handshake verified. Универсализация подтверждена на двух физических клиентах по одному за раз. Далее длительная WPA2 регрессия, затем локальная доставка и SDK306 review.
+
+## 2026-12-16 — M64 WPA2 sustained A1200
+
+- 1200/1200 HTTP, 0 NULL/full, peak5, 257 clean checks, heap restored, no reset. One 255.538ms request associated with late observed STA SYN/probes, not pool failure. Recommend preserving SDK305/M64 reference and deprioritizing SDK306 in view of planned ESP32-S3 migration. Production and source unchanged.
