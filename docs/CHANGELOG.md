@@ -774,3 +774,8 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-16 — M64 WPA2 sustained A1200
 
 - 1200/1200 HTTP, 0 NULL/full, peak5, 257 clean checks, heap restored, no reset. One 255.538ms request associated with late observed STA SYN/probes, not pool failure. Recommend preserving SDK305/M64 reference and deprioritizing SDK306 in view of planned ESP32-S3 migration. Production and source unchanged.
+
+
+## 2026-12-16 — M64 residual EB offline review
+
+- Сверены оригинальные SDK305 библиотеки с linked export, выявлена несовместимость старой Ghidra декомпиляции по размерам ряда функций. Максимум удержания EB около200ms уже до первого HTTP в M64 ALT/A1200; накопительные максимумы не доказывают повторяемость. Подтверждены имена состояний очереди из DWARF, два beacon-счётчика и прямой requeue в реальный ppTxPkt. Радиозахват заголовков поддерживает гипотезу отложенного broadcast, без идентификации EB. По решению пользователя SDK306 исключён; дальше отдельная startup/reconnect диагностика SDK305. Только документация.
