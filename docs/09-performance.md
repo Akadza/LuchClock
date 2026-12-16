@@ -844,3 +844,7 @@ SDK305 OPEN confirmed transient empty TX list (9 NULL, all empty classification)
 ### 2026-12-16 — targeted buffered EB path review
 
 Linked 305 ppMapTxQueue return2 feeds ppTxPkt ten-pointer buffered ring; HdlAllBuffedEb processes ring and is called by beacon TX callback, supporting but not proving multicast/DTIM hypothesis for #394. Next bounded 36-trial 0/4/8 tagged UDP multicast vs HTTP-only comparison on existing instrumentation. Exact per-EB attribution still missing; generic UDP nonrelay is inconclusive. No new physical test results.
+
+### 2026-12-16 — controlled MCAST threshold
+
+36/36 HTTP200; 0/4/8 datagrams yield median11.414/11.450/401.535ms and SYNACK allocation refusal0/0/12 of12 each. All group8 first sends fail before PP, retry254.394–514.944ms. Pool778 attempts,29 NULL, full periods20 max203.782ms, max hold207.086ms, final freeff,95 checks clean. 139 tagged AP multicast relays of144 Windows sends, 127 exact paired air IP datagrams; group8 relays after SYN before successful SYNACK and near both DTIM0 and1 beacons. Causal stimulus reproduced, no permanent descriptor loss or exact ring identity proof. Candidate next: narrow hostap_input clone forwarding suppression for single-client AP after ownership/local input audit, not generic multicast filtering.
