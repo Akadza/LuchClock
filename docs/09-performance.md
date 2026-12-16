@@ -884,3 +884,7 @@ Diagnostic UDP receiver builds with verified pool/caller checks and live-base ar
 ### 2026-12-16 — M63 local network regression
 
 36/36 UDP received exactly (18 unicast18 multicast), including first phase2 with curl local bind exit45. DHCP DORA and ARP confirmed, two successful HTTP, no reset, 545 alloc/546 recycle incl initial1, no NULL/full, peak7,43 clean checks. Client STA disassoc reason8 shortly before failed bind, later association/DHCP success. Windows capture interrupted; radio/serial cover retry. IPv4 local delivery confirmed, root of client reconnect interruption unknown; not a new performance benchmark.
+
+### 2026-12-16 — M64 candidate
+
+Generalize M63 classifier to any nonzero individual source MAC within immutable single-client AP-only WPA2 bench configuration. Exact clone/pbuf/context checks, HTTP and instrumentation retained. Host alternate-source regression red/green, seven suites normal+UBSan pass. Target build, WPA2, alternate physical client and performance validation pending.
