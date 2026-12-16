@@ -864,3 +864,7 @@ R1 actual setup literal40201f68 contains4021bde4 rather than expected4021bdfe, c
 ### 2026-12-16 — M63 R2 linked gate
 
 Actual checker loads unmodified hostap base and computes offsets at runtime; expectedPC4021bef6 correct, 14 checks match. Pool head3ffe97f0/base3ffe9810. RAM37268 IRAM27219 IROM265500. R1 address defect corrected in linked export; physical startup and MCAST pending.
+
+### 2026-12-16 — M63 controlled mitigation result
+
+Same 36-trial 0/4/8 workload: 36/36 HTTP200; group8 first SYNACK failures12/12 ->0/12, median401.535->12.6375ms, max530.033->29.205ms. All NULL29->0, full periods20->0, peak8->7, final freeff,64 checks clean. M63 v4/v6=200/66 suppressions incl ambient, pass16; all144 tagged STA air packets match Windows and no tagged AP relay observed. Max completed EB hold198.565ms persists, general latency not eliminated. Local multicast/DHCP/reconnect and longer natural traffic validation pending. Bench-only OPEN exact STA.
