@@ -718,3 +718,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-16 — M62-OPEN-R2-MCAST controlled reproduction
 
 - Контролируемый multicast-тест 0/4/8: 12 из12 отказов SYN-ACK только в группе8, все HTTP успешны после повторной отправки. Радиозахват подтверждает отложенную ретрансляцию multicast после маяков с обоими DTIM count. Сохранены метрики пула и связь с TCP, найден кандидат для точечного устранения ретрансляции в одноклиентском AP. Исправление ещё не реализовано, основная прошивка неизменна.
+
+## 2026-12-16 — M63-OPEN-R1 experimental candidate
+
+- Подготовлен точечный фильтр отдельной multicast-копии в одноклиентском SoftAP, с использованием штатного cleanup и проверкой точного caller/layout. Сохранены семь wraps и диагностика пула. 7 host suites normal+UBSan пройдены. Verify и linked review до Upload, затем прежний MCAST. SDK и основная прошивка неизменны.

@@ -848,3 +848,7 @@ Linked 305 ppMapTxQueue return2 feeds ppTxPkt ten-pointer buffered ring; HdlAllB
 ### 2026-12-16 — controlled MCAST threshold
 
 36/36 HTTP200; 0/4/8 datagrams yield median11.414/11.450/401.535ms and SYNACK allocation refusal0/0/12 of12 each. All group8 first sends fail before PP, retry254.394–514.944ms. Pool778 attempts,29 NULL, full periods20 max203.782ms, max hold207.086ms, final freeff,95 checks clean. 139 tagged AP multicast relays of144 Windows sends, 127 exact paired air IP datagrams; group8 relays after SYN before successful SYNACK and near both DTIM0 and1 beacons. Causal stimulus reproduced, no permanent descriptor loss or exact ring identity proof. Candidate next: narrow hostap_input clone forwarding suppression for single-client AP after ownership/local input audit, not generic multicast filtering.
+
+### 2026-12-16 — M63-OPEN-R1 mitigation candidate
+
+Single-client bench-only suppression of audited hostap_input clone output for exact current STA IPv4/IPv6 multicast. Return stock rc1 before SDK allocation; original caller restores clone reference and frees copy, original input path remains. Strict runtime caller fingerprint, layout/context checks, fail-open unknown candidates. Existing pool trace retained. Seven host suites normal+UBSan passed; target compilation, linked audit and controlled MCAST before/after pending. No claim of actual mitigation yet.
