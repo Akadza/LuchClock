@@ -762,3 +762,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-16 — M64 WPA R1 linked preflight
 
 - Проверены адреса пула, 14 проверок caller, live-base arithmetic, SDK hashes, WPA2/max1 gate и отсутствие фиксированного MAC в linked classifier. Допуск к изолированному WPA2 MCAST с захватом EAPOL. Физических результатов ещё нет.
+
+## 2026-12-16 — M64 WPA2 controlled test
+
+- Подтверждена работоспособность исправления при WPA2 SDK305: 36/36 HTTP, 0 NULL/full/SYNACK failures, peak6. Радиозахват WPA2 проверен с расшифровкой CCMP; TKIP group payload не декодирован, целевых multicast MAC от AP не обнаружено. Один медленный контрольный запрос связан с поздним наблюдаемым SYN клиента, не с пулом. Далее другой физический STA, прошивка неизменна.

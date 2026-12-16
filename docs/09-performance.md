@@ -892,3 +892,7 @@ Generalize M63 classifier to any nonzero individual source MAC within immutable 
 ### 2026-12-16 — M64 WPA linked gate
 
 All14 fingerprint checks and runtime address arithmetic verified, pool head3ffe9800/base3ffe9820, WPA2 auth3/max1 readback and generalized source MAC checks present in linked code. RAM37284 (+16 vs M63 R2), IRAM27219 and IROM265500 unchanged. Physical WPA2 MCAST pending, no new measured latency.
+
+### 2026-12-16 — M64 WPA2 MCAST
+
+36/36 HTTP200; group8 median19.908/max29.782ms, no first SYNACK failure, all NULL/full0, peak6,520 success/521 recycle incl initial1,69 checks clean, freeff. WPA2 M1–M4 verified,139/144 tagged STA exact IP matches, no observed AP data to target group MAC; TKIP group payload not decrypted. Residual control #22 286.902ms, first observed air SYN +276.229ms with PM/probes, ESP972us, not pool failure. Alternate physical STA and WPA2 local regression pending.
