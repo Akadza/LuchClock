@@ -766,3 +766,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-16 — M64 WPA2 controlled test
 
 - Подтверждена работоспособность исправления при WPA2 SDK305: 36/36 HTTP, 0 NULL/full/SYNACK failures, peak6. Радиозахват WPA2 проверен с расшифровкой CCMP; TKIP group payload не декодирован, целевых multicast MAC от AP не обнаружено. Один медленный контрольный запрос связан с поздним наблюдаемым SYN клиента, не с пулом. Далее другой физический STA, прошивка неизменна.
+
+## 2026-12-16 — M64 WPA2 alternate physical STA
+
+- Другой физический адаптер MAC503EAA4A8546: 36/36 HTTP,0 NULL/full/SYNACK failures, peak5, max32.329ms, WPA2 handshake verified. Универсализация подтверждена на двух физических клиентах по одному за раз. Далее длительная WPA2 регрессия, затем локальная доставка и SDK306 review.
