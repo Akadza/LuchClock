@@ -909,3 +909,8 @@ All14 fingerprint checks and runtime address arithmetic verified, pool head3ffe9
 ### 2026-12-16 — M64 residual age offline recheck
 
 A1200 cumulative max200.319ms already at5s with zero HTTP; per-slot maxima unchanged after40s (23 requests), ALT195.667ms at5s zero HTTP, unchanged after10s. Cannot infer recurring 200ms holds under workload. Current SDK305 DWARF and linked code confirm PP_QUEUE_BUFFED path and beacon callback count>=2 drain, direct real ppTxPkt requeue bypasses wrap. Header-only radio observations support buffered broadcast but no per-EB proof. Investigate startup/reconnect with bounded metadata; keep M64 reference, no SDK306 work per user, no production changes.
+
+
+### 2026-12-16 — M65 startup diagnostic candidate
+
+New passive per-generation EB trace, completed age>=50ms or observed active buffered ring membership, 1ms minimum sample interval, fixed 32-event journal; existing M64 correction preserved. Host9 suites normal+UBSan pass. No target build/measurements yet. Verify/export linked gate first, then no-load startup/reconnect; no SDK306/production changes.
