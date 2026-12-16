@@ -832,3 +832,7 @@ New passive observability on 305 OPEN: shadow full interval totals/max/current, 
 ### 2026-12-15 — M62-OPEN-R2 linked preflight
 
 Verify passed, RAM37032 IRAM27219 IROM263852. Three R1 L32R sites resolve pinned head/base 3ffe9720/3ffe9740 (literal -16), exact map agrees; seven custom wraps and selected forwarding verified. P30 next; no runtime pool evidence yet. 305 for instrumentation convenience, not performance superiority over306.
+
+### 2026-12-16 — M62-OPEN-R2 P30
+
+SDK305 OPEN confirmed transient empty TX list (9 NULL, all empty classification), request8 SYNACK GLUE -13 with alloc NULL and no PP submission; retry succeeded 535.812ms later, HTTP544.863ms. Six observed full intervals total421.940ms max134.431ms, max completed EB hold206.700ms. 333 successful alloc+initial busy1=334 recycle, freeff at end, no observed highpb/removed, 30 consistency checks clean. 30/30 HTTP200. No proof of permanent leak or cause of long holds. Next instrumented A600 with radio.
