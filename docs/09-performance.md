@@ -914,3 +914,8 @@ A1200 cumulative max200.319ms already at5s with zero HTTP; per-slot maxima uncha
 ### 2026-12-16 — M65 startup diagnostic candidate
 
 New passive per-generation EB trace, completed age>=50ms or observed active buffered ring membership, 1ms minimum sample interval, fixed 32-event journal; existing M64 correction preserved. Host9 suites normal+UBSan pass. No target build/measurements yet. Verify/export linked gate first, then no-load startup/reconnect; no SDK306/production changes.
+
+
+### 2026-12-16 — M65 linked preflight
+
+Verify passed RAM40172 (+2888 vs M64) IRAM27219 unchanged IROM268316; export guard repaired for exact Arduino #line copy equivalence (all11 hashes reproduced). Linked pool/clone/queue/beacon symbols and accesses, 1000us loop sample and task guards checked. Targeted static pass, motor-off START runtime pending. No new measured performance.
