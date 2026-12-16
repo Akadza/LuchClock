@@ -852,3 +852,7 @@ Linked 305 ppMapTxQueue return2 feeds ppTxPkt ten-pointer buffered ring; HdlAllB
 ### 2026-12-16 — M63-OPEN-R1 mitigation candidate
 
 Single-client bench-only suppression of audited hostap_input clone output for exact current STA IPv4/IPv6 multicast. Return stock rc1 before SDK allocation; original caller restores clone reference and frees copy, original input path remains. Strict runtime caller fingerprint, layout/context checks, fail-open unknown candidates. Existing pool trace retained. Seven host suites normal+UBSan passed; target compilation, linked audit and controlled MCAST before/after pending. No claim of actual mitigation yet.
+
+### 2026-12-16 — M63 linked gate
+
+Export verified: SDK305 pinned hashes, 7 wraps, pool addresses3ffe9790/3ffe97b0. M63 caller fingerprint all12 comparisons and 2 call targets pass; stock ref/free path and original group continuation retained. RAM37172 (+140), IRAM27219 unchanged, IROM265260 (+1408). Runtime/controlled MCAST pending, not production.

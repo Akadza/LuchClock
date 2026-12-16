@@ -722,3 +722,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-16 — M63-OPEN-R1 experimental candidate
 
 - Подготовлен точечный фильтр отдельной multicast-копии в одноклиентском SoftAP, с использованием штатного cleanup и проверкой точного caller/layout. Сохранены семь wraps и диагностика пула. 7 host suites normal+UBSan пройдены. Verify и linked review до Upload, затем прежний MCAST. SDK и основная прошивка неизменны.
+
+## 2026-12-16 — M63-OPEN-R1 target linked preflight
+
+- Проверен связанный код M63: пул, 12 проверок инструкций, оба CALL0, штатное освобождение multicast-копии и ветка локальной обработки. Допуск к изолированному runtime gate и прежнему MCAST после проверки старта. Физическое исправление ещё не подтверждено.
