@@ -1043,3 +1043,31 @@ Windows239 frames UTC13:24:42.770..13:26:48.607, exact expected interface, 7 TCP
 ## 2026-12-17 — M65-WPA-R1-A1200: residual TCP delays remain
 
 1200/1200 HTTP200, 973B, exit0; total min10.927 median13.573 P95 30.617 P99 39.448 max1027.500ms (linear percentile). #168 connect212.694 total218.193ms, Windows port56528 ISN e071ac84 SYN->SYNACK190.027ms, SDK ETH182067248us->GLUE_OUT182068400us rc0 (1152us). #756 connect1011.361 total1027.500ms, port54289 ISN e284826d, Windows SYN retransmission1007.776ms, SYNACK1010.948ms after first SYN; both SYNs reach SDK ETH793389293/794397094us, GLUE_OUT793390381/794398139us rc0 (1088/1045us). Thus first SYN reached ESP and output accepted; delivery of first SYNACK not established. Radio matching/decryption still pending, do not claim MAC loss or client fault. One startup alloc failure at0x11fffd us (1179645us), pre=0 cls1, full749us, peak8; no later failures, no SYN GLUE errors. Final a=r=0xf95, freeff, 252 complete COV records all clean, requests1200, heap37248, M65 s1126164 inv0 unk79 done3988 bad0 drop0 print14 err0 gap37050us q5 other0. Fourteen LIFE/PP/Q triplets all broadcast, max191066us; startup failure overlaps four known buffered generations, fifth queue entry not attributed. Prior-session prefix excluded at last M65Wpa-SoftAP v1. ZIP CRC OK SHA256 a5ff16970c35784479977bda6ffd2fef8ba69af7fd6c2a7d34902e85c3a152be; radio gzip SHA256 ea759e71c8095c234323b9cdcfd267d22cd81055cbc9d250450e24709d5db638; PCAPNG block lengths/footer validated 9249 Windows and37287 radio EPBs. P30 earlier reported30/30 max66.773ms, no alloc failures; full radio correlation pending. Next: offline radio CCMP correlation of #168/#756, linked SDK305 ppTxPkt/queue/MAC completion audit; no repeat A1200 until concrete hypothesis, no SDK306 or production changes. Handoff to new chat.
+
+<a id="m65-air-20261217"></a>
+## 2026-12-17 — M65-WPA-R1-A1200 radio closure and open questions
+
+Supersedes pending radio task. Frame numbers are 1-based within each original capture. Relative radio times use radiotap TSFT in µs. No station identifiers, secrets or capture files included.
+
+### #756 — first response transmitted
+
+| Radio | Δ µs | Observation |
+|---|---:|---|
+| 23900 / 23901 | 0 / 55 | First SYN, IP ID 56812, then ACK to STA |
+| 23902 / 23903 | 1833 / 2007 | SYN-ACK ID 2561, seq802.11 2565, CCMP PN 2564, then ACK to AP |
+| 23904–23913 | 65236–986689 | Ten consecutive beacons, DTIM alternates 0/1, empty TIM bitmap |
+| 23914 / 23915 | 1007841 / 1007896 | Second SYN ID 56813, then ACK to STA |
+| 23916 / 23917 | 1009468 / 1009642 | SYN-ACK ID 2562, seq802.11 2566, PN 2565, then ACK to AP |
+| 23918 | 1012372 | First observed TCP ACK, already marked Retry |
+
+Both AP responses at 6 Mb/s, Retry=0, PM=0. Identical TCP bytes including SEQ 0x24792, ACK 0xe284826e and options. Both IP and TCP ones-complement sums verify (0xffff including checksum). No observed retry of 23902, no observed TCP ACK before second SYN. Consecutive data sequence and PN across responses. 23903 and 23917 have AP receiver address, TSFT +174 µs and monitor signal −32/−31 dBm consistent with station. Across 1197 captured SYN-ACK transmissions, 1177 immediately followed by ACK to AP, 485 at +173 and 692 at +174 µs. Strong attribution, control ACK has no transmitter address or TCP identity. MAC ACK alone cannot establish successful client decryption, driver indication or TCP acceptance.
+
+Windows 5956/5957 SYN, 5958 byte-identical IPv4 datagram to 23916, 5959 ACK. Of 1167 distinct radio SYN-ACK datagrams, only 23902 absent from Windows. Windows has 1200 SYN-ACKs, 34 unseen by monitor. ISB ifdrop=0 in both files, Windows ifrecv 9280 vs 9249 EPBs. Capture completeness remains unproven. A capture omission alone would still leave the repeated SYN unexplained. Serial ETH→GLUE_OUT 1088/1045 µs, both rc0. No evidence of delayed ESP output here.
+
+### #168 — station activity around pre-air delay
+
+Windows 1413→1414 190.0276 ms. Relative to first observed SYN 6084, station Null PM=1 at 6046 (−363.679 ms), ACK 6047. Estimated Windows SYN near −185 ms within this interval. Nine observed station probes 6056–6078 (−14.224 to −2.600 ms), Null PM=0 6079/6082, ACK 6083. SYN retry 6089 (+1420 µs, same sequence and PN), ACK 6090, SYN-ACK 6091 (+3133 µs), ACK 6092 (+3307 µs). Local ETH fit favors 6089 as accepted SYN. Serial processing 1152 µs. TCP ACK 6093 plus retries through 6096. HTTP data 6098 (+27.147 ms), Windows 1415→1416 adds 22.439 ms before request. PM signaling and probing support a scan hypothesis. Channel departure, trigger, and precise host queue are unknown.
+
+### Next decision
+
+Look for existing time-aligned client traces (05:27:06 and 05:37:18 UTC, Dec 17). WLAN scan/PM events for #168, component-level RX/drop evidence for ID 2561 vs 2562 for #756. No ETL/EVTX found in supplied material. If unavailable, first validate client trace visibility with a few ordinary connections. A short controlled scan can test #168 independently. For #756 use bounded rolling capture on recurrence. No blind A1200, firmware edits or additional SDK probes.
