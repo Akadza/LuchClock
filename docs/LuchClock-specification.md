@@ -332,3 +332,7 @@ Single-client SoftAP multicast clone suppression remains active. M65 recorded on
 ## 2026-12-17 — M65 attribution limit
 
 A1200 had eight busy descriptors. Three tracked broadcasts were seen queued before failure, the fourth was first seen after recovery began. Do not equate queue peak five with instantaneous failure occupancy. The startup TSFT discontinuity prevents use of the later HTTP clock model for early ICMP attribution.
+
+## 2026-12-17 — M66 diagnostic preparation
+
+Continue isolated SDK305 experiment. M66 portable core and host tests staged; M65 adapter untouched pending archive workspace access. No change to network behavior or main firmware.

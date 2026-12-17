@@ -1100,3 +1100,7 @@ Reference t=0 at POOL61FAIL. All times µs. Matched initial slot generation by a
 Four broadcast lifetimes overlap t=0. Only three of these have prior positive queue observations. First observation of slot 3 is 143 µs after first return. Entry time and exact occupancy at failure unknown. Slot 7 returned first in the later cluster, compatible with frame 371, no identity proof.
 
 Radio TSFT reverses from 105427 at 347 to 2838 at 348. Split time domains before fitting, do not project HTTP offsets back onto 328/331/338. DNS quotes establish response identity only. Distinguish frame sizes from payload decoding. M66 should record failed output metadata and live slot metadata at allocation with generation, preserving unknowns. No buffer resize or additional protocol suppression justified.
+
+## 2026-12-17 — M66 header and failure journal candidate
+
+Portable core added under experiments/m66, host test tests/m66_trace_core_test.cpp. Prefix parser supplies validated field-presence masks for Ethernet, ARP, IPv4/IPv6, TCP/UDP ports, TCP flags, ICMP and quoted IPv4 IDs/ports. Metadata is never read directly from SDK by this module. Journal retains two allocation-failure snapshots and saturating omission count. Match active metadata using both slot generation and allocation timestamp. Initial busy/unmatched slots and queue without verified same-event snapshot stay unknown. No firmware integration, compile/upload or live result yet. See candidate README for exact integration constraints.

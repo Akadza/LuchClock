@@ -983,3 +983,7 @@ function auditM65(serial) {
   return {firstFree,fullUs:firstFree-lastAlloc,data};
 }
 ```
+
+## 2026-12-17 — M66 standalone diagnostic core
+
+Independent bounded parser and two-record failure journal at experiments/m66. Host CI covers truncated/invalid headers, Ethernet padding, fragments, ICMP quotes, unknown slots, stale generations, invalid queue masks and snapshot immutability. Existing host test workflow runs the new test on push with UBSan; result separate from actual linked SDK target verification.

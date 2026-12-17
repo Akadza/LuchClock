@@ -811,3 +811,7 @@ Compared five serial peaks and reconstructed all eight slot occupancies. Added r
 ## 2026-12-17 — Correct M65 startup timing interpretation
 
 Added relative per-slot recovery timeline and a single-failure Serial audit in 09-performance. Marked startup TSFT discontinuity and separated prior queue samples from live allocations. Documentation only.
+
+## 2026-12-17 — M66 candidate core
+
+Added bounded prefix metadata parser, immutable first-two failure snapshots and test. Kept all changes outside production code; linked integration pending.
