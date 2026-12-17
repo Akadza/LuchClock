@@ -328,3 +328,7 @@ SDK305 SoftAP bench. #756 first SYN-ACK is on air with valid CCMP/IP/TCP and str
 ## 2026-12-17 — Scope of multicast mitigation
 
 Single-client SoftAP multicast clone suppression remains active. M65 recorded one transient startup allocation failure before HTTP. Broadcast and short unicast can still share all eight descriptors. Failed packet identity open. No evidence of a persistent leak or link to #168/#756.
+
+## 2026-12-17 — M65 attribution limit
+
+A1200 had eight busy descriptors. Three tracked broadcasts were seen queued before failure, the fourth was first seen after recovery began. Do not equate queue peak five with instantaneous failure occupancy. The startup TSFT discontinuity prevents use of the later HTTP clock model for early ICMP attribution.

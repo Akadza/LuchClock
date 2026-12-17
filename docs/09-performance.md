@@ -941,3 +941,45 @@ M65 linked map/nm/disassembly, libpp.a SHA256 matches SDK305 build record. Stati
 ## 2026-12-17 — Residual pool pressure
 
 M65 A1200 startup full interval 749 µs. Four known long broadcast allocations, one initial busy slot and three short allocations. See network-test-snapshots for DNS/ICMP candidates. For attribution retain bounded TX metadata on allocation failure, including attempted pbuf and live slot generations, plus pre-tracker visibility if safe. No new firmware or repeat endurance run requested.
+
+## 2026-12-17 — Replaying the single M65 A1200 failure
+
+Use decoded UTF-16 serial text with auditM65(serial) below. Relative µs, signed modulo 2^32 within a short event. firstQ=null means no positive matched sample, not proof of queue absence. Validated in JS on a reconstruction of extracted fields from this boot, including prior-boot exclusion, missing records, bad age and non-full mask. Full file replay pending. Radio processing must split on TSFT reversals (347→348 here) before local calibration.
+
+```js
+function auditM65(serial) {
+  const marker = 'M65Wpa-SoftAP v1';
+  const start = serial.lastIndexOf(marker);
+  if (start < 0) throw Error('missing M65 boot');
+  const lines = serial.slice(start).split(/[\r\n]+/).map(s => s.trim().split(/\s+/));
+  const rows = tag => lines.filter(x => x[0] === '[' + tag + ']');
+  const hex = s => {
+    if (!/^[0-9a-f]{1,8}$/i.test(s)) throw Error('bad hex');
+    return parseInt(s,16);
+  };
+  const failures = rows('POOL61FAIL');
+  if (failures.length !== 1) throw Error('expected single A1200 failure');
+  const f = failures[0], t = hex(f[2]), delta = v => (hex(v)-t)|0;
+  if (hex(f[5]) || hex(f[6]) || hex(f[7]) !== 255) throw Error('not clean full snapshot');
+  const slots = rows('POOL61SLOT').filter(x => x[1] === f[1]);
+  if (slots.length !== 8 || new Set(slots.map(x => Number(x[2]))).size !== 8)
+    throw Error('incomplete slots');
+  const data = slots.map(x => {
+    const id = Number(x[2]);
+    if (!Number.isInteger(id) || id<0 || id>7) throw Error('bad slot');
+    const known = !!(hex(f[8]) & (1<<id));
+    const rec = rows('POOL61REC').filter(y => Number(y[1])===id);
+    if (rec.length !== 1 || delta(rec[0][2]) < 0) throw Error('bad recovery');
+    const released = delta(rec[0][2]);
+    const allocated = known ? delta(x[3]) : null;
+    if (known && (allocated>0 || -allocated!==hex(x.at(-1)) ||
+        released-allocated!==hex(rec[0][4]))) throw Error('age mismatch');
+    const life = rows('M65LIFE').find(y => Number(y[1])===id && y[3]===x[3] && y[2]===x[7]);
+    const q = life && rows('M65Q').find(y=>Number(y[1])===id && y[2]===life[2]);
+    return {id,allocated,released,firstQ:q && Number(q[5])>0 ? delta(q[3]) : null};
+  });
+  const firstFree = Math.min(...data.map(x=>x.released));
+  const lastAlloc = Math.max(...data.filter(x=>x.allocated!==null).map(x=>x.allocated));
+  return {firstFree,fullUs:firstFree-lastAlloc,data};
+}
+```

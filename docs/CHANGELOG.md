@@ -807,3 +807,7 @@ Located first #756 SYN-ACK and likely MAC ACK. Isolated #168 excess before obser
 ## 2026-12-17 — M65 startup review
 
 Compared five serial peaks and reconstructed all eight slot occupancies. Added radio candidates and WLAN log limits. No code change.
+
+## 2026-12-17 — Correct M65 startup timing interpretation
+
+Added relative per-slot recovery timeline and a single-failure Serial audit in 09-performance. Marked startup TSFT discontinuity and separated prior queue samples from live allocations. Documentation only.

@@ -1081,3 +1081,22 @@ At 1179645 µs, preHead=0 cls=1 busy=ff ageKnown=7f synId=0. First HTTP ETH SYN 
 Radio: decrypted ICMPv4 type 3 code 3 replies 328/331/338 quote exactly the first 28 IPv4 bytes of DNS requests 308/310/313 respectively. Plausible three short allocations, no slot identity. Following beacon 370, AP broadcast 371 is clear ARP request with AP source. Protected group 372/373/374/376 have lengths 80/404/628/80 and A3 AP/STA/AP/STA, consistent with four tracked lengths plus 38 bytes. Candidate fifth frame 371 for slot 7, unproven. No group payload inference from decryption. Failed packet still unknown.
 
 Client follow-up: USB 2357:0109, Realtek 1030.52.1216.2025. WLAN AutoConfig export contains only 11004/11010/11005 around association, no contemporaneous event for either outlier. Power query error 31 and WMI enable flag do not establish suspension.
+
+## 2026-12-17 — M65 startup timing correction
+
+Reference t=0 at POOL61FAIL. All times µs. Matched initial slot generation by allocation counter and timestamp, recovery by slot in the single failure boot. Last allocation −209, first return +540, full duration 749. Sampled Q peaks must not be used as instantaneous failure counts.
+
+| Slot | Allocated | First observed in Q | Returned |
+|---|---:|---:|---:|
+| 0 | −209 | unknown | +2730 |
+| 1 | −339 | unknown | +2196 |
+| 2 | −597 | unknown | +540 |
+| 3 | −1049 | +683 | +111421 |
+| 4 | −10986 | −10645 | +111010 |
+| 5 | −12044 | −10645 | +109851 |
+| 6 | −18667 | −17496 | +109190 |
+| 7 | before tracking | unknown | +108960 |
+
+Four broadcast lifetimes overlap t=0. Only three of these have prior positive queue observations. First observation of slot 3 is 143 µs after first return. Entry time and exact occupancy at failure unknown. Slot 7 returned first in the later cluster, compatible with frame 371, no identity proof.
+
+Radio TSFT reverses from 105427 at 347 to 2838 at 348. Split time domains before fitting, do not project HTTP offsets back onto 328/331/338. DNS quotes establish response identity only. Distinguish frame sizes from payload decoding. M66 should record failed output metadata and live slot metadata at allocation with generation, preserving unknowns. No buffer resize or additional protocol suppression justified.
