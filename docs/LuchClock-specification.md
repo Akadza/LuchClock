@@ -336,3 +336,6 @@ A1200 had eight busy descriptors. Three tracked broadcasts were seen queued befo
 ## 2026-12-17 — M66 diagnostic preparation
 
 Continue isolated SDK305 experiment. M66 portable core and host tests staged; M65 adapter untouched pending archive workspace access. No change to network behavior or main firmware.
+
+## 2026-12-17 — M66 integrated bench kit pending target verification
+M66-WPA-R1 kit assembled with full failure metadata; host tests pass. No production changes. SDK305 only; no target or hardware result yet.

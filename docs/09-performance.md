@@ -987,3 +987,6 @@ function auditM65(serial) {
 ## 2026-12-17 — M66 standalone diagnostic core
 
 Independent bounded parser and two-record failure journal at experiments/m66. Host CI covers truncated/invalid headers, Ethernet padding, fragments, ICMP quotes, unknown slots, stale generations, invalid queue masks and snapshot immutability. Existing host test workflow runs the new test on push with UBSan; result separate from actual linked SDK target verification.
+
+## 2026-12-17 — M66 kit preflight
+Integrated candidate now has M66Probe.h and M66TraceCore.h, 96-byte checked pbuf prefix and first-two failure journal. Existing M65 metadata preserved. See [field format](../experiments/m66/M66-FIELDS.md) and snapshot entry. All ten host tests normal + UBSan pass. Verify/export with updated exact/equivalent header guard mandatory before Upload; inspect linked task masking, ABI/stack/IRAM, caller+0x9b, SDK queue and pool symbols. No long test until targeted short startup capture.

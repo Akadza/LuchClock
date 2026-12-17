@@ -815,3 +815,6 @@ Added relative per-slot recovery timeline and a single-failure Serial audit in 0
 ## 2026-12-17 — M66 candidate core
 
 Added bounded prefix metadata parser, immutable first-two failure snapshots and test. Kept all changes outside production code; linked integration pending.
+
+## 2026-12-17 — M66 integrated candidate
+Private kit ready for Verify/export. Added bounded metadata to existing task wrappers and first-two failure records; passed ten normal/UBSan suites. No firmware upload.
