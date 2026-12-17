@@ -803,3 +803,7 @@ HTTP_ASYNC_TRACE default false, отдельные linker wrappers tcp_rst/tcp_a
 ## 2026-12-17 — M65 SDK305 A1200 offline radio analysis
 
 Located first #756 SYN-ACK and likely MAC ACK. Isolated #168 excess before observed air SYN during station PM/probes. Added frame timeline, clock residuals, linked TX audit and client evidence plan. Docs only.
+
+## 2026-12-17 — M65 startup review
+
+Compared five serial peaks and reconstructed all eight slot occupancies. Added radio candidates and WLAN log limits. No code change.

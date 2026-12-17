@@ -1071,3 +1071,13 @@ Windows 1413→1414 190.0276 ms. Relative to first observed SYN 6084, station Nu
 ### Next decision
 
 Look for existing time-aligned client traces (05:27:06 and 05:37:18 UTC, Dec 17). WLAN scan/PM events for #168, component-level RX/drop evidence for ID 2561 vs 2562 for #756. No ETL/EVTX found in supplied material. If unavailable, first validate client trace visibility with a few ordinary connections. A short controlled scan can test #168 independently. For #756 use bounded rolling capture on recurrence. No blind A1200, firmware edits or additional SDK probes.
+
+## 2026-12-17 — M65 startup allocation failure, separated from HTTP
+
+Last boot only. M64 A1200/ALT, M65 START/P30/A1200 serial peaks 5/5/7/6/8 of 8, allocation failures 0/0/0/0/1 respectively. M63 gate active, single STA, v4=23 v6=30 pass=6 err=0 by first report. Only eligible IP multicast clones suppressed. ARP, IPv4 broadcast and local replies remain possible.
+
+At 1179645 µs, preHead=0 cls=1 busy=ff ageKnown=7f synId=0. First HTTP ETH SYN at 8977718 µs, 7.798073 s later. Slots 3–6 match buffered broadcast generations (ARP, UDP 590, UDP 366, ARP in slot order). Slot 7 busy before tracker start, returned at 0x13a99d. Slots 2/1/0 allocated 597/339/209 µs before failure. First return slot 2 at 0x120219, 540 µs after failure, total full 749 µs. All eight returned. Q first sample for slot 3 is after failure. Four lifetimes overlap, simultaneous membership at failure is not directly sampled.
+
+Radio: decrypted ICMPv4 type 3 code 3 replies 328/331/338 quote exactly the first 28 IPv4 bytes of DNS requests 308/310/313 respectively. Plausible three short allocations, no slot identity. Following beacon 370, AP broadcast 371 is clear ARP request with AP source. Protected group 372/373/374/376 have lengths 80/404/628/80 and A3 AP/STA/AP/STA, consistent with four tracked lengths plus 38 bytes. Candidate fifth frame 371 for slot 7, unproven. No group payload inference from decryption. Failed packet still unknown.
+
+Client follow-up: USB 2357:0109, Realtek 1030.52.1216.2025. WLAN AutoConfig export contains only 11004/11010/11005 around association, no contemporaneous event for either outlier. Power query error 31 and WMI enable flag do not establish suspension.

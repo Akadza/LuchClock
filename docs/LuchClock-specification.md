@@ -324,3 +324,7 @@ ACE-128 и AS5600 используют общую нормализованную
 ## 2026-12-17 — M65 A1200 radio correlation complete
 
 SDK305 SoftAP bench. #756 first SYN-ACK is on air with valid CCMP/IP/TCP and strong evidence of immediate station MAC ACK. Only the second response appears in Windows. Investigate client receive path and capture visibility. #168 has ~185 ms excess before the first observed air SYN, during a station PM/probe sequence. Neither case warrants a new ESP TX hook. See [frame evidence](network-test-snapshots.md#m65-air-20261217). No firmware change or production STA inference.
+
+## 2026-12-17 — Scope of multicast mitigation
+
+Single-client SoftAP multicast clone suppression remains active. M65 recorded one transient startup allocation failure before HTTP. Broadcast and short unicast can still share all eight descriptors. Failed packet identity open. No evidence of a persistent leak or link to #168/#756.
