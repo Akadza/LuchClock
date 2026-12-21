@@ -828,3 +828,9 @@ Private kit ready for Verify/export. Added bounded metadata to existing task wra
 
 - Runtime gates passed, 1200 HTTP200, peak3/8 NULL0; 1200 valid SYN RX snapshots, sole nonempty RX #395 normal. M69 suppression retained. Four DHCP and three unicast EB lifetimes; matched three 58–60ms unicast holds to authenticated radio output (#168/309/1177). #704–707 pre-observed-air cluster, #565 distinct HTTP-data retransmission, not claimed same root cause. Captures/clock fits audited; no absolute one-way timing claims.
 - Next M71 design: exact task polling gap journal with generations; verified PP pending/wait, LMAC instance and TxDone passive task snapshot; separate narrow RX data telemetry. No kit/build/upload or production edits; preserve SDK305 and M69 mitigation.
+
+
+## 2026-12-21 — M71 A1200 and M72 private candidate
+
+- M71: 1200 HTTP200, 1201 SYN including retransmit; no matched RX scope events. Independent CCMP/radio analysis separated MAC retries (#465), client pre-air PM/probe (#743–746), first SYN-ACK observed in air but absent in Windows (#784).
+- M72 kit SHA256 813d1f0142ad82af141c48f35146234d2db5011456779893d035899bc95befad; 12 normal/UBSan suites passed; target Verify/export and linked review required. Only diagnostics; preserve M69 and SDK305.
