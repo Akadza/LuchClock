@@ -823,3 +823,8 @@ Private kit ready for Verify/export. Added bounded metadata to existing task wra
 
 - Restored private HANDOFF, verified all 55 manifest entries, reviewed reference guides and repository at c81372e4 (M66). Independently rechecked M68 R3/M69 HTTP+Serial counts and M69 DHCP lifetimes; prior radio conclusions remain historical until rechecked against raw captures.
 - M69 suppression retained. M70 linked export and host preflight passed (17 exact kit sources, 16 regenerated compiled headers, 4 unchanged SDK hashes, 11 normal+UBSan suites, 14 clone fingerprint checks, RX layout and completion gate). M70 reason4 post-dequeue SYN snapshot does not measure enqueue latency. A1200 on isolated motor-off bench pending, no production/SDK edits, no raw capture or credentials committed.
+
+## 2026-12-21 — M70 R1 physical A1200 and offline analysis
+
+- Runtime gates passed, 1200 HTTP200, peak3/8 NULL0; 1200 valid SYN RX snapshots, sole nonempty RX #395 normal. M69 suppression retained. Four DHCP and three unicast EB lifetimes; matched three 58–60ms unicast holds to authenticated radio output (#168/309/1177). #704–707 pre-observed-air cluster, #565 distinct HTTP-data retransmission, not claimed same root cause. Captures/clock fits audited; no absolute one-way timing claims.
+- Next M71 design: exact task polling gap journal with generations; verified PP pending/wait, LMAC instance and TxDone passive task snapshot; separate narrow RX data telemetry. No kit/build/upload or production edits; preserve SDK305 and M69 mitigation.
