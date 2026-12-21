@@ -818,3 +818,8 @@ Added bounded prefix metadata parser, immutable first-two failure snapshots and 
 
 ## 2026-12-17 — M66 integrated candidate
 Private kit ready for Verify/export. Added bounded metadata to existing task wrappers and first-two failure records; passed ten normal/UBSan suites. No firmware upload.
+
+## 2026-12-21 — SDK305 M69/M70 research checkpoint
+
+- Restored private HANDOFF, verified all 55 manifest entries, reviewed reference guides and repository at c81372e4 (M66). Independently rechecked M68 R3/M69 HTTP+Serial counts and M69 DHCP lifetimes; prior radio conclusions remain historical until rechecked against raw captures.
+- M69 suppression retained. M70 linked export and host preflight passed (17 exact kit sources, 16 regenerated compiled headers, 4 unchanged SDK hashes, 11 normal+UBSan suites, 14 clone fingerprint checks, RX layout and completion gate). M70 reason4 post-dequeue SYN snapshot does not measure enqueue latency. A1200 on isolated motor-off bench pending, no production/SDK edits, no raw capture or credentials committed.

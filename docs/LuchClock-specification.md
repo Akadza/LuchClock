@@ -339,3 +339,11 @@ Continue isolated SDK305 experiment. M66 portable core and host tests staged; M6
 
 ## 2026-12-17 — M66 integrated bench kit pending target verification
 M66-WPA-R1 kit assembled with full failure metadata; host tests pass. No production changes. SDK305 only; no target or hardware result yet.
+
+## 2026-12-21 — актуальная точка: SDK305 M70-WPA-R1, linked preflight
+
+Основной контроллер и main не изменены. Исследование продолжается на изолированном SoftAP WPA2 с одним STA, двигатель физически отключён. Рабочая эксплуатация STA и допустимая латентность контура защиты требуют отдельной валидации. SDK306 исключён.
+
+M69 — сохраняемое изменение поведения: подавление только повторной отправки клона broadcast ARP Request и NetBIOS UDP137/138 из проверенного пути hostap_input; локальная доставка, DHCP, ARP Reply, собственные ответы и unicast сохраняются. Существующее подавление IPv4/IPv6 multicast также сохранено. M69 A1200: 1200/1200 HTTP200, 2 интересных LIFE-записи против 27 в M68 R3 (критерий age>=50ms или наблюдение в очереди), обе DHCP 68.716/69.270ms; в обоих тестах peak5/8, NULL=0, final freeff. Connect max201.340ms: остаточная задержка не устранена. Секундных задержек в этой серии не было, без гарантии устранения.
+
+M70 R1 не меняет suppression, SDK или число wraps. Добавляет snapshot при входе ETH для проверенного IPv4 TCP SYN на порт80: reason=4, sid=TCP sequence, не внутренний SYN ID; M70STAT eth/rxBusy/invalid. Linked preflight и 11 host suites normal+UBSan пройдены, аппаратный A1200 ещё ожидается. Snapshot делается после dequeue, polling около1ms не атомарен, не меряет время enqueue. Цель: разнести pre-air, RX/PM/channel-wait, обработку ETH→GLUE и TX/доставку клиенту. При сбое runtime gate остановить испытание и сохранить Serial. Подробности: [снапшоты](network-test-snapshots.md), [профилирование](09-performance.md). Ни M69, ни M70 не являются разрешением интеграции hooks в production.
