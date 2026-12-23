@@ -1009,3 +1009,39 @@ M71 candidate design, not implementation: preserve M69 and M70, add bounded nonb
 ## 2026-12-21 — M71 R3 actual RX path and M72 R1 preflight
 
 M71 R3 linked ppRxPkt+0x8b calls __wrap_hostap_input; hostap_input calls hostap_deliver_data, which sets EB+0=SDK pbuf and SDK pbuf+16=EB and posts via ets_post to task 29. lwip_if1_task asynchronously calls netif+16; SDK ethernet_input invokes esp2glue_ethernet_input then ETH wrapper. The M71 stack scope cannot span this path (1201 missing, zero matched). M72 R1 private candidate adds task-only SDK ethernet_input wrapper; runtime gate requires AP netif input==wrapper, records candidate EB association with reciprocal pointer validation, bounded one-shot stamp table, expiry/reuse/eviction and loss counters. Logs start/return of hostap, SDK ETH entry, lwIP ETH entry for SYN. Between-task interval is not exact queue residence. Before Upload verify raw literals, call site, callback assignment, return ABI, section/stack limits; SDK305 and M69 retained. No FIQ hooks, no production changes; target build pending.
+
+
+## 2026-12-23 — M73 R1/R2 A10000: MAC Retry, PHY rate fallback и план локализации RX/ACK
+
+Подтверждённое исправление SDK305 cyclic16, доказательства, ограничения и сравнительная таблица HTTP приведены в [актуальной спецификации](LuchClock-specification.md). Здесь — последующая независимая проверка residual delays, без нового изменения firmware.
+
+### Метод и результат
+
+Использованы фактические наборы M73-WPA-R1-WAIT210-A10000 и M73-WPA-R2-WAIT210-A10000 (Windows TCP, радио PCAPNG, Serial); radio CCMP MIC проверен, сопоставление по tuple/seq/ack/flags/IP ID/length/payload hash, повтор в одном MAC PN и SC; независимые robust affine fits STA/AP/SDK. R2: fit Windows→air STA 21165 inliers, median residual +0.019 ms; SDK ETH→air SYN 8246 inliers, median +0.031 ms. Межчасовая оценка относительно обычного пути, не физическая latency. Все radiotap headers в данном захвате 26 bytes, present 0x482f; legacy data rate извлечён из поля rate, RSSI в dBm; RX flags0, FCS не приложен. Учитывать capture omissions/неатрибутированный TA control ACK.
+
+| TCP pure ACK от STA внутри DATA | R1 | R2 |
+|---|---:|---:|
+| HTTP total 50–100 ms | 24 | 27 |
+| Из них наблюдаемый повтор pure ACK MAC | 18 | 25 |
+| Повтор с меньшей конечной PHY rate в этой группе | 13/18 | 23/25 |
+| Normal (total ≤50 ms), наблюдаемые повторяющиеся pure ACK | 5492 | 4878 |
+| Normal, меньшая конечная rate среди повторов | 760/5492 (13.8%) | 792/4878 (16.2%) |
+| Mid pure ACK retry span p50/max (ms) | 39.736/54.462 | 41.149/58.122 |
+| Normal repeated pure ACK span p50/max (ms) | 1.089/38.103 | 1.195/36.173 |
+
+R2 raw STA DATA Retry bit: 32470/72853 observed (44.57%), AP 3555/32652 (10.89%); R1 STA 29650/69441 (42.70%), AP 4520/32843 (13.76%). Это доля наблюдаемых передач, не PER. R2 STA data rate adaptive 1..54 Mbps, AP data exclusively 6 Mbps (фиксированная конфигурация). Beacon и association request: basic rates 1,2,5.5,11; OFDM 6,9,12,18,24,36,48,54 advertised non-basic. Никакого доказательства несовместимости этих ставок. RSSI STA у монитора ~−33 dBm, не RSSI на ESP. Для 25 mid ACK-групп R2 ни один last observed attempt не находится в 2 ms после предыдущего observed beacon (11 групп пересекают beacon). В normal repeated ACK 51/4878 в 2 ms после beacon. Сам по себе ранее наблюдавшийся beacon-aligned TX hold не объясняет эту группу STA MAC Retry.
+
+### Покадровые примеры
+
+- #474 total53.695 ms: Windows SYNACK3.575 ms, ACK3.649, GET3.799. Air observed SYN→SYNACK2.636 ms; pure ACK MAC SC3554: 8 наблюдений 41.417 ms, rate 48/48/48/48/36/24/18/12 Mbps. Первый observed ACK at5.456 ms, последний46.873, GET46.878, HTTP response54.185 (все air relative fitted Windows SYN). Control ACK RA=STA наблюдаем после последней попытки. 
+- #9709 total59.252 ms: Windows GET3.809 ms; air pure ACK SC434 3.356→53.402 ms (8 observed), GET53.421 ms. Rate 48/48/48/48/36/24/18/12. Frame202487 RA=STA observed immediately after first attempt (TSFT +56us), далее продолжаются Retry, ACK также после последней. Нельзя исключить потерю/непринятие ACK самим STA; transmitter ACK не закодирован, время/монитор не являются аппаратным подтверждением.
+- #9167 total81.234 ms: SYN MAC SC2295, 8 observed attempts frames191309..191316, 54/54/54/54/48/36/24/18 Mbps; relative times0/0.508/1.601/2.794/5.029/15.048/33.971/51.955 ms; RSSI −32..−33 dBm у монитора. M72 host entry relative fitted first observed SYN +51.693 ms, relative last −0.262 ms (within fit uncertainty); ETH +0.214 ms relative last. SYNACK +54.648 ms relative first. Измеряемый host→ETH около0.51 ms, следовательно основной избыточный интервал возник до наблюдаемого SDK host entry, а не между host и lwIP. Не установлено, видел ли ESP более ранние физические попытки.
+- #7019 SYN observed 2 attempts span0.611 ms; host entry around first attempt (+0.010 ms fitted), основной длинный интервал позднее на TCP pure ACK. Это демонстрирует необходимость измерять не только SYN.
+
+### Следующее различающее измерение (проект диагностики, не реализованная сборка)
+
+Не изменять M69 suppression, M73 R2 comparator, SDK305, PHY, beacon и WPA2. Фоновое сканирование выключать обратимым ранее проверенным WlanSetInterface background_scan_enabled только в изолированном тесте; подтверждать состояние и восстанавливать. Отдельно измерять association→start, захват должен начинаться до reset и EAPOL.
+
+Расширить M72 verified task-context host→SDK→ETH timestamp correlation с SYN на первый входящий TCP pure ACK после SYNACK (и отдельно небольшой GET). В существующем Stamp хранить проверенные SC/Retry при входе hostap_input до вызова real; при подтверждённой обратной EB/pbuf связи и парсинге bounded Ethernet/IP/TCP header — один компактный event (tuple/seq/ack/IP ID, SC/Retry, host/sdk/eth times, match status). Не логировать payload, ключи, пароли, все попытки в ISR или произвольные SDK memory/MMIO reads. Отдельные счётчики loss/invalid/association/reuse, ограниченная ring и нехватка UART budget как критерий недостоверного теста. Проверить linked offsets, runtime gates, host tests, export и артефакты до Upload. После A1200 sanity run при необходимости A10000 для сравнения rate fallback и SDK first/last timing.
+
+Интерпретация: если host entry близко к первому кадру, а Retry продолжаются десятки ms — AP SDK уже принял один экземпляр, исследовать MAC ACK delivery/STA recognition и duplicate observations; если host entry только около последнего — интервал перед SDK (PHY/MAC RX, очередь до host, interference; различать дополнительно). Если host entry отсутствует — нельзя считать автоматически потерей в PHY без проверки логов/корреляции. Сохранить SC/PN on-air и control ACK timings. Не подменять корреляцию rate fallback доказательством плохого RSSI. Отдельный PHY/rate A/B возможен после такой локализации; изменение фиксированной AP TX rate само по себе не управляет скоростью STA→AP. Не менять несколько факторов одновременно, не увеличивать retry limit и не обходить MAC/replay.
