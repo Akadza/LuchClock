@@ -537,3 +537,31 @@ M78TX: slot/gen/armUs/span/fetchFirst/lmacFirst/enableFirst/enableLast/doneFirst
 **Проверки:** 18 C++ host fixtures × normal/UBSan, 5 patch unit tests — PASS. Аудит существующей M77: M76Gate/M77Gate и M78Gate --stock PASS (9 cross-object, 3 исключённых same-object); старый бинарь и мутированный callsite отклонены. Новый Export-M68Wpa.ps1 требует 15 wraps и actual M78 linked gate перед подготовкой patched ELF/BIN; проверяет IRAM диапазоны, direct transfers к исходным SDK функциям, literals, CCOUNT и PS save/restore. Flash-M78R1.ps1 использует прямой bundled esptool, проверяет физический readback patch sector, не IDE Upload. Run-M78R1.ps1 требует M78GATE/M78READY и прежние runtime gates, A1200/A10000. Не прошивать до свежего Verify/export и review; M78 target compile/behavior пока не подтверждены.
 
 Комплект: M78-WPA-R1-kit.zip, SHA256 3bcb2d187ccecd25491a96c85ee2c7d0f551be40d2c9ce05bbc6566539ba8031. Следующий тест: A10000, тот же TP-Link/scan ON/WAIT210, Windows и serial автоматически из runner, Ubuntu channel 1 radio. Предпочтителен полный захват только в изолированном/авторизованном радио-стенде с запасом диска; иначе прежний MAC-filter (не доказывает занятость среды). Сравнить arm→enable, enable→done, done→recycle, radio→ACK, Probe/PM/retry и непосредственно соседние нормальные пакеты. Не менять retry/RTO/PHY без доказательства причины.
+
+
+#### M78-WPA-R1 — целевой Verify, исправление экспортёра и A10000 (2026-12-24)
+
+Target Verify выполнен на core 3.1.2 SDK305 80 MHz mmu=3232. Первоначальный M78Gate ошибочно отверг `jx` в хвостовом вызове. Дизассемблирование и little-endian IRAM literals подтвердили: fetch call0→0x40103210; lmacTxFrame l32r a9 [0x401001ac]→0x40102f54; wDev_EnableTransmit literal 0x40100264→0x40104b20; ppEnqueueTxDone literal 0x40100340→0x401032d4. Все назначения внутри IRAM, совпадают с оригинальными SDK symbols. Исправлен только M78Gate.py: разрешён проверенный соседний l32r/jx с совпадением регистра и точного адреса, неизвестные indirect transfers запрещены; negative tests (wrong register/flash literal/callx) отклонены. Firmware source unchanged. Final export M76/M77/M78 gates PASS; патч M73R2 prepared, hostap_input 0x40220768, BIN offset 0x2096d, stock roundtrip EXACT. IDE Upload без патча вызвал runtime guard actual=9c expected=82; штатная Flash-M78R1 дала физический readback 4096 bytes at 0x20000, diff=0, BIN SHA256 8feb35cb441622f3727a17d7fcc9c0606f459fec91f2f5c04043580fe25d60e6. Runtime M73R2GATE/M78GATE/M78READY прошли.
+
+A10000 WAIT210 scan ON channel 1: HTTP 10000/10000 200, no errors; median 23.0815ms, P95 31.43925, P99 38.0534, P99.9 74.14293, max 345.303; >50ms 31 (M77 52), >100ms 8 (M77 8). Eight >100ms #2611–2614 and #3818–3821 coincide with two client Probe/PM groups; host ingress SYN delay ~156.6–325.8ms relative to Windows, AP TX spans normal. M77 RTO=0; 20k status=1 valid; no pool failures, peak3/8, final free ff. M78 arm=done=sent=20000, lost=err=over=bad=inv=q=0, exclusive exact slot/gen join to M77 TX. In all records lmacN=doneN=1, enableN>=1, fetchN=0 (expected initial same-object PP search; no observed cross-object fetch), ctx=0x54; this is PS low5=0 at observed points, not proof hardware/FIQ timing. 17734 enableN=1, 2266 multiple; multiple calls not automatically identical to MAC retry.
+
+WPA2 handshake MIC validated; CCMP authenticated 102660, failed 469; 100083 decoded TCP radio records, 71492 Windows TCP; 19584/20000 exact outbound identities observed in radio, all in Windows and SDK; all 12 target long TX identities observed. Filtered radio pcap 209830 frames, 2922.079s covers full HTTP; cannot establish RF idle or CCA solely from absence of own frames. Model clock fit M75 ingress has common offset: apparent radio−done baseline median 2.36ms SYNACK / 2.37ms data; not a physical negative completion delay.
+
+M78 intervals (median / max, ms): arm→LMAC SYNACK 0.5818 / 3.9113, data 0.6508 / 10.9347; LMAC→enable both median 0.0065, max ~0.0102; enable→done SYNACK 0.3071 / 58.8399, data 1.7405 / 53.3618; done→recycle at long events 0.049–1.408ms. 12 events span≥20ms (M77 8, not a validated improvement/regression due to rare events & instrumentation). Seven SYNACK and five HTTP data. All 12 have arm→LMAC 0.558–0.660ms, LMAC→enable 0.006–0.007ms, one enable and one done, short/long retry fields 0/0, status1; exact first observed outgoing frame at 6Mbps Retry=0 followed by ACK; no known-client probe within ±1s. Nominal 6Mbps also all matched normal outbound SYNACK/data, not unique. First apparent air timing after enable aligns with done baseline (~2.3–2.5ms offset) not a delayed recycle. 
+
+| Request | TX type | enable→done ms | HTTP ms | IPID |
+|---:|---|---:|---:|---|
+|759|SYNACK|58.840|78.243|0x0a83|
+|5268|data|34.623|56.957|0x4290|
+|5311|SYNACK|36.807|59.277|0x431e|
+|6455|SYNACK|42.414|59.247|0x5176|
+|6940|SYNACK|30.735|54.957|0x5773|
+|7155|SYNACK|36.410|58.926|0x5a35|
+|7184|data|53.362|74.142|0x5a91|
+|7265|data|23.242|57.879|0x5b8f|
+|7821|data|34.910|57.789|0x6263|
+|8279|SYNACK|53.405|75.072|0x6801|
+|8534|data|49.314|70.258|0x6b39|
+|9070|SYNACK|26.375|45.616|0x71f3|
+
+5/12 first frames are within ±2ms of observed AP beacon vs 681/19572 matched shorter TX (~3.5%); exploratory association only, not necessarily beacon causes delay (shared medium may postpone both). #7821 AP sends probe response to other MAC around late packet; no proof of client's background scan. SDK queues and post completion are ruled out as dominant source of these 12 waits; narrowed to after software request enabling TX and before observed radio transmission/SDK completion. Distinguish external CCA/NAV/interference vs hardware/internal scheduling; current filtered capture does not prove which. Next safest control: same binary A10000, same channel/adapter/scan, capture full authorized isolated channel with sufficient disk, compare surrounding traffic/airtime/management; if infeasible, controlled RF environment or channel A/B with equally instrumented firmware. Do not patch retry limits/RTO or read undocumented MMIO speculatively. No M79 source change yet.
