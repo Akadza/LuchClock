@@ -1,8 +1,12 @@
 package httpapi
 
 import (
+	"bytes"
 	_ "embed"
+	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 )
 
 //go:embed dashboard/index.html
@@ -15,9 +19,48 @@ var dashboardCSS []byte
 var dashboardJS []byte
 
 func registerDashboard(mux *http.ServeMux) {
-	mux.HandleFunc("GET /{$}", staticAsset("text/html; charset=utf-8", dashboardHTML))
+	registerDashboardWithBrand(mux, "brand")
+}
+
+// Brand assets are optional local deployment files; never committed to public Git.
+func registerDashboardWithBrand(mux *http.ServeMux, dir string) {
+	page := dashboardHTML
+	mark := []byte(`<span class="brand-fallback">Луч</span>`)
+	logo := readBrandAsset(filepath.Join(dir, "logo.webp"), "image/webp", 512*1024)
+	logoType := "image/webp"
+	if logo == nil {
+		logo = readBrandAsset(filepath.Join(dir, "logo.png"), "image/png", 512*1024)
+		logoType = "image/png"
+	}
+	if logo != nil {
+		mux.HandleFunc("GET /assets/brand-logo", staticAsset(logoType, logo))
+		mark = []byte(`<img class="brand-logo" src="/assets/brand-logo" alt="Луч">`)
+	}
+	page = bytes.Replace(page, []byte("<!-- brand-logo -->"), mark, 1)
+	if tower := readBrandAsset(filepath.Join(dir, "tower.jpg"), "image/jpeg", 2*1024*1024); tower != nil {
+		mux.HandleFunc("GET /assets/tower.jpg", staticAsset("image/jpeg", tower))
+		page = bytes.Replace(page, []byte("<body>"), []byte(`<body class="has-tower">`), 1)
+	}
+	mux.HandleFunc("GET /{$}", staticAsset("text/html; charset=utf-8", page))
 	mux.HandleFunc("GET /assets/dashboard.css", staticAsset("text/css; charset=utf-8", dashboardCSS))
 	mux.HandleFunc("GET /assets/dashboard.js", staticAsset("application/javascript; charset=utf-8", dashboardJS))
+}
+
+func readBrandAsset(path, mediaType string, limit int64) []byte {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Size() > limit {
+		return nil
+	}
+	data, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err != nil || int64(len(data)) > limit || http.DetectContentType(data) != mediaType {
+		return nil
+	}
+	return data
 }
 
 func staticAsset(contentType string, data []byte) http.HandlerFunc {
@@ -26,7 +69,7 @@ func staticAsset(contentType string, data []byte) http.HandlerFunc {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
 		_, _ = w.Write(data)
 	}
 }

@@ -1,7 +1,87 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>LuchClock — Башенные часы</title><link rel="stylesheet" href="/assets/dashboard.css"><script defer src="/assets/dashboard.js"></script></head>
-<body><header class="topbar"><div class="topbar-inner"><div class="brand"><span class="brand-mark" aria-hidden="true"></span>LuchClock<span class="brand-divider"></span><span class="brand-subtitle">Мониторинг</span></div><div class="connection" id="connection" data-state="waiting" role="status"><span class="dot" aria-hidden="true"></span><span id="connection-text">Подключение…</span></div></div></header>
-<main><div class="overview"><div><p class="environment">Тестовый стенд · симуляция</p><h1>Башенные часы</h1><p class="description">Состояние четырёх контроллеров</p></div><div class="summary"><div><span class="summary-label">На связи</span><strong id="online-count">— <span>/ 4</span></strong></div><div class="summary-time"><span class="summary-label">Последний снимок</span><time id="last-frame">—</time></div></div></div>
-<section class="device-grid" id="devices" aria-label="Контроллеры"></section>
-<template id="device-template"><article class="device" data-state="waiting"><header class="device-header"><div><h2 class="device-title"></h2><p class="device-id"></p></div><span class="device-status"><span class="dot" aria-hidden="true"></span><span class="status-text">Ожидание</span></span></header><div class="instrument"><div class="dial" aria-hidden="true"><div class="dial-face"><span class="degree top">0°</span><span class="degree right">90°</span><span class="degree bottom">180°</span><span class="degree left">270°</span><div class="needle"></div><span class="pivot"></span></div></div><div class="reading"><span class="reading-label">Угол AS5600</span><div class="angle">—<span>°</span></div><span class="raw">— / 4095</span><p class="reading-note">Нет показаний</p></div></div><div class="device-footer"><span>Последний пакет</span><time class="received">—</time></div></article></template>
-<aside class="note"><span class="note-mark" aria-hidden="true">i</span><p>Углы показывают сырые данные виртуального датчика, а не время на циферблате. Управление двигателями недоступно.</p></aside><noscript>Для мониторинга необходим JavaScript.</noscript></main></body></html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LuchClock — Башенные часы</title>
+  <link rel="stylesheet" href="/assets/dashboard.css">
+  <script defer src="/assets/dashboard.js"></script>
+</head>
+<body>
+  <header class="topbar"><div class="topbar-inner">
+    <div class="brand"><!-- brand-logo --><span class="brand-divider"></span><span class="brand-subtitle">LuchClock</span></div>
+    <div class="connection" id="connection" data-state="waiting" role="status"><span class="dot" aria-hidden="true"></span><span id="connection-text">Подключение…</span></div>
+  </div></header>
+  <main>
+    <div class="overview">
+      <h1>Башенные часы</h1>
+      <div class="summary-time"><span class="summary-label">Время сервера</span><time id="server-time">—</time></div>
+    </div>
+    <section class="device-grid" id="devices" aria-label="Контроллеры"></section>
+    <template id="device-template">
+      <article class="device" data-state="waiting">
+        <header class="device-header">
+          <h2 class="device-title"></h2>
+          <span class="device-status"><span class="dot" aria-hidden="true"></span><span class="status-text">Ожидание</span></span>
+        </header>
+        <div class="instrument">
+          <svg class="dial" viewBox="0 0 160 160" aria-hidden="true">
+            <circle class="dial-face" cx="80" cy="80" r="77"/>
+            <g class="ticks" stroke-linecap="round">
+            <line x1="80.00" y1="14.00" x2="80.00" y2="6.00" class="tick-hour"/>
+            <line x1="98.12" y1="12.39" x2="99.15" y2="8.52" class="tick-minor"/>
+            <line x1="113.00" y1="22.84" x2="117.00" y2="15.91" class="tick-hour"/>
+            <line x1="129.50" y1="30.50" x2="132.33" y2="27.67" class="tick-minor"/>
+            <line x1="137.16" y1="47.00" x2="144.09" y2="43.00" class="tick-hour"/>
+            <line x1="147.61" y1="61.88" x2="151.48" y2="60.85" class="tick-minor"/>
+            <line x1="146.00" y1="80.00" x2="154.00" y2="80.00" class="tick-hour"/>
+            <line x1="147.61" y1="98.12" x2="151.48" y2="99.15" class="tick-minor"/>
+            <line x1="137.16" y1="113.00" x2="144.09" y2="117.00" class="tick-hour"/>
+            <line x1="129.50" y1="129.50" x2="132.33" y2="132.33" class="tick-minor"/>
+            <line x1="113.00" y1="137.16" x2="117.00" y2="144.09" class="tick-hour"/>
+            <line x1="98.12" y1="147.61" x2="99.15" y2="151.48" class="tick-minor"/>
+            <line x1="80.00" y1="146.00" x2="80.00" y2="154.00" class="tick-hour"/>
+            <line x1="61.88" y1="147.61" x2="60.85" y2="151.48" class="tick-minor"/>
+            <line x1="47.00" y1="137.16" x2="43.00" y2="144.09" class="tick-hour"/>
+            <line x1="30.50" y1="129.50" x2="27.67" y2="132.33" class="tick-minor"/>
+            <line x1="22.84" y1="113.00" x2="15.91" y2="117.00" class="tick-hour"/>
+            <line x1="12.39" y1="98.12" x2="8.52" y2="99.15" class="tick-minor"/>
+            <line x1="14.00" y1="80.00" x2="6.00" y2="80.00" class="tick-hour"/>
+            <line x1="12.39" y1="61.88" x2="8.52" y2="60.85" class="tick-minor"/>
+            <line x1="22.84" y1="47.00" x2="15.91" y2="43.00" class="tick-hour"/>
+            <line x1="30.50" y1="30.50" x2="27.67" y2="27.67" class="tick-minor"/>
+            <line x1="47.00" y1="22.84" x2="43.00" y2="15.91" class="tick-hour"/>
+            <line x1="61.88" y1="12.39" x2="60.85" y2="8.52" class="tick-minor"/>
+            </g>
+            <g class="numerals" text-anchor="middle" dominant-baseline="central">
+            <text x="80.00" y="27.00">12</text>
+            <text x="106.50" y="34.10">1</text>
+            <text x="125.90" y="53.50">2</text>
+            <text x="133.00" y="80.00">3</text>
+            <text x="125.90" y="106.50">4</text>
+            <text x="106.50" y="125.90">5</text>
+            <text x="80.00" y="133.00">6</text>
+            <text x="53.50" y="125.90">7</text>
+            <text x="34.10" y="106.50">8</text>
+            <text x="27.00" y="80.00">9</text>
+            <text x="34.10" y="53.50">10</text>
+            <text x="53.50" y="34.10">11</text>
+            </g>
+            <g class="hands" stroke-linecap="round">
+              <line class="hour-hand" x1="80" y1="80" x2="80" y2="49"/>
+              <line class="minute-hand" x1="80" y1="80" x2="80" y2="30"/>
+              <circle class="pivot" cx="80" cy="80" r="3.1"/>
+            </g>
+          </svg>
+          <div class="reading">
+            <span class="reading-label">Положение стрелок</span>
+            <div class="clock-reading">—:—</div>
+            <p class="reading-note">Нет показаний</p>
+          </div>
+        </div>
+      </article>
+    </template>
+    <noscript>Для мониторинга необходим JavaScript.</noscript>
+  </main>
+</body>
+</html>

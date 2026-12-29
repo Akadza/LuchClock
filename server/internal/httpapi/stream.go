@@ -16,7 +16,12 @@ const (
 )
 
 type deviceSnapshot struct {
-	Devices [4]devices.Device `json:"devices"`
+	Devices    [4]devices.Device `json:"devices"`
+	ServerTime time.Time         `json:"server_time"`
+}
+
+func currentSnapshot(registry *devices.Registry) deviceSnapshot {
+	return deviceSnapshot{Devices: registry.Snapshot(), ServerTime: time.Now()}
 }
 
 // Each subscriber receives the latest complete state, never a backlog.
@@ -50,7 +55,7 @@ func newDeviceStream(registry *devices.Registry) http.Handler {
 			if err := controller.SetWriteDeadline(time.Now().Add(streamWriteTimeout)); err != nil {
 				return
 			}
-			payload, err := json.Marshal(deviceSnapshot{Devices: registry.Snapshot()})
+			payload, err := json.Marshal(currentSnapshot(registry))
 			if err != nil {
 				return
 			}

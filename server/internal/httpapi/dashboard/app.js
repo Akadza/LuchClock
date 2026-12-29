@@ -5,21 +5,19 @@ const template = document.getElementById('device-template');
 const container = document.getElementById('devices');
 const connection = document.getElementById('connection');
 const connectionText = document.getElementById('connection-text');
-const onlineCount = document.getElementById('online-count');
-const lastFrame = document.getElementById('last-frame');
-const clockFormat = new Intl.DateTimeFormat('ru-RU', {hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23'});
+const serverTime = document.getElementById('server-time');
 let latest = null;
 let source = null;
 let watchdog = 0;
 for (const [index, id] of ids.entries()) {
   const card = template.content.firstElementChild.cloneNode(true);
   card.querySelector('.device-title').textContent = 'Циферблат ' + (index + 1);
-  card.querySelector('.device-id').textContent = id;
   container.append(card);
-  cards.set(id, {card, status:card.querySelector('.status-text'), angle:card.querySelector('.angle'), raw:card.querySelector('.raw'), note:card.querySelector('.reading-note'), received:card.querySelector('.received')});
+  cards.set(id, {card, status:card.querySelector('.status-text'), reading:card.querySelector('.clock-reading'), note:card.querySelector('.reading-note'), hour:card.querySelector('.hour-hand'), minute:card.querySelector('.minute-hand')});
 }
 function validSnapshot(data) {
-  if (!data || !Array.isArray(data.devices) || data.devices.length !== ids.length) return false;
+  if (!data || !Array.isArray(data.devices) || data.devices.length !== ids.length ||
+      typeof data.server_time !== 'string' || !Number.isFinite(Date.parse(data.server_time)) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(data.server_time)) return false;
   const seen = new Set();
   for (const d of data.devices) {
     if (!d || !cards.has(d.id) || seen.has(d.id) || typeof d.online !== 'boolean') return false;
@@ -30,29 +28,30 @@ function validSnapshot(data) {
   }
   return true;
 }
-function formatTime(date) { return clockFormat.format(date); }
+// Temporary visual demo only: map the simulated sample onto a 12-hour dial.
+function demoPosition(sample) {
+  const total = sample ? Math.floor(sample.raw_angle * 720 / 4096) : 10 * 60 + 10;
+  const hour = Math.floor(total / 60) % 12;
+  const minute = total % 60;
+  const pad = n => String(n).padStart(2, '0');
+  return {text: pad(hour || 12) + ':' + pad(minute), hour: total * 0.5, minute: minute * 6};
+}
 function draw(data, live) {
-  let online = 0;
   const states = new Map((data?.devices ?? []).map(d => [d.id,d]));
   for (const [id, view] of cards) {
     const d = states.get(id);
     const t = d?.telemetry;
     const state = live ? (d?.online ? 'online' : 'offline') : (connection.dataset.state === 'lost' ? 'unknown' : 'waiting');
-    if (state === 'online') online++;
     view.card.dataset.state = state;
     view.status.textContent = {online:'На связи', offline:'Не на связи', unknown:'Связь неизвестна', waiting:'Ожидание'}[state];
-    view.card.classList.toggle('has-sample', !!t);
-    const angle = t ? t.raw_angle * 360 / 4096 : 0;
-    view.card.style.setProperty('--angle', angle + 'deg');
-    view.angle.replaceChildren(document.createTextNode(t ? angle.toFixed(1) : '—'));
-    const unit = document.createElement('span'); unit.textContent = '°'; view.angle.append(unit);
-    view.raw.textContent = (t ? t.raw_angle : '—') + ' / 4095';
-    view.note.textContent = !t ? 'Нет показаний' : state === 'online' ? 'Симулятор' : 'Последнее показание';
-    view.received.textContent = t ? formatTime(new Date(t.received_at)) : '—';
-    if (t) view.received.dateTime = t.received_at; else view.received.removeAttribute('datetime');
+    const pos = demoPosition(t);
+    view.hour.setAttribute('transform', 'rotate(' + pos.hour + ' 80 80)');
+    view.minute.setAttribute('transform', 'rotate(' + pos.minute + ' 80 80)');
+    view.reading.textContent = pos.text;
+    view.note.textContent = !t ? 'Пример · нет данных' : state === 'online' ? 'Демо' : 'Демо · последнее';
   }
-  onlineCount.replaceChildren(document.createTextNode(live ? online + ' ' : '— '));
-  const total = document.createElement('span'); total.textContent = '/ 4'; onlineCount.append(total);
+  serverTime.textContent = live ? data.server_time.slice(11,19) : '—';
+  if (live) serverTime.dateTime = data.server_time; else serverTime.removeAttribute('datetime');
 }
 function markLost() {
   connection.dataset.state = 'lost';
@@ -74,7 +73,6 @@ function connect() {
       latest = data;
       connection.dataset.state = 'live';
       connectionText.textContent = 'Поток подключён';
-      const now = new Date(); lastFrame.textContent = formatTime(now); lastFrame.dateTime = now.toISOString();
       draw(data, true); armWatchdog();
     } catch { markLost(); }
   });
