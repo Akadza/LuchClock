@@ -99,4 +99,5 @@ console.log('PASS fake DOM: detail routing, selected device, diagnostics, stale 
   emit(frame(2)); await flush(); assert.equal(calls.length,3);
   listeners.pagehide();
   console.log('PASS fake DOM: per-device journal, revision-driven requests, link loss and refresh');
+  require('./dashboard_layout_test.cjs');
 })().catch(err=>{console.error(err);process.exitCode=1});

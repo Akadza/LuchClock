@@ -1,0 +1,85 @@
+// Optional browser regression test. Run with Node and Chrome on PATH.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const {pathToFileURL} = require('node:url');
+const {spawnSync} = require('node:child_process');
+
+const chrome = ['google-chrome', 'chromium', 'chromium-browser'].find(name =>
+  spawnSync(name, ['--version'], {encoding:'utf8'}).status === 0);
+if (!chrome) {
+  console.log('SKIP dashboard layout: Chrome unavailable');
+  return;
+}
+const read = name => fs.readFileSync(path.join(__dirname, '../internal/httpapi/dashboard', name), 'utf8');
+const fixture = read('index.html')
+  .replace('<link rel="stylesheet" href="/assets/dashboard.css">', '<style>' + read('style.css') + '</style>')
+  .replace('<script defer src="/assets/dashboard.js"></script>', '')
+  .replace('<!-- brand-logo -->','<span class="brand-fallback">Луч</span>')
+  .replace('</body>', '<script>window.EventSource = class {addEventListener(){} close(){}};</script><script>' +
+    read('app.js') + '</script></body>');
+const sizes = [[1920,900], [1366,650], [1024,768], [700,640], [390,760], [320,640]];
+function frame(width, height, detail) {
+  const page = detail ? fixture.replace('<body>', '<body data-device="clock-3">') : fixture;
+  return '<iframe width="'+width+'" height="'+height+'" srcdoc="'+page.replaceAll('&','&amp;').replaceAll('"','&quot;')+'"></iframe>';
+}
+function measure() {
+  const result = Array.from(document.querySelectorAll('iframe'), frame => {
+    const doc = frame.contentDocument;
+    const rect = el => {
+      const {x,y,width,height} = el.getBoundingClientRect();
+      return [x,y,width,height].map(n=>Math.round(n*10)/10);
+    };
+    const cards = () => Array.from(doc.querySelectorAll('.device, .detail-panel:not([hidden])'),rect);
+    const before = cards();
+    if (doc.body.dataset.device) {
+      const list = doc.getElementById('event-list');
+      doc.getElementById('event-empty').hidden = true;
+      list.hidden = false;
+      for(let i=0;i<100;i++) {
+        const row = doc.createElement('li');
+        row.innerHTML = '<time>29.12 15:57:10</time><span>Нет телеметрии более 10 с</span>';
+        list.append(row);
+      }
+      doc.getElementById('event-status').textContent = '100 / 100';
+      doc.getElementById('sample-time').textContent = '29.12.2026 15:57:10';
+      doc.getElementById('sample-status').textContent = 'Последние данные';
+    }
+    const root = doc.documentElement;
+    return {before,after:cards(),overflow:root.scrollWidth-root.clientWidth,
+      height:root.scrollHeight, dial:rect(doc.querySelector('.dial'))};
+  });
+  document.getElementById('result').textContent = JSON.stringify(result);
+}
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'luch-layout-'));
+try {
+  const html = '<!doctype html><meta charset="utf-8"><pre id="result"></pre>' +
+    sizes.map(([w,h]) => frame(w,h,false) + frame(w,h,true)).join('') +
+    '<script>window.onload = ' + measure.toString() + '</script>';
+  const file = path.join(dir,'layout.html');
+  fs.writeFileSync(file,html);
+  const run = spawnSync(chrome, ['--headless','--disable-gpu','--no-first-run',
+    '--user-data-dir='+dir,'--dump-dom',pathToFileURL(file).href],
+    {encoding:'utf8',timeout:30000,maxBuffer:4*1024*1024});
+  assert.equal(run.status,0,run.stderr?.slice(-500));
+  const result = JSON.parse(run.stdout.match(/<pre id="result">([^<]+)<\/pre>/)[1]);
+  sizes.forEach(([w,h],i) => {
+    const home = result[i*2], detail = result[i*2+1];
+    console.log(w,h, JSON.stringify({home:home.before,detail:detail.after}));
+    assert.equal(home.before.length,4);
+    assert.equal(detail.before.length,4);
+    assert.equal(home.overflow,0);
+    assert.equal(detail.overflow,0);
+    assert.equal(detail.before[0][1],home.before[0][1], 'card top at '+w);
+    if(w>=700) {
+      assert.deepEqual(detail.before,home.before,'empty log at '+w);
+      assert.deepEqual(detail.after,home.before,'full log at '+w);
+      assert.deepEqual(detail.dial,home.dial,'dial at '+w);
+      assert.ok(detail.height<=h,'page overflow at '+w);
+    }
+  });
+  console.log('PASS Chrome dashboard geometry');
+} finally {
+  fs.rmSync(dir,{recursive:true,force:true});
+}
