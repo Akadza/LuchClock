@@ -16,6 +16,7 @@ const maxSampleBytes = 1024
 func NewHandler() http.Handler {
 	registry := devices.NewRegistry()
 	mux := http.NewServeMux()
+	registerDashboard(mux)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
