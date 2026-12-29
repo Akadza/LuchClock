@@ -21,6 +21,7 @@ func NewHandlerWithEventLimit(limit int) http.Handler {
 	registry := devices.NewRegistryWithEventLimit(limit)
 	mux := http.NewServeMux()
 	registerDashboard(mux)
+	registerSettings(mux, registry.HasDevice, nil)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
@@ -86,3 +87,4 @@ func sampleDecodeError(w http.ResponseWriter, err error) {
 	}
 	http.Error(w, "invalid telemetry JSON", http.StatusBadRequest)
 }
+

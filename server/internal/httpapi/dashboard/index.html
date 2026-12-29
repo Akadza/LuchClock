@@ -10,7 +10,9 @@
 <body>
   <header class="topbar"><div class="topbar-inner">
     <div class="brand"><!-- brand-logo --><span class="brand-divider"></span><span class="brand-subtitle">LuchClock</span></div>
-    <div class="connection" id="connection" data-state="waiting" role="status"><span class="dot" aria-hidden="true"></span><span id="connection-text">Подключение…</span></div>
+    <div class="topbar-actions"><div class="connection" id="connection" data-state="waiting" role="status"><span class="dot" aria-hidden="true"></span><span id="connection-text">Подключение…</span></div>
+      <button id="settings-button" class="settings-button" type="button" aria-label="Настройки контроллера" title="Настройки контроллера" hidden><span aria-hidden="true">⚙</span></button>
+    </div>
   </div></header>
   <main>
     <div class="overview">
@@ -117,5 +119,19 @@
     </template>
     <noscript>Для мониторинга необходим JavaScript.</noscript>
   </main>
+  <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title">
+    <div class="settings-heading">
+      <div>
+        <h2 id="settings-title">Настройки</h2>
+        <p id="settings-firmware" class="settings-meta"></p>
+      </div>
+      <button id="settings-close" class="settings-button" type="button" aria-label="Закрыть настройки">×</button>
+    </div>
+    <div class="settings-content-area">
+      <p id="settings-message" class="settings-message" role="status">Загрузка…</p>
+      <div id="settings-content"></div>
+    </div>
+  </dialog>
 </body>
 </html>
+

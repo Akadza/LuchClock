@@ -70,6 +70,18 @@ func NewRegistryWithEventLimit(limit int) *Registry {
 	}}
 }
 
+// HasDevice checks the fixed set of controller IDs without mutating state.
+func (r *Registry) HasDevice(id string) bool {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	for i := range r.entries {
+		if r.entries[i].id == id {
+			return true
+		}
+	}
+	return false
+}
+
 // RecordSimulated replaces a single simulated sample. Invalid input is rejected.
 func (r *Registry) RecordSimulated(id string, rawAngle uint16) bool {
 	if rawAngle > 4095 {
@@ -148,3 +160,4 @@ func (r *Registry) appendEvent(e *entry, event Event) {
 	}
 	e.events = append(e.events, event)
 }
+

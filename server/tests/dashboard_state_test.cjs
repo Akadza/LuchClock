@@ -7,13 +7,19 @@ class Element {
  replaceChildren(...nodes){this.children=nodes}
  setAttribute(name,value){this[name]=value}
  removeAttribute(name){delete this[name]}
+ getAttribute(name){return this[name]??null}
+ addEventListener(name,fn){this[name+'Handler']=fn}
+ showModal(){this.open=true}
+ close(){this.open=false;this.closeHandler?.()}
 }
 const views=new Map(['device-template','devices','connection','connection-text','server-time'].map(id=>[id,new Element()]));
 views.get('connection').dataset.state='waiting';views.get('device-template').content={firstElementChild:new Element()};
-const fakeDocument={getElementById:id=>views.get(id),createElement:()=>new Element(),createTextNode:text=>({textContent:text})};
+const getView=(map,id)=>map.get(id)??(map.set(id,new Element()),map.get(id));
+const docListeners={};
+const fakeDocument={body:{dataset:{}},addEventListener:(key,fn)=>docListeners[key]=fn,getElementById:id=>getView(views,id),createElement:()=>new Element(),createTextNode:text=>({textContent:text})};
 const sources=[];class FakeSource {constructor(url){this.url=url;sources.push(this)}addEventListener(key,fn){this[key]=fn}close(){this.closed=true}}
 const clocks=[0,1024,2048,3072].map((a,i)=>({id:'clock-'+(i+1),online:true,telemetry:{raw_angle:a,source:'simulator',received_at:'2026-12-29T13:40:12+03:00'}}));
-let timeoutFn;const listeners={};const context={document:fakeDocument,EventSource:FakeSource,window:{addEventListener:(key,fn)=>listeners[key]=fn},setTimeout:fn=>{timeoutFn=fn;return 1},clearTimeout:()=>{},Intl,Date,JSON,Map,Set};
+let timeoutFn;const listeners={};const context={document:fakeDocument,EventSource:FakeSource,window:{location:{pathname:'/'},history:{pushState:(_state,_title,href)=>context.window.location.pathname=href},addEventListener:(key,fn)=>listeners[key]=fn},setTimeout:fn=>{timeoutFn=fn;return 1},clearTimeout:()=>{},Intl,Date,JSON,Map,Set};
 vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname, '../internal/httpapi/dashboard/app.js'),'utf8'),context);
 const cards=views.get('devices').children;
 const currentTime=()=>views.get('server-time').textContent;
@@ -41,8 +47,9 @@ console.log('PASS fake DOM: server time, demo hands, waiting, live, offline, dis
 const detailViews=new Map(['device-template','devices','connection','connection-text','server-time','page-title','nav-clock-3','device-nav','device-diagnostics','device-status-panel','device-events','raw-code','sensor-angle','sample-source','sample-time','sample-status','event-list','event-empty','event-status'].map(id=>[id,new Element()]));
 detailViews.get('connection').dataset.state='waiting';
 detailViews.get('device-template').content={firstElementChild:new Element()};
-const detailDoc={...fakeDocument,body:{dataset:{device:'clock-3'}},getElementById:id=>detailViews.get(id)};
+const detailDoc={...fakeDocument,body:{dataset:{device:'clock-3'}},getElementById:id=>getView(detailViews,id)};
 vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'../internal/httpapi/dashboard/app.js'),'utf8'),{...context,document:detailDoc});
+context.window.location.pathname='/devices/clock-3';
 const dc=detailViews.get('devices').children, value=id=>detailViews.get(id).textContent;
 assert.equal(dc.length,1);
 assert.equal(value('page-title'),'Циферблат 3');
@@ -77,11 +84,26 @@ console.log('PASS fake DOM: detail routing, selected device, diagnostics, stale 
 
 (async () => {
   const calls=[];
+  let pendingSettings=null;
+  let delaySettings=false;
   let journal={revision:1,limit:100,events:[{code:'link_online',at:dataTime}]};
   const sourceDoc={...detailDoc};
   vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'../internal/httpapi/dashboard/app.js'),'utf8'),{
     ...context,document:sourceDoc,AbortSignal,
-    fetch:async url=>{calls.push(url);return {ok:true,json:async()=>journal}}
+    fetch:async url=>{
+      calls.push(url);
+      if (url.endsWith('/settings')) {
+        if (delaySettings) return new Promise(resolve=>{pendingSettings=resolve});
+        return {ok:true,json:async()=>({
+        schema_version:1,device_id:'clock-3',firmware_version:'test-v2',revision:7,
+        groups:[{title:'Параметры прошивки',fields:[
+          {key:'custom_limit',label:'Новый параметр',type:'integer',value:42,unit:'с'},
+          {key:'custom_flag',label:'Новый флаг',type:'boolean',value:true}
+        ]}]
+      })};
+      }
+      return {ok:true,json:async()=>journal};
+    }
   });
   const flush=()=>new Promise(resolve=>setImmediate(resolve));
   const frame=rev=>({devices:clocks.map(d=>({...d,event_revision:d.id==='clock-3'?rev:0}))});
@@ -97,7 +119,53 @@ console.log('PASS fake DOM: detail routing, selected device, diagnostics, stale 
   assert.equal(detailViews.get('event-list').children[0].dataset.level,'warning');
   sources.at(-1).onerror(); assert.equal(value('event-status'),'Журнал не обновляется');
   emit(frame(2)); await flush(); assert.equal(calls.length,3);
+  const oldSource=sources.at(-1), sourceCount=sources.length;
+  const clickRoute=href=>{
+    let prevented=false;
+    const link=new Element(); link.href=href;
+    docListeners.click({button:0,target:{closest:()=>link},preventDefault:()=>{prevented=true}});
+    assert.ok(prevented);
+  };
+  clickRoute('/devices/clock-2');
+  assert.equal(value('page-title'),'Циферблат 2');
+  assert.equal(value('raw-code'),'1024 / 4095');
+  assert.equal(sources.at(-1),oldSource);assert.equal(sources.length,sourceCount);
+  assert.equal(value('server-time'),'13:40:12');
+  await flush();
+  assert.equal(calls.at(-1),'/api/v1/devices/clock-2/events');
+  clickRoute('/');
+  assert.equal(value('page-title'),'Башенные часы');
+  assert.equal(detailViews.get('devices').children.length,4);
+  context.window.location.pathname='/devices/clock-3';listeners.popstate();
+  assert.equal(value('raw-code'),'2048 / 4095');
+  assert.equal(sources.length,sourceCount);
+  const gear=detailViews.get('settings-button');
+  const dialog=detailViews.get('settings-dialog');
+  assert.equal(gear.hidden,false);
+  gear.clickHandler();
+  await flush();
+  assert.equal(dialog.open,true);
+  assert.equal(calls.at(-1),'/api/v1/devices/clock-3/settings');
+  const group=detailViews.get('settings-content').children[0];
+  assert.equal(group.children[0].textContent,'Параметры прошивки');
+  assert.equal(group.children[1].children[0].children[0].textContent,'Новый параметр');
+  assert.equal(group.children[1].children[0].children[1].textContent,'42 с');
+  assert.equal(group.children[1].children[1].children[1].textContent,'Да');
+  clickRoute('/devices/clock-1');
+  assert.equal(dialog.open,false);
+  delaySettings=true;
+  gear.clickHandler();
+  await flush();
+  clickRoute('/devices/clock-2');
+  pendingSettings({ok:true,json:async()=>({schema_version:1,device_id:'clock-1',firmware_version:'late',revision:1,groups:[{title:'Чужие данные',fields:[]}]})});
+  await flush();
+  assert.equal(dialog.open,false);
+  assert.equal(detailViews.get('settings-content').children.length,0);
+  assert.equal(value('page-title'),'Циферблат 2');
   listeners.pagehide();
+  console.log('PASS dynamic settings schema and dialog reset on navigation');
+  console.log('PASS navigation: same SSE, immediate sample, home and history');
   console.log('PASS fake DOM: per-device journal, revision-driven requests, link loss and refresh');
   require('./dashboard_layout_test.cjs');
 })().catch(err=>{console.error(err);process.exitCode=1});
+

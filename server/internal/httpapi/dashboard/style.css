@@ -157,3 +157,29 @@ html:has(body.has-background) {
   background:linear-gradient(rgba(17,20,24,.76),rgba(17,20,24,.76)),url("/assets/background.jpg") center/cover no-repeat fixed;
 }
 body.has-background { background:transparent }
+
+
+.topbar-actions { display:flex; align-items:center; gap:12px }
+.settings-button { display:grid; place-items:center; border:1px solid var(--line); background:var(--panel); color:var(--muted); font:22px/1 system-ui,sans-serif; width:36px; height:36px; border-radius:8px; padding:0; cursor:pointer; flex:none }
+.settings-button:hover { color:var(--text); border-color:#586572 }
+.settings-button:focus-visible { outline:2px solid var(--blue); outline-offset:2px }
+.settings-dialog { width:min(640px,calc(100% - 32px)); max-height:85dvh; padding:0; border:1px solid var(--line); border-radius:11px; background:var(--panel); color:var(--text); overflow:auto; box-shadow:0 12px 40px #0006 }
+.settings-dialog::backdrop { background:#080b0fbb }
+.settings-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 20px; border-bottom:1px solid var(--line) }
+.settings-heading h2 { font-size:20px; font-weight:550 }
+.settings-meta { color:var(--muted); font-size:12px }
+.settings-meta:empty { display:none }
+.settings-content-area { padding:16px 20px }
+.settings-message { color:var(--muted); font-size:13px }
+.settings-message:empty { display:none }
+.settings-group + .settings-group { margin-top:20px }
+.settings-group h3 { margin:0 0 8px; font-size:15px; font-weight:550 }
+.settings-group dl { margin:0 }
+.settings-row { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere }
+.settings-row dt { color:var(--muted) }
+.settings-row dd { margin:0; text-align:right }
+@media (max-width:380px) {
+  .topbar-inner,.topbar-actions { gap:8px }
+  .settings-button { width:32px; height:32px }
+  .brand-logo { max-width:76px }
+}

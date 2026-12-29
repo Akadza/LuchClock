@@ -1,7 +1,7 @@
 'use strict';
 const ids = ['clock-1', 'clock-2', 'clock-3', 'clock-4'];
 const cards = new Map();
-const selectedID = ids.includes(document.body?.dataset.device) ? document.body.dataset.device : null;
+let selectedID = ids.includes(document.body?.dataset.device) ? document.body.dataset.device : null;
 const template = document.getElementById('device-template');
 const container = document.getElementById('devices');
 const connection = document.getElementById('connection');
@@ -10,38 +10,76 @@ const serverTime = document.getElementById('server-time');
 let latest = null;
 let source = null;
 let watchdog = 0;
-for (const id of selectedID ? [selectedID] : ids) {
-  const index = ids.indexOf(id);
-  const card = template.content.firstElementChild.cloneNode(true);
-  const link = card.querySelector('.device-link');
-  link.textContent = 'Циферблат ' + (index + 1);
-  if (!selectedID) link.setAttribute('href', '/devices/' + id);
-  container.append(card);
-  cards.set(id, {card, status:card.querySelector('.status-text'), reading:card.querySelector('.clock-reading'), note:card.querySelector('.reading-note'), hour:card.querySelector('.hour-hand'), minute:card.querySelector('.minute-hand')});
-}
-let detail = null;
-if (selectedID) {
-  const title = 'Циферблат ' + (ids.indexOf(selectedID) + 1);
+const detail = {
+  raw: document.getElementById('raw-code'),
+  angle: document.getElementById('sensor-angle'),
+  source: document.getElementById('sample-source'),
+  time: document.getElementById('sample-time'),
+  status: document.getElementById('sample-status'),
+  journalList: document.getElementById('event-list'),
+  journalEmpty: document.getElementById('event-empty'),
+  journalStatus: document.getElementById('event-status'),
+  journalRevision: null,
+  journalBusy: false,
+  journalEpoch: 0
+};
+function renderRoute(id) {
+  closeSettings();
+  invalidateJournal();
+  selectedID = id;
+  if (id) document.body.dataset.device = id;
+  else delete document.body.dataset.device;
+  const title = id ? 'Циферблат ' + (ids.indexOf(id) + 1) : 'Башенные часы';
   document.getElementById('page-title').textContent = title;
   document.title = 'LuchClock — ' + title;
-  document.getElementById('nav-' + selectedID).setAttribute('aria-current', 'page');
-  for (const id of ['device-nav', 'device-diagnostics', 'device-status-panel', 'device-events']) {
-    document.getElementById(id).hidden = false;
+  for (const deviceID of ids) {
+    const link = document.getElementById('nav-' + deviceID);
+    if (deviceID === id) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
   }
-  detail = {
-    raw: document.getElementById('raw-code'),
-    angle: document.getElementById('sensor-angle'),
-    source: document.getElementById('sample-source'),
-    time: document.getElementById('sample-time'),
-    status: document.getElementById('sample-status'),
-    journalList: document.getElementById('event-list'),
-    journalEmpty: document.getElementById('event-empty'),
-    journalStatus: document.getElementById('event-status'),
-    journalRevision: null,
-    journalBusy: false,
-    journalEpoch: 0
-  };
+  for (const panel of ['device-nav', 'device-diagnostics', 'device-status-panel', 'device-events']) {
+    document.getElementById(panel).hidden = !id;
+  }
+  settings.button.hidden = !id;
+  detail.journalList.replaceChildren();
+  detail.journalList.hidden = true;
+  detail.journalEmpty.hidden = false;
+  detail.journalEmpty.textContent = 'Ожидание данных';
+  detail.journalStatus.textContent = '';
+  cards.clear();
+  const nodes = [];
+  for (const deviceID of id ? [id] : ids) {
+    const card = template.content.firstElementChild.cloneNode(true);
+    const link = card.querySelector('.device-link');
+    link.textContent = 'Циферблат ' + (ids.indexOf(deviceID) + 1);
+    if (!id) link.setAttribute('href', '/devices/' + deviceID);
+    nodes.push(card);
+    cards.set(deviceID, {card, status:card.querySelector('.status-text'), reading:card.querySelector('.clock-reading'), note:card.querySelector('.reading-note'), hour:card.querySelector('.hour-hand'), minute:card.querySelector('.minute-hand')});
+  }
+  container.replaceChildren(...nodes);
+  draw(latest, connection.dataset.state === 'live' && latest !== null);
 }
+function routeID(path) {
+  if (path === '/') return null;
+  const id = path.startsWith('/devices/') ? path.slice(9) : '';
+  return ids.includes(id) ? id : undefined;
+}
+document.addEventListener('click', event => {
+  if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const link = event.target.closest?.('a[href]');
+  if (!link || link.getAttribute('target') || link.getAttribute('download') !== null) return;
+  const href = link.getAttribute('href');
+  const id = routeID(href ?? '');
+  if (id === undefined) return;
+  event.preventDefault();
+  if (id === selectedID) return;
+  window.history.pushState(null, '', href);
+  renderRoute(id);
+});
+window.addEventListener('popstate', () => {
+  const id = routeID(window.location.pathname);
+  if (id !== undefined && id !== selectedID) renderRoute(id);
+});
 function validSnapshot(data) {
   if (!data || !Array.isArray(data.devices) || data.devices.length !== ids.length ||
       typeof data.server_time !== 'string' || !Number.isFinite(Date.parse(data.server_time)) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(data.server_time)) return false;
@@ -78,7 +116,7 @@ function draw(data, live) {
     view.reading.textContent = pos.text;
     view.note.textContent = !t ? 'Пример · нет данных' : state === 'online' ? 'Демо' : 'Демо · последнее';
   }
-  if (detail) {
+  if (selectedID) {
     const device = states.get(selectedID);
     drawDiagnostics(device, live);
     if (live && Number.isSafeInteger(device?.event_revision)) refreshJournal(device.event_revision);
@@ -147,16 +185,120 @@ async function refreshJournal(revision) {
   } catch {
     if (epoch === detail.journalEpoch) detail.journalStatus.textContent = 'Не удалось обновить журнал';
   } finally {
-    detail.journalBusy = false;
+    if (epoch === detail.journalEpoch) detail.journalBusy = false;
   }
 }
 function invalidateJournal() {
-  if (!detail) return;
   detail.journalEpoch++;
+  detail.journalBusy = false;
   detail.journalRevision = null;
   detail.journalStatus.textContent = 'Журнал не обновляется';
 }
+// A firmware-supplied schema is the only source of settings labels and values.
+const settings = {
+  button: document.getElementById('settings-button'),
+  dialog: document.getElementById('settings-dialog'),
+  close: document.getElementById('settings-close'),
+  title: document.getElementById('settings-title'),
+  firmware: document.getElementById('settings-firmware'),
+  content: document.getElementById('settings-content'),
+  message: document.getElementById('settings-message'),
+  epoch: 0
+};
+function clearSettings(message = '') {
+  settings.epoch++;
+  settings.content.replaceChildren();
+  settings.firmware.textContent = '';
+  settings.message.textContent = message;
+}
+function closeSettings() {
+  clearSettings();
+  if (settings.dialog.open) settings.dialog.close();
+}
+function boundedText(value, max) {
+  return typeof value === 'string' && value.length > 0 && value.length <= max;
+}
+function validSettings(data, id) {
+  if (!data || data.schema_version !== 1 || data.device_id !== id ||
+      !boundedText(data.firmware_version, 100) || !Number.isSafeInteger(data.revision) || data.revision < 0 ||
+      !Array.isArray(data.groups) || data.groups.length > 16) return false;
+  const keys = new Set();
+  for (const group of data.groups) {
+    if (!group || !boundedText(group.title, 100) || !Array.isArray(group.fields) || group.fields.length > 128) return false;
+    for (const field of group.fields) {
+      if (!field || !boundedText(field.key, 100) || keys.has(field.key) ||
+          !boundedText(field.label, 150) || (field.unit !== undefined && !boundedText(field.unit, 30))) return false;
+      keys.add(field.key);
+      if (keys.size > 128) return false;
+      const v = field.value;
+      if (v === null) {
+        if (!['boolean','integer','number','text','enum'].includes(field.type)) return false;
+      } else if (field.type === 'boolean' ? typeof v !== 'boolean'
+          : field.type === 'integer' ? !Number.isSafeInteger(v)
+          : field.type === 'number' ? typeof v !== 'number' || !Number.isFinite(v)
+          : ['text','enum'].includes(field.type) ? typeof v !== 'string' || v.length > 512
+          : true) return false;
+    }
+  }
+  return true;
+}
+function renderSettings(data) {
+  settings.firmware.textContent = 'Прошивка ' + data.firmware_version;
+  settings.message.textContent = data.groups.some(g => g.fields.length) ? 'Просмотр параметров' : 'Нет доступных параметров';
+  const sections = [];
+  for (const group of data.groups) {
+    if (!group.fields.length) continue;
+    const section = document.createElement('section');
+    section.className = 'settings-group';
+    const title = document.createElement('h3');
+    title.textContent = group.title;
+    const list = document.createElement('dl');
+    for (const field of group.fields) {
+      const row = document.createElement('div');
+      row.className = 'settings-row';
+      const label = document.createElement('dt');
+      label.textContent = field.label;
+      const value = document.createElement('dd');
+      const text = field.value === null ? '—' : field.type === 'boolean' ? (field.value ? 'Да' : 'Нет') : String(field.value);
+      value.textContent = text + (field.value !== null && field.unit ? ' ' + field.unit : '');
+      row.append(label);
+      row.append(value);
+      list.append(row);
+    }
+    section.append(title);
+    section.append(list);
+    sections.push(section);
+  }
+  settings.content.replaceChildren(...sections);
+}
+async function openSettings() {
+  const id = selectedID;
+  if (!id || settings.dialog.open) return;
+  clearSettings('Загрузка…');
+  const epoch = settings.epoch;
+  settings.title.textContent = 'Настройки · Циферблат ' + (ids.indexOf(id) + 1);
+  settings.dialog.showModal();
+  try {
+    const response = await fetch('/api/v1/devices/' + id + '/settings', {cache:'no-store', signal:AbortSignal.timeout(4000)});
+    if (epoch !== settings.epoch || id !== selectedID || !settings.dialog.open) return;
+    if (response.status === 503) {
+      settings.message.textContent = 'Контроллер пока не предоставил настройки';
+      return;
+    }
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const data = await response.json();
+    if (epoch !== settings.epoch || id !== selectedID || !settings.dialog.open) return;
+    if (!validSettings(data, id)) throw new Error('invalid settings');
+    renderSettings(data);
+  } catch {
+    if (epoch === settings.epoch && settings.dialog.open) settings.message.textContent = 'Не удалось получить настройки';
+  }
+}
+settings.button.addEventListener('click', openSettings);
+settings.close.addEventListener('click', closeSettings);
+settings.dialog.addEventListener('close', () => { if (!settings.dialog.open) clearSettings(); });
 function markLost() {
+  if (settings.dialog.open) clearSettings('Связь потеряна. Откройте настройки после восстановления.');
   invalidateJournal();
   connection.dataset.state = 'lost';
   connectionText.textContent = 'Поток прерван';
@@ -183,7 +325,8 @@ function connect() {
   current.onerror = () => { if (source === current) markLost(); };
   armWatchdog();
 }
-window.addEventListener('pagehide', () => { clearTimeout(watchdog); source?.close(); source = null; invalidateJournal(); });
+window.addEventListener('pagehide', () => { clearTimeout(watchdog); source?.close(); source = null; closeSettings(); invalidateJournal(); });
 window.addEventListener('pageshow', event => { if (event.persisted && !source) { markLost(); connect(); } });
-draw(null, false);
+renderRoute(selectedID);
 connect();
+
