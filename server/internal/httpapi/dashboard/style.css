@@ -139,3 +139,13 @@ body[data-device] .reading-label { display:none }
   .device-title,.detail-header h2 { font-size:14px }
   .device-status { font-size:12px }
 }
+@media (max-width:360px) {
+  .overview { min-height:44px }
+  .overview h1 { font-size:18px }
+  .summary-label { font-size:11px }
+  .summary-time time { font-size:18px }
+  .device-nav .all-devices span { display:none }
+  .device-header { gap:6px; padding-inline:10px }
+  .device-title { font-size:13px }
+  .device-status { font-size:11px; gap:4px }
+}
