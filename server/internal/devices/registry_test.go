@@ -34,3 +34,36 @@ func TestSnapshotDoesNotShareMutableTelemetry(t *testing.T) {
 		t.Fatalf("mutation leaked into registry: %d", got)
 	}
 }
+
+func TestJournalBoundedAndIsolated(t *testing.T) {
+	r := NewRegistryWithEventLimit(2)
+	r.RecordSimulated("clock-1", 1)
+	r.RecordSimulated("clock-1", 2)
+	first, _ := r.Events("clock-1")
+	if first.Revision != 1 || len(first.Events) != 1 { t.Fatalf("duplicate event: %+v", first) }
+	r.mu.Lock()
+	r.entries[0].last.ReceivedAt = time.Now().Add(-time.Hour)
+	r.mu.Unlock()
+	if d := r.Snapshot()[0]; d.Online || d.EventRevision != 2 { t.Fatalf("offline snapshot: %+v", d) }
+	r.Snapshot()
+	r.RecordSimulated("clock-1", 3)
+	j, _ := r.Events("clock-1")
+	if j.Revision != 3 || len(j.Events) != 2 || j.Events[0].Code != "link_online" || j.Events[1].Code != "link_offline" { t.Fatalf("bounded journal: %+v", j) }
+	j.Events[0].Code = "changed"
+	again, _ := r.Events("clock-1")
+	if again.Events[0].Code != "link_online" { t.Fatal("journal mutation leaked") }
+	other, _ := r.Events("clock-2")
+	if other.Revision != 0 || len(other.Events) != 0 { t.Fatalf("other journal: %+v", other) }
+	if _, ok := r.Events("unknown"); ok { t.Fatal("unknown journal accepted") }
+}
+
+func TestJournalDetectsGapWithoutSnapshot(t *testing.T) {
+	r := NewRegistry()
+	r.RecordSimulated("clock-4", 1)
+	r.mu.Lock()
+	r.entries[3].last.ReceivedAt = time.Now().Add(-time.Hour)
+	r.mu.Unlock()
+	r.RecordSimulated("clock-4", 2)
+	j, _ := r.Events("clock-4")
+	if j.Revision != 3 || len(j.Events) != 3 || j.Events[1].Code != "link_offline" { t.Fatalf("missed gap: %+v", j) }
+}

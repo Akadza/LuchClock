@@ -38,7 +38,7 @@ emit({devices:clocks.map(d=>({id:d.id,online:false}))});assert.equal(note(0),'П
 listeners.pagehide();assert.equal(sources[1].closed,true);
 console.log('PASS fake DOM: server time, demo hands, waiting, live, offline, disconnected, watchdog, reconnect, malformed frame, pagehide');
 
-const detailViews=new Map(['device-template','devices','connection','connection-text','server-time','page-title','nav-clock-3','device-nav','device-diagnostics','device-status-panel','device-events','raw-code','sensor-angle','sample-source','sample-time','sample-status'].map(id=>[id,new Element()]));
+const detailViews=new Map(['device-template','devices','connection','connection-text','server-time','page-title','nav-clock-3','device-nav','device-diagnostics','device-status-panel','device-events','raw-code','sensor-angle','sample-source','sample-time','sample-status','event-list','event-empty','event-status'].map(id=>[id,new Element()]));
 detailViews.get('connection').dataset.state='waiting';
 detailViews.get('device-template').content={firstElementChild:new Element()};
 const detailDoc={...fakeDocument,body:{dataset:{device:'clock-3'}},getElementById:id=>detailViews.get(id)};
@@ -74,3 +74,29 @@ emit({devices:[clocks[0],clocks[0],clocks[2],clocks[3]]});
 assert.equal(dc[0].dataset.state,'unknown');
 listeners.pagehide();
 console.log('PASS fake DOM: detail routing, selected device, diagnostics, stale samples, missing samples, malformed frame');
+
+(async () => {
+  const calls=[];
+  let journal={revision:1,limit:100,events:[{code:'link_online',at:dataTime}]};
+  const sourceDoc={...detailDoc};
+  vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'../internal/httpapi/dashboard/app.js'),'utf8'),{
+    ...context,document:sourceDoc,AbortSignal,
+    fetch:async url=>{calls.push(url);return {ok:true,json:async()=>journal}}
+  });
+  const flush=()=>new Promise(resolve=>setImmediate(resolve));
+  const frame=rev=>({devices:clocks.map(d=>({...d,event_revision:d.id==='clock-3'?rev:0}))});
+  emit(frame(1)); await flush();
+  assert.equal(calls.length,1);
+  assert.equal(calls[0],'/api/v1/devices/clock-3/events');
+  assert.equal(detailViews.get('event-list').children.length,1);
+  assert.equal(detailViews.get('event-list').children[0].children[1].textContent,'Связь установлена');
+  assert.equal(value('event-status'),'1 / 100 · RAM сервера');
+  emit(frame(1)); await flush(); assert.equal(calls.length,1);
+  journal={revision:2,limit:100,events:[{code:'link_offline',at:dataTime}]};
+  emit(frame(2)); await flush(); assert.equal(calls.length,2);
+  assert.equal(detailViews.get('event-list').children[0].dataset.level,'warning');
+  sources.at(-1).onerror(); assert.equal(value('event-status'),'Журнал не обновляется');
+  emit(frame(2)); await flush(); assert.equal(calls.length,3);
+  listeners.pagehide();
+  console.log('PASS fake DOM: per-device journal, revision-driven requests, link loss and refresh');
+})().catch(err=>{console.error(err);process.exitCode=1});

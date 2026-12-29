@@ -48,7 +48,9 @@
       </section>
       <section id="device-events" class="detail-panel" aria-labelledby="events-title" hidden>
         <header class="detail-header"><h2 id="events-title">Журнал событий</h2></header>
-        <p class="empty-state">Журнал пока не подключён</p>
+        <p id="event-empty" class="empty-state">Ожидание данных</p>
+        <ol id="event-list" class="journal-list" hidden></ol>
+        <p id="event-status" class="journal-status" role="status"></p>
       </section>
     </div>
     <template id="device-template">

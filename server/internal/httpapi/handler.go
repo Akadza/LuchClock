@@ -14,7 +14,11 @@ const maxSampleBytes = 1024
 
 // NewHandler assembles the HTTP routes for the loopback development server.
 func NewHandler() http.Handler {
-	registry := devices.NewRegistry()
+	return NewHandlerWithEventLimit(devices.DefaultEventLimit)
+}
+
+func NewHandlerWithEventLimit(limit int) http.Handler {
+	registry := devices.NewRegistryWithEventLimit(limit)
 	mux := http.NewServeMux()
 	registerDashboard(mux)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -26,6 +30,16 @@ func NewHandler() http.Handler {
 		_ = json.NewEncoder(w).Encode(currentSnapshot(registry))
 	})
 	mux.Handle("GET /api/v1/devices/stream", newDeviceStream(registry))
+	mux.HandleFunc("GET /api/v1/devices/{id}/events", func(w http.ResponseWriter, req *http.Request) {
+		journal, ok := registry.Events(req.PathValue("id"))
+		if !ok {
+			http.NotFound(w, req)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		_ = json.NewEncoder(w).Encode(journal)
+	})
 	mux.HandleFunc("POST /api/v1/simulator/{id}/telemetry", func(w http.ResponseWriter, req *http.Request) {
 		receiveSimulatedSample(w, req, registry)
 	})

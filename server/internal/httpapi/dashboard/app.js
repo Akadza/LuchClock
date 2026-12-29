@@ -33,7 +33,13 @@ if (selectedID) {
     angle: document.getElementById('sensor-angle'),
     source: document.getElementById('sample-source'),
     time: document.getElementById('sample-time'),
-    status: document.getElementById('sample-status')
+    status: document.getElementById('sample-status'),
+    journalList: document.getElementById('event-list'),
+    journalEmpty: document.getElementById('event-empty'),
+    journalStatus: document.getElementById('event-status'),
+    journalRevision: null,
+    journalBusy: false,
+    journalEpoch: 0
   };
 }
 function validSnapshot(data) {
@@ -43,6 +49,7 @@ function validSnapshot(data) {
   for (const d of data.devices) {
     if (!d || !ids.includes(d.id) || seen.has(d.id) || typeof d.online !== 'boolean') return false;
     seen.add(d.id);
+    if (d.event_revision !== undefined && (!Number.isSafeInteger(d.event_revision) || d.event_revision < 0)) return false;
     const t = d.telemetry;
     if (t == null) { if (d.online) return false; continue; }
     if (!Number.isInteger(t.raw_angle) || t.raw_angle < 0 || t.raw_angle > 4095 || t.source !== 'simulator' || typeof t.received_at !== 'string' || !Number.isFinite(Date.parse(t.received_at))) return false;
@@ -71,7 +78,11 @@ function draw(data, live) {
     view.reading.textContent = pos.text;
     view.note.textContent = !t ? 'Пример · нет данных' : state === 'online' ? 'Демо' : 'Демо · последнее';
   }
-  if (detail) drawDiagnostics(states.get(selectedID), live);
+  if (detail) {
+    const device = states.get(selectedID);
+    drawDiagnostics(device, live);
+    if (live && Number.isSafeInteger(device?.event_revision)) refreshJournal(device.event_revision);
+  }
   serverTime.textContent = live ? data.server_time.slice(11,19) : '—';
   if (live) serverTime.dateTime = data.server_time; else serverTime.removeAttribute('datetime');
 }
@@ -92,7 +103,61 @@ function drawDiagnostics(device, live) {
     detail.time.removeAttribute('datetime');
   }
 }
+const eventLabels = {
+  link_online: ['Связь установлена', 'info'],
+  link_offline: ['Нет телеметрии более 10 с', 'warning']
+};
+function validJournal(data) {
+  return data && Number.isSafeInteger(data.revision) && data.revision >= 0 &&
+    Number.isInteger(data.limit) && data.limit >= 1 && data.limit <= 1000 &&
+    Array.isArray(data.events) && data.events.length <= data.limit &&
+    data.events.every(e => e && Object.hasOwn(eventLabels, e.code) &&
+      typeof e.at === 'string' && Number.isFinite(Date.parse(e.at)) && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(e.at));
+}
+async function refreshJournal(revision) {
+  if (detail.journalBusy || detail.journalRevision === revision) return;
+  const epoch = detail.journalEpoch;
+  detail.journalBusy = true;
+  try {
+    const response = await fetch('/api/v1/devices/' + selectedID + '/events', {cache:'no-store', signal:AbortSignal.timeout(4000)});
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const data = await response.json();
+    if (epoch !== detail.journalEpoch) return;
+    if (!validJournal(data)) throw new Error('invalid journal');
+    const items = data.events.map(event => {
+      const row = document.createElement('li');
+      const time = document.createElement('time');
+      const message = document.createElement('span');
+      const [label, level] = eventLabels[event.code];
+      time.dateTime = event.at;
+      time.textContent = event.at.slice(8,10) + '.' + event.at.slice(5,7) + ' ' + event.at.slice(11,19);
+      message.className = 'event-message';
+      message.textContent = label;
+      row.dataset.level = level;
+      row.append(time);
+      row.append(message);
+      return row;
+    });
+    detail.journalList.replaceChildren(...items);
+    detail.journalList.hidden = items.length === 0;
+    detail.journalEmpty.hidden = items.length !== 0;
+    detail.journalEmpty.textContent = 'Событий нет';
+    detail.journalStatus.textContent = items.length + ' / ' + data.limit + ' · RAM сервера';
+    detail.journalRevision = data.revision;
+  } catch {
+    if (epoch === detail.journalEpoch) detail.journalStatus.textContent = 'Не удалось обновить журнал';
+  } finally {
+    detail.journalBusy = false;
+  }
+}
+function invalidateJournal() {
+  if (!detail) return;
+  detail.journalEpoch++;
+  detail.journalRevision = null;
+  detail.journalStatus.textContent = 'Журнал не обновляется';
+}
 function markLost() {
+  invalidateJournal();
   connection.dataset.state = 'lost';
   connectionText.textContent = 'Поток прерван';
   draw(latest, false);
@@ -118,7 +183,7 @@ function connect() {
   current.onerror = () => { if (source === current) markLost(); };
   armWatchdog();
 }
-window.addEventListener('pagehide', () => { clearTimeout(watchdog); source?.close(); source = null; });
+window.addEventListener('pagehide', () => { clearTimeout(watchdog); source?.close(); source = null; invalidateJournal(); });
 window.addEventListener('pageshow', event => { if (event.persisted && !source) { markLost(); connect(); } });
 draw(null, false);
 connect();

@@ -6,7 +6,7 @@
 }
 * { box-sizing:border-box }
 body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; font-variant-numeric:tabular-nums }
-body.has-tower::before { content:""; position:fixed; z-index:-1; inset:0; background:linear-gradient(90deg,rgba(17,20,24,.94),rgba(17,20,24,.82),rgba(17,20,24,.95)),url("/assets/tower.jpg") center/cover no-repeat; pointer-events:none }
+body.has-tower::before { content:""; position:fixed; z-index:-1; inset:0; background:linear-gradient(90deg,rgba(17,20,24,.94),rgba(17,20,24,.82),rgba(17,20,24,.95)),url("/assets/tower.jpg") center/cover no-repeat; background-position:center, calc(50% - min(3vw, 60px)) center; pointer-events:none }
 body.has-tower { isolation:isolate }
 p,h1,h2 { margin:0 }
 .topbar { border-bottom:1px solid var(--line); background:#16191d }
@@ -119,3 +119,14 @@ body[data-device] .reading-label { display:none }
   .device-switcher a { min-width:30px }
   body[data-device] .instrument { grid-template-columns:120px minmax(0,1fr); gap:12px; padding:12px 14px }
 }
+
+@media (max-width:699px) {
+  body.has-tower::before { background-position:center }
+}
+.journal-list { list-style:none; margin:0; padding:0; max-height:172px; overflow:auto; scrollbar-color:var(--line) transparent }
+.journal-list li { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:baseline; gap:9px; font-size:13px; padding:9px 0; border-bottom:1px solid var(--line) }
+.journal-list li:last-child { border-bottom:0 }
+.journal-list time { color:var(--muted); font-size:12px; white-space:nowrap }
+.journal-list li[data-level=warning] .event-message { color:var(--yellow) }
+.journal-list li[data-level=info] .event-message { color:var(--text) }
+.journal-status { color:var(--muted); font-size:12px; margin-top:8px }
