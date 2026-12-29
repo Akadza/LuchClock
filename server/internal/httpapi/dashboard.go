@@ -37,10 +37,6 @@ func registerDashboardWithBrand(mux *http.ServeMux, dir string) {
 		mark = []byte(`<img class="brand-logo" src="/assets/brand-logo" alt="Луч">`)
 	}
 	page = bytes.Replace(page, []byte("<!-- brand-logo -->"), mark, 1)
-	if tower := readBrandAsset(filepath.Join(dir, "tower.jpg"), "image/jpeg", 2*1024*1024); tower != nil {
-		mux.HandleFunc("GET /assets/tower.jpg", staticAsset("image/jpeg", tower))
-		page = bytes.Replace(page, []byte("<body>"), []byte(`<body class="has-tower">`), 1)
-	}
 	mux.HandleFunc("GET /{$}", staticAsset("text/html; charset=utf-8", page))
 	for _, id := range []string{"clock-1", "clock-2", "clock-3", "clock-4"} {
 		detailPage := bytes.Replace(page, []byte("<body"), []byte(`<body data-device="`+id+`"`), 1)

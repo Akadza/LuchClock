@@ -142,7 +142,7 @@ async function refreshJournal(revision) {
     detail.journalList.hidden = items.length === 0;
     detail.journalEmpty.hidden = items.length !== 0;
     detail.journalEmpty.textContent = 'Событий нет';
-    detail.journalStatus.textContent = items.length + ' / ' + data.limit + ' · RAM сервера';
+    detail.journalStatus.textContent = items.length + ' / ' + data.limit;
     detail.journalRevision = data.revision;
   } catch {
     if (epoch === detail.journalEpoch) detail.journalStatus.textContent = 'Не удалось обновить журнал';

@@ -90,7 +90,7 @@ console.log('PASS fake DOM: detail routing, selected device, diagnostics, stale 
   assert.equal(calls[0],'/api/v1/devices/clock-3/events');
   assert.equal(detailViews.get('event-list').children.length,1);
   assert.equal(detailViews.get('event-list').children[0].children[1].textContent,'Связь установлена');
-  assert.equal(value('event-status'),'1 / 100 · RAM сервера');
+  assert.equal(value('event-status'),'1 / 100');
   emit(frame(1)); await flush(); assert.equal(calls.length,1);
   journal={revision:2,limit:100,events:[{code:'link_offline',at:dataTime}]};
   emit(frame(2)); await flush(); assert.equal(calls.length,2);

@@ -15,17 +15,15 @@
   <main>
     <div class="overview">
       <h1 id="page-title">Башенные часы</h1>
-      <div class="summary-time"><span class="summary-label">Время сервера</span><time id="server-time">—</time></div>
-    </div>
-    <nav id="device-nav" class="device-nav" aria-label="Выбор циферблата" hidden>
-      <a class="back-link" href="/">← Все циферблаты</a>
-      <div class="device-switcher">
+      <nav id="device-nav" class="device-nav" aria-label="Выбор циферблата" hidden>
+        <a class="all-devices" href="/" aria-label="Все циферблаты" title="Все циферблаты"><span aria-hidden="true">←</span> Все</a>
         <a id="nav-clock-1" href="/devices/clock-1" aria-label="Циферблат 1">1</a>
         <a id="nav-clock-2" href="/devices/clock-2" aria-label="Циферблат 2">2</a>
         <a id="nav-clock-3" href="/devices/clock-3" aria-label="Циферблат 3">3</a>
         <a id="nav-clock-4" href="/devices/clock-4" aria-label="Циферблат 4">4</a>
-      </div>
-    </nav>
+      </nav>
+      <div class="summary-time"><span class="summary-label">Время сервера</span><time id="server-time">—</time></div>
+    </div>
     <div class="monitor-layout">
       <section class="device-grid" id="devices" aria-label="Контроллеры"></section>
       <section id="device-diagnostics" class="detail-panel" aria-labelledby="diagnostic-title" hidden>
@@ -34,7 +32,7 @@
           <div><dt>Сырой код</dt><dd id="raw-code">—</dd></div>
           <div><dt>Угол датчика</dt><dd id="sensor-angle">—</dd></div>
           <div><dt>Источник данных</dt><dd id="sample-source">—</dd></div>
-          <div><dt>Последний пакет</dt><dd><time id="sample-time">—</time></dd></div>
+          <div><dt>Пакет получен</dt><dd><time id="sample-time">—</time></dd></div>
         </dl>
       </section>
       <section id="device-status-panel" class="detail-panel" aria-labelledby="state-title" hidden>
@@ -47,10 +45,12 @@
         </dl>
       </section>
       <section id="device-events" class="detail-panel" aria-labelledby="events-title" hidden>
-        <header class="detail-header"><h2 id="events-title">Журнал событий</h2></header>
+        <header class="detail-header">
+          <h2 id="events-title">Журнал событий</h2>
+          <span id="event-status" class="journal-status" role="status" title="Записей в памяти сервера / лимит"></span>
+        </header>
         <p id="event-empty" class="empty-state">Ожидание данных</p>
         <ol id="event-list" class="journal-list" hidden></ol>
-        <p id="event-status" class="journal-status" role="status"></p>
       </section>
     </div>
     <template id="device-template">

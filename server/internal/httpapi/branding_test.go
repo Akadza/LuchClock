@@ -45,20 +45,17 @@ func TestDashboardOptionalBranding(t *testing.T) {
 	}
 	mux = http.NewServeMux()
 	registerDashboardWithBrand(mux, dir)
-	page = get(mux, "/").Body.String()
-	if !strings.Contains(page, "src=\"/assets/brand-logo\"") || !strings.Contains(page, "<body class=\"has-tower\">") {
-		t.Fatal("configured branding not included")
-	}
-	for _, tc := range []struct {
-		path, media string
-		want        []byte
-	}{
-		{"/assets/brand-logo", "image/png", logo.Bytes()},
-		{"/assets/tower.jpg", "image/jpeg", tower.Bytes()},
-	} {
-		res := get(mux, tc.path)
-		if res.Code != http.StatusOK || res.Header().Get("Content-Type") != tc.media || !bytes.Equal(res.Body.Bytes(), tc.want) {
-			t.Fatalf("wrong asset response for %s", tc.path)
+	for _, route := range []string{"/", "/devices/clock-1"} {
+		page = get(mux, route).Body.String()
+		if !strings.Contains(page, `src="/assets/brand-logo"`) || strings.Contains(page, "has-tower") {
+			t.Fatalf("unexpected branding on %s", route)
 		}
+	}
+	res := get(mux, "/assets/brand-logo")
+	if res.Code != http.StatusOK || res.Header().Get("Content-Type") != "image/png" || !bytes.Equal(res.Body.Bytes(), logo.Bytes()) {
+		t.Fatal("wrong logo response")
+	}
+	if got := get(mux, "/assets/tower.jpg").Code; got != http.StatusNotFound {
+		t.Fatalf("legacy background status = %d, want 404", got)
 	}
 }
