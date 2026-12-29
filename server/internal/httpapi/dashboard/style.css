@@ -119,6 +119,7 @@ body[data-device] .reading-label { display:none }
   .device-title,.detail-header h2 { font-size:14px }
   .device-status,.diagnostic-list dt,.diagnostic-list dd { font-size:12px }
   .reading-note { font-size:11px }
+  .diagnostic-list>div { min-height:28px }
 }
 @media (max-width:699px) {
   .journal-list { max-height:172px }
