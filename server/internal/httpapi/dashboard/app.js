@@ -1,6 +1,7 @@
 'use strict';
 const ids = ['clock-1', 'clock-2', 'clock-3', 'clock-4'];
 const cards = new Map();
+const selectedID = ids.includes(document.body?.dataset.device) ? document.body.dataset.device : null;
 const template = document.getElementById('device-template');
 const container = document.getElementById('devices');
 const connection = document.getElementById('connection');
@@ -9,18 +10,38 @@ const serverTime = document.getElementById('server-time');
 let latest = null;
 let source = null;
 let watchdog = 0;
-for (const [index, id] of ids.entries()) {
+for (const id of selectedID ? [selectedID] : ids) {
+  const index = ids.indexOf(id);
   const card = template.content.firstElementChild.cloneNode(true);
-  card.querySelector('.device-title').textContent = 'Циферблат ' + (index + 1);
+  const link = card.querySelector('.device-link');
+  link.textContent = selectedID ? 'Положение стрелок' : 'Циферблат ' + (index + 1);
+  if (!selectedID) link.setAttribute('href', '/devices/' + id);
   container.append(card);
   cards.set(id, {card, status:card.querySelector('.status-text'), reading:card.querySelector('.clock-reading'), note:card.querySelector('.reading-note'), hour:card.querySelector('.hour-hand'), minute:card.querySelector('.minute-hand')});
+}
+let detail = null;
+if (selectedID) {
+  const title = 'Циферблат ' + (ids.indexOf(selectedID) + 1);
+  document.getElementById('page-title').textContent = title;
+  document.title = 'LuchClock — ' + title;
+  document.getElementById('nav-' + selectedID).setAttribute('aria-current', 'page');
+  for (const id of ['device-nav', 'device-diagnostics', 'device-status-panel', 'device-events']) {
+    document.getElementById(id).hidden = false;
+  }
+  detail = {
+    raw: document.getElementById('raw-code'),
+    angle: document.getElementById('sensor-angle'),
+    source: document.getElementById('sample-source'),
+    time: document.getElementById('sample-time'),
+    status: document.getElementById('sample-status')
+  };
 }
 function validSnapshot(data) {
   if (!data || !Array.isArray(data.devices) || data.devices.length !== ids.length ||
       typeof data.server_time !== 'string' || !Number.isFinite(Date.parse(data.server_time)) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(data.server_time)) return false;
   const seen = new Set();
   for (const d of data.devices) {
-    if (!d || !cards.has(d.id) || seen.has(d.id) || typeof d.online !== 'boolean') return false;
+    if (!d || !ids.includes(d.id) || seen.has(d.id) || typeof d.online !== 'boolean') return false;
     seen.add(d.id);
     const t = d.telemetry;
     if (t == null) { if (d.online) return false; continue; }
@@ -50,8 +71,26 @@ function draw(data, live) {
     view.reading.textContent = pos.text;
     view.note.textContent = !t ? 'Пример · нет данных' : state === 'online' ? 'Демо' : 'Демо · последнее';
   }
+  if (detail) drawDiagnostics(states.get(selectedID), live);
   serverTime.textContent = live ? data.server_time.slice(11,19) : '—';
   if (live) serverTime.dateTime = data.server_time; else serverTime.removeAttribute('datetime');
+}
+function drawDiagnostics(device, live) {
+  const t = device?.telemetry;
+  const fresh = !!(t && live && device.online);
+  detail.raw.textContent = t ? t.raw_angle + ' / 4095' : '—';
+  detail.angle.textContent = t ? (t.raw_angle * 360 / 4096).toFixed(1) + '°' : '—';
+  detail.source.textContent = t ? 'Симулятор' : '—';
+  detail.status.textContent = !t ? 'Нет данных' : fresh ? '' : 'Последние данные';
+  detail.status.dataset.stale = String(!!t && !fresh);
+  if (t) {
+    const date = t.received_at.slice(0,10).split('-').reverse().join('.');
+    detail.time.textContent = date + ' ' + t.received_at.slice(11,19);
+    detail.time.dateTime = t.received_at;
+  } else {
+    detail.time.textContent = '—';
+    detail.time.removeAttribute('datetime');
+  }
 }
 function markLost() {
   connection.dataset.state = 'lost';

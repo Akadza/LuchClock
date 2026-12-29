@@ -42,6 +42,10 @@ func registerDashboardWithBrand(mux *http.ServeMux, dir string) {
 		page = bytes.Replace(page, []byte("<body>"), []byte(`<body class="has-tower">`), 1)
 	}
 	mux.HandleFunc("GET /{$}", staticAsset("text/html; charset=utf-8", page))
+	for _, id := range []string{"clock-1", "clock-2", "clock-3", "clock-4"} {
+		detailPage := bytes.Replace(page, []byte("<body"), []byte(`<body data-device="`+id+`"`), 1)
+		mux.HandleFunc("GET /devices/"+id, staticAsset("text/html; charset=utf-8", detailPage))
+	}
 	mux.HandleFunc("GET /assets/dashboard.css", staticAsset("text/css; charset=utf-8", dashboardCSS))
 	mux.HandleFunc("GET /assets/dashboard.js", staticAsset("application/javascript; charset=utf-8", dashboardJS))
 }

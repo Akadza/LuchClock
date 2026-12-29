@@ -14,14 +14,47 @@
   </div></header>
   <main>
     <div class="overview">
-      <h1>Башенные часы</h1>
+      <h1 id="page-title">Башенные часы</h1>
       <div class="summary-time"><span class="summary-label">Время сервера</span><time id="server-time">—</time></div>
     </div>
-    <section class="device-grid" id="devices" aria-label="Контроллеры"></section>
+    <nav id="device-nav" class="device-nav" aria-label="Выбор циферблата" hidden>
+      <a class="back-link" href="/">← Все циферблаты</a>
+      <div class="device-switcher">
+        <a id="nav-clock-1" href="/devices/clock-1" aria-label="Циферблат 1">1</a>
+        <a id="nav-clock-2" href="/devices/clock-2" aria-label="Циферблат 2">2</a>
+        <a id="nav-clock-3" href="/devices/clock-3" aria-label="Циферблат 3">3</a>
+        <a id="nav-clock-4" href="/devices/clock-4" aria-label="Циферблат 4">4</a>
+      </div>
+    </nav>
+    <div class="monitor-layout">
+      <section class="device-grid" id="devices" aria-label="Контроллеры"></section>
+      <section id="device-diagnostics" class="detail-panel" aria-labelledby="diagnostic-title" hidden>
+        <header class="detail-header"><h2 id="diagnostic-title">Диагностика AS5600</h2><span id="sample-status" class="detail-muted"></span></header>
+        <dl class="diagnostic-list">
+          <div><dt>Сырой код</dt><dd id="raw-code">—</dd></div>
+          <div><dt>Угол датчика</dt><dd id="sensor-angle">—</dd></div>
+          <div><dt>Источник данных</dt><dd id="sample-source">—</dd></div>
+          <div><dt>Последний пакет</dt><dd><time id="sample-time">—</time></dd></div>
+        </dl>
+      </section>
+      <section id="device-status-panel" class="detail-panel" aria-labelledby="state-title" hidden>
+        <header class="detail-header"><h2 id="state-title">Состояние контроллера</h2></header>
+        <dl class="diagnostic-list state-list">
+          <div><dt>Режим работы</dt><dd>—</dd></div>
+          <div><dt>Двигатель</dt><dd>—</dd></div>
+          <div><dt>Синхронизация NTP</dt><dd>—</dd></div>
+          <div><dt>Магнитное поле</dt><dd>—</dd></div>
+        </dl>
+      </section>
+      <section id="device-events" class="detail-panel" aria-labelledby="events-title" hidden>
+        <header class="detail-header"><h2 id="events-title">Журнал событий</h2></header>
+        <p class="empty-state">Журнал пока не подключён</p>
+      </section>
+    </div>
     <template id="device-template">
       <article class="device" data-state="waiting">
         <header class="device-header">
-          <h2 class="device-title"></h2>
+          <h2 class="device-title"><a class="device-link"></a></h2>
           <span class="device-status"><span class="dot" aria-hidden="true"></span><span class="status-text">Ожидание</span></span>
         </header>
         <div class="instrument">
