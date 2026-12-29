@@ -14,7 +14,7 @@ for (const id of selectedID ? [selectedID] : ids) {
   const index = ids.indexOf(id);
   const card = template.content.firstElementChild.cloneNode(true);
   const link = card.querySelector('.device-link');
-  link.textContent = selectedID ? 'Положение стрелок' : 'Циферблат ' + (index + 1);
+  link.textContent = 'Циферблат ' + (index + 1);
   if (!selectedID) link.setAttribute('href', '/devices/' + id);
   container.append(card);
   cards.set(id, {card, status:card.querySelector('.status-text'), reading:card.querySelector('.clock-reading'), note:card.querySelector('.reading-note'), hour:card.querySelector('.hour-hand'), minute:card.querySelector('.minute-hand')});

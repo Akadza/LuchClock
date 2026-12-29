@@ -19,7 +19,7 @@ const fixture = read('index.html')
   .replace('<!-- brand-logo -->','<span class="brand-fallback">Луч</span>')
   .replace('</body>', '<script>window.EventSource = class {addEventListener(){} close(){}};</script><script>' +
     read('app.js') + '</script></body>');
-const sizes = [[1920,900], [1366,650], [1024,768], [700,640], [390,760], [320,640]];
+const sizes = [[1920,900], [1366,900], [1366,650], [1024,768], [700,640], [390,760], [320,640]];
 function frame(width, height, detail) {
   const page = detail ? fixture.replace('<body>', '<body data-device="clock-3">') : fixture;
   return '<iframe width="'+width+'" height="'+height+'" srcdoc="'+page.replaceAll('&','&amp;').replaceAll('"','&quot;')+'"></iframe>';
@@ -48,7 +48,11 @@ function measure() {
     }
     const root = doc.documentElement;
     return {before,after:cards(),overflow:root.scrollWidth-root.clientWidth,
-      height:root.scrollHeight, dial:rect(doc.querySelector('.dial'))};
+      height:root.scrollHeight, dial:rect(doc.querySelector('.dial')),
+      reading:rect(doc.querySelector('.clock-reading')),
+      brand:parseFloat(doc.defaultView.getComputedStyle(doc.querySelector('.brand-subtitle')).fontSize),
+      zoom:parseFloat(doc.defaultView.getComputedStyle(doc.body).zoom),
+      labels:doc.querySelectorAll('.reading-label').length};
   });
   document.getElementById('result').textContent = JSON.stringify(result);
 }
@@ -68,6 +72,14 @@ try {
     const home = result[i*2], detail = result[i*2+1];
     console.log(w,h, JSON.stringify({home:home.before,detail:detail.after}));
     assert.equal(home.before.length,4);
+    assert.equal(home.labels,0,'redundant position label');
+    assert.equal(detail.labels,0);
+    assert.deepEqual(detail.reading,home.reading,'time position at '+w);
+    if(w>=1200&&h>=820) {
+      assert.equal(home.zoom,1.25);
+      assert.equal(home.dial[2],200);
+    }
+    assert.ok(home.brand>=16);
     assert.equal(detail.before.length,4);
     assert.equal(home.overflow,0);
     assert.equal(detail.overflow,0);
