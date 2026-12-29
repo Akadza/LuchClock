@@ -13,6 +13,7 @@ func newServer(addr string) *http.Server {
 		Addr:              addr,
 		Handler:           httpapi.NewHandler(),
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       5 * time.Second,
 		IdleTimeout:       30 * time.Second,
 		MaxHeaderBytes:    16 * 1024,
 	}

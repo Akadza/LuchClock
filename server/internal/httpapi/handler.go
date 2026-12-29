@@ -2,12 +2,17 @@ package httpapi
 
 import (
 	"encoding/json"
+	"errors"
+	"io"
+	"mime"
 	"net/http"
 
 	"github.com/Akadza/LuchClock/server/internal/devices"
 )
 
-// NewHandler assembles the HTTP routes.
+const maxSampleBytes = 1024
+
+// NewHandler assembles the HTTP routes for the loopback development server.
 func NewHandler() http.Handler {
 	registry := devices.NewRegistry()
 	mux := http.NewServeMux()
@@ -21,5 +26,49 @@ func NewHandler() http.Handler {
 			Devices [4]devices.Device `json:"devices"`
 		}{Devices: registry.Snapshot()})
 	})
+	mux.HandleFunc("POST /api/v1/simulator/{id}/telemetry", func(w http.ResponseWriter, req *http.Request) {
+		receiveSimulatedSample(w, req, registry)
+	})
 	return mux
+}
+
+// receiveSimulatedSample is development-only; never expose it as a device API.
+func receiveSimulatedSample(w http.ResponseWriter, req *http.Request, registry *devices.Registry) {
+	mediaType, _, err := mime.ParseMediaType(req.Header.Get("Content-Type"))
+	if err != nil || mediaType != "application/json" {
+		http.Error(w, "expected application/json", http.StatusUnsupportedMediaType)
+		return
+	}
+	req.Body = http.MaxBytesReader(w, req.Body, maxSampleBytes)
+	decoder := json.NewDecoder(req.Body)
+	decoder.DisallowUnknownFields()
+	var sample struct {
+		RawAngle *int `json:"raw_angle"`
+	}
+	if err := decoder.Decode(&sample); err != nil {
+		sampleDecodeError(w, err)
+		return
+	}
+	if err := decoder.Decode(new(any)); err != io.EOF {
+		sampleDecodeError(w, err)
+		return
+	}
+	if sample.RawAngle == nil || *sample.RawAngle < 0 || *sample.RawAngle > 4095 {
+		http.Error(w, "raw_angle must be an integer from 0 to 4095", http.StatusBadRequest)
+		return
+	}
+	if !registry.RecordSimulated(req.PathValue("id"), uint16(*sample.RawAngle)) {
+		http.Error(w, "unknown device", http.StatusNotFound)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func sampleDecodeError(w http.ResponseWriter, err error) {
+	var limit *http.MaxBytesError
+	if errors.As(err, &limit) {
+		http.Error(w, "sample too large", http.StatusRequestEntityTooLarge)
+		return
+	}
+	http.Error(w, "invalid telemetry JSON", http.StatusBadRequest)
 }
