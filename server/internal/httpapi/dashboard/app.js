@@ -40,7 +40,6 @@ function renderRoute(id) {
   for (const panel of ['device-nav', 'device-diagnostics', 'device-status-panel', 'device-events']) {
     document.getElementById(panel).hidden = !id;
   }
-  settings.button.hidden = !id;
   detail.journalList.replaceChildren();
   detail.journalList.hidden = true;
   detail.journalEmpty.hidden = false;
@@ -53,6 +52,9 @@ function renderRoute(id) {
     const link = card.querySelector('.device-link');
     link.textContent = 'Циферблат ' + (ids.indexOf(deviceID) + 1);
     if (!id) link.setAttribute('href', '/devices/' + deviceID);
+    const gear = card.querySelector('.device-settings');
+    gear.hidden = !id;
+    if (id) gear.addEventListener('click', () => openSettings(deviceID));
     nodes.push(card);
     cards.set(deviceID, {card, status:card.querySelector('.status-text'), reading:card.querySelector('.clock-reading'), note:card.querySelector('.reading-note'), hour:card.querySelector('.hour-hand'), minute:card.querySelector('.minute-hand')});
   }
@@ -196,7 +198,6 @@ function invalidateJournal() {
 }
 // A firmware-supplied schema is the only source of settings labels and values.
 const settings = {
-  button: document.getElementById('settings-button'),
   dialog: document.getElementById('settings-dialog'),
   close: document.getElementById('settings-close'),
   title: document.getElementById('settings-title'),
@@ -271,9 +272,8 @@ function renderSettings(data) {
   }
   settings.content.replaceChildren(...sections);
 }
-async function openSettings() {
-  const id = selectedID;
-  if (!id || settings.dialog.open) return;
+async function openSettings(id) {
+  if (!id || id !== selectedID || settings.dialog.open) return;
   clearSettings('Загрузка…');
   const epoch = settings.epoch;
   settings.title.textContent = 'Настройки · Циферблат ' + (ids.indexOf(id) + 1);
@@ -294,7 +294,6 @@ async function openSettings() {
     if (epoch === settings.epoch && settings.dialog.open) settings.message.textContent = 'Не удалось получить настройки';
   }
 }
-settings.button.addEventListener('click', openSettings);
 settings.close.addEventListener('click', closeSettings);
 settings.dialog.addEventListener('close', () => { if (!settings.dialog.open) clearSettings(); });
 function markLost() {

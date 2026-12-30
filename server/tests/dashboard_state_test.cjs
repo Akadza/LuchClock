@@ -27,7 +27,12 @@ const dataTime='2026-12-29T13:40:12.123456789+03:00';
 const reading=i=>cards[i].querySelector('.clock-reading').textContent;
 const note=i=>cards[i].querySelector('.reading-note').textContent;
 assert.equal(cards.length,4);assert.equal(currentTime(),'—');assert.equal(reading(0),'10:10');assert.equal(note(0),'Пример · нет данных');
-for (let i=0;i<4;i++) assert.equal(cards[i].querySelector('.device-link').href,'/devices/clock-'+(i+1));
+for (let i=0;i<4;i++) {
+  assert.equal(cards[i].querySelector('.device-link').href,'/devices/clock-'+(i+1));
+  const gear=cards[i].querySelector('.device-settings');
+  assert.equal(gear.hidden,true);
+  assert.equal(gear.clickHandler,undefined);
+}
 const emit=(data,src=sources.at(-1))=>src.devices({data:JSON.stringify({server_time:dataTime,...data})});
 emit({devices:clocks});
 assert.equal(currentTime(),'13:40:12');
@@ -139,9 +144,12 @@ console.log('PASS fake DOM: detail routing, selected device, diagnostics, stale 
   context.window.location.pathname='/devices/clock-3';listeners.popstate();
   assert.equal(value('raw-code'),'2048 / 4095');
   assert.equal(sources.length,sourceCount);
-  const gear=detailViews.get('settings-button');
+  const currentGear=()=>detailViews.get('devices').children[0].querySelector('.device-settings');
+  const gear=currentGear();
   const dialog=detailViews.get('settings-dialog');
   assert.equal(gear.hidden,false);
+  emit(frame(2)); await flush();
+  assert.equal(currentGear(),gear,'telemetry preserves the settings control');
   gear.clickHandler();
   await flush();
   assert.equal(dialog.open,true);
@@ -154,8 +162,12 @@ console.log('PASS fake DOM: detail routing, selected device, diagnostics, stale 
   clickRoute('/devices/clock-1');
   assert.equal(dialog.open,false);
   delaySettings=true;
+  assert.notEqual(currentGear(),gear);
   gear.clickHandler();
+  assert.equal(dialog.open,false,'detached button cannot open settings for another device');
+  currentGear().clickHandler();
   await flush();
+  assert.equal(calls.at(-1),'/api/v1/devices/clock-1/settings');
   clickRoute('/devices/clock-2');
   pendingSettings({ok:true,json:async()=>({schema_version:1,device_id:'clock-1',firmware_version:'late',revision:1,groups:[{title:'Чужие данные',fields:[]}]})});
   await flush();

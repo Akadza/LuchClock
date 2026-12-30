@@ -33,6 +33,13 @@ function measure() {
     };
     const cards = () => Array.from(doc.querySelectorAll('.device, .detail-panel:not([hidden])'),rect);
     const before = cards();
+    const buttons = Array.from(doc.querySelectorAll('.device-settings:not([hidden])'));
+    const button = buttons[0];
+    const gear = button ? rect(button) : null;
+    const note = doc.createRange();
+    note.selectNodeContents(doc.querySelector('.reading-note'));
+    const noteRect = note.getBoundingClientRect();
+    const textBounds = [noteRect.x,noteRect.y,noteRect.width,noteRect.height];
     if (doc.body.dataset.device) {
       const list = doc.getElementById('event-list');
       doc.getElementById('event-empty').hidden = true;
@@ -49,7 +56,9 @@ function measure() {
     const root = doc.documentElement;
     return {before,after:cards(),overflow:root.scrollWidth-root.clientWidth,
       height:root.scrollHeight, dial:rect(doc.querySelector('.dial')),
-      reading:rect(doc.querySelector('.clock-reading')),
+      reading:rect(doc.querySelector('.clock-reading')), gear, gearCount:buttons.length,
+      gearInCard:!!button?.closest('.device'), textBounds,
+      gearName:button?.getAttribute('aria-label'), gearTarget:button?.getAttribute('aria-controls'),
       brand:parseFloat(doc.defaultView.getComputedStyle(doc.querySelector('.brand-subtitle')).fontSize),
       zoom:parseFloat(doc.defaultView.getComputedStyle(doc.body).zoom),
       labels:doc.querySelectorAll('.reading-label').length};
@@ -72,6 +81,21 @@ try {
     const home = result[i*2], detail = result[i*2+1];
     console.log(w,h, JSON.stringify({home:home.before,detail:detail.after}));
     assert.equal(home.before.length,4);
+    assert.equal(home.gearCount,0,'no controller settings on the overview');
+    assert.equal(detail.gearCount,1);
+    assert.equal(detail.gearInCard,true);
+    assert.equal(detail.gearName,'Настройки контроллера');
+    assert.equal(detail.gearTarget,'settings-dialog');
+    const [gx,gy,gw,gh]=detail.gear;
+    const [cx,cy,cw,ch]=detail.before[0];
+    assert.ok(gx>=cx+cw/2 && gy>=cy+ch/2,'gear in lower right at '+w);
+    assert.ok(gx+gw<cx+cw && gy+gh<cy+ch,'gear inside card at '+w);
+    assert.ok(gw>=(w<700?44:24) && gh>=(w<700?44:24),'button target at '+w);
+    const overlaps = ([x,y,width,height]) => gx<x+width && gx+gw>x && gy<y+height && gy+gh>y;
+    assert.ok(!overlaps(detail.dial),'gear overlaps dial at '+w);
+    // The full reading block spans its column; the text note is measured separately.
+    assert.ok(!overlaps(detail.reading),'gear overlaps time at '+w);
+    assert.ok(!overlaps(detail.textBounds),'gear overlaps note at '+w);
     assert.equal(home.labels,0,'redundant position label');
     assert.equal(detail.labels,0);
     assert.deepEqual(detail.reading,home.reading,'time position at '+w);

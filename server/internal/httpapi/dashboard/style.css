@@ -159,13 +159,30 @@ html:has(body.has-background) {
 body.has-background { background:transparent }
 
 
-.topbar-actions { display:flex; align-items:center; gap:12px }
 .settings-button { display:grid; place-items:center; border:1px solid var(--line); background:var(--panel); color:var(--muted); font:22px/1 system-ui,sans-serif; width:36px; height:36px; border-radius:8px; padding:0; cursor:pointer; flex:none }
-.settings-button:hover { color:var(--text); border-color:#586572 }
+.settings-button:hover { color:var(--text); border-color:#586572; background:#242a30 }
 .settings-button:focus-visible { outline:2px solid var(--blue); outline-offset:2px }
+/* Device action: keep the dial and primary reading in their existing positions. */
+.device-settings { position:absolute; right:18px; bottom:10px; width:36px; height:36px; background:transparent }
+.device-settings svg { display:block; pointer-events:none }
+@media (min-width:700px) and (max-height:760px) {
+  .device-settings { width:32px; height:32px; bottom:8px }
+}
+@media (min-width:700px) and (max-width:820px) {
+  .device-settings { right:14px }
+}
+@media (max-width:699px) {
+  .device-settings,.settings-heading .settings-button { width:44px; height:44px }
+}
+/* At the compact mobile breakpoint the dial shrinks; use a real action row
+   rather than overlaying the potentially wrapped reading note. */
+@media (max-width:380px) {
+  .device-settings { position:static; margin:0 14px 12px auto }
+}
 .settings-dialog { width:min(640px,calc(100% - 32px)); max-height:85dvh; padding:0; border:1px solid var(--line); border-radius:11px; background:var(--panel); color:var(--text); overflow:auto; box-shadow:0 12px 40px #0006 }
 .settings-dialog::backdrop { background:#080b0fbb }
 .settings-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 20px; border-bottom:1px solid var(--line) }
+.settings-heading > div { min-width:0; overflow-wrap:anywhere }
 .settings-heading h2 { font-size:20px; font-weight:550 }
 .settings-meta { color:var(--muted); font-size:12px }
 .settings-meta:empty { display:none }
@@ -179,7 +196,6 @@ body.has-background { background:transparent }
 .settings-row dt { color:var(--muted) }
 .settings-row dd { margin:0; text-align:right }
 @media (max-width:380px) {
-  .topbar-inner,.topbar-actions { gap:8px }
-  .settings-button { width:32px; height:32px }
+  .topbar-inner { gap:8px }
   .brand-logo { max-width:76px }
 }

@@ -2,7 +2,9 @@
 
 The controller firmware is authoritative for parameter keys, grouping, types,
 labels, units and current values. The dashboard fetches one document only when
-the operator opens the settings dialog. It never uses another device's document.
+the operator opens the settings dialog using the gear in the selected device's
+instrument card. The global overview has no settings action. The dashboard never
+uses another device's document.
 
 GET /api/v1/devices/{id}/settings returns a versioned document:
 
