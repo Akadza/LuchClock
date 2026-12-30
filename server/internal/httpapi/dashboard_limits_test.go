@@ -60,8 +60,7 @@ func TestBrowserSavesAllJournalLimits(t *testing.T) {
 	defer cancel()
 	// An open SSE stream prevents Chrome virtual time from advancing. Report
 	// completion explicitly from the page, using real time and the real stream.
-	cmd := exec.CommandContext(ctx, chrome, "--headless", "--disable-gpu", "--no-first-run",
-		"--user-data-dir="+t.TempDir(), "--window-size=1280,720", srv.URL)
+	cmd := browserCommand(t, ctx, chrome, srv.URL)
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}

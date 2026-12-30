@@ -50,9 +50,8 @@ func TestBrowserAdminLoginAndSave(t *testing.T) {
 	pin:=sha256.Sum256(srv.Certificate().RawSubjectPublicKeyInfo)
 	ctx,cancel:=context.WithTimeout(context.Background(),30*time.Second)
 	defer cancel()
-	cmd:=exec.CommandContext(ctx,chrome,"--headless","--disable-gpu","--no-first-run",
-		"--ignore-certificate-errors-spki-list="+base64.StdEncoding.EncodeToString(pin[:]),
-		"--user-data-dir="+t.TempDir(),"--window-size=1280,720",srv.URL)
+	cmd:=browserCommand(t,ctx,chrome,
+		"--ignore-certificate-errors-spki-list="+base64.StdEncoding.EncodeToString(pin[:]),srv.URL)
 	if err:=cmd.Start();err!=nil { t.Fatal(err) }
 	exit:=make(chan error,1)
 	go func(){exit<-cmd.Wait()}()
