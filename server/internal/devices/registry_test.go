@@ -67,3 +67,25 @@ func TestJournalDetectsGapWithoutSnapshot(t *testing.T) {
 	j, _ := r.Events("clock-4")
 	if j.Revision != 3 || len(j.Events) != 3 || j.Events[1].Code != "link_offline" { t.Fatalf("missed gap: %+v", j) }
 }
+
+func TestOverviewPromotesOnlyMeasuredLossAndRecovery(t *testing.T) {
+	r := NewRegistry()
+	defer r.Journals().Close()
+	r.RecordSimulated("clock-3", 1)
+	r.RecordSimulated("clock-3", 2)
+	if r.Journals().Revision(ServerJournal) != 0 {
+		t.Fatal("first observation or routine sample leaked into overview")
+	}
+	r.mu.Lock()
+	r.entries[2].last.ReceivedAt = time.Now().Add(-time.Hour)
+	r.mu.Unlock()
+	r.Tick()
+	r.Tick()
+	r.RecordSimulated("clock-3", 3)
+	p, err := r.Journals().Read(ServerJournal)
+	if err != nil || len(p.Events) != 2 || p.Events[0].Source != "clock-3" ||
+		p.Events[0].Code != "link_online" || p.Events[0].Message != "Связь восстановлена" ||
+		p.Events[1].Code != "link_offline" || p.Events[1].Level != "warning" {
+		t.Fatalf("overview: %+v, %v", p, err)
+	}
+}

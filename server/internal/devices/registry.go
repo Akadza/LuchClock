@@ -1,163 +1,248 @@
-// Package devices defines the clock controller registry.
+// Package devices defines the clock controller registry and observation policy.
 package devices
 
 import (
+	"log"
 	"sync"
 	"time"
+
+	"github.com/Akadza/LuchClock/server/internal/journal"
 )
 
-// SimulatorFreshness is a provisional development timeout, not a motor policy.
-const SimulatorFreshness = 10 * time.Second
+const (
+	SimulatorFreshness = 10 * time.Second
+	DefaultEventLimit  = journal.DefaultLimit
+	MaxEventLimit      = journal.MaxLimit
+	ServerJournal      = "server"
+	maxPending         = 64
+)
 
-// DefaultEventLimit is a provisional, configurable per-device RAM journal size.
-const DefaultEventLimit = 100
-const MaxEventLimit = 1000
+var deviceIDs = [4]string{"clock-1", "clock-2", "clock-3", "clock-4"}
 
-// Telemetry is the last received sensor sample, not the mechanical clock time.
+func Defaults(deviceLimit int) map[string]int {
+	limits := map[string]int{ServerJournal: DefaultEventLimit}
+	for _, id := range deviceIDs {
+		limits[id] = deviceLimit
+	}
+	return limits
+}
+
+// ServerRecord is for events observed by the Go process itself.
+func ServerRecord(code, message string) journal.Record {
+	return journal.Record{
+		Event:   journal.Event{At: time.Now(), Source: ServerJournal, Code: code, Level: "info", Message: message},
+		Targets: []string{ServerJournal},
+	}
+}
+
+// The authenticated device identity must come from the transport, never a payload.
+// Promoting an event is a server policy decision, independent of SQLite.
+func deviceRecord(id string, event journal.Event, promote bool) journal.Record {
+	event.Source = id
+	targets := []string{id}
+	if promote {
+		targets = append(targets, ServerJournal)
+	}
+	return journal.Record{Event: event, Targets: targets}
+}
+
 type Telemetry struct {
 	RawAngle   uint16    `json:"raw_angle"`
 	Source     string    `json:"source"`
 	ReceivedAt time.Time `json:"received_at"`
 }
 
-// Device identifies a controller and its observed connection state.
 type Device struct {
-	ID        string     `json:"id"`
-	Online    bool       `json:"online"`
-	Telemetry *Telemetry `json:"telemetry,omitempty"`
-	EventRevision uint64 `json:"event_revision"`
-}
-
-type Event struct {
-	Code string `json:"code"`
-	At time.Time `json:"at"`
-}
-
-type Journal struct {
-	Revision uint64 `json:"revision"`
-	Limit int `json:"limit"`
-	Events []Event `json:"events"`
+	ID            string     `json:"id"`
+	Online        bool       `json:"online"`
+	Telemetry     *Telemetry `json:"telemetry,omitempty"`
+	EventRevision uint64     `json:"event_revision"`
 }
 
 type entry struct {
-	id string
-	last Telemetry
+	id     string
+	last   Telemetry
 	online bool
-	revision uint64
-	events []Event
 }
 
-// Registry holds the four expected clock controllers and their latest samples.
 type Registry struct {
 	mu      sync.RWMutex
 	entries [4]entry
-	eventLimit int
+	store   *journal.Store
+	// Ordered, bounded retry buffer. No disk I/O under the telemetry lock.
+	pending  []journal.Record
+	flushing sync.Mutex
+	degraded bool
+	dropped  uint64
 }
 
-// NewRegistry starts without any observed connections.
-func NewRegistry() *Registry {
-	return NewRegistryWithEventLimit(DefaultEventLimit)
+func NewRegistryWithStore(store *journal.Store) *Registry {
+	r := &Registry{store: store}
+	for i, id := range deviceIDs {
+		r.entries[i].id = id
+	}
+	return r
 }
 
-// NewRegistryWithEventLimit bounds memory independently for each device.
+// In-memory variants for the isolated simulator and HTTP fixtures.
+func NewRegistry() *Registry { return NewRegistryWithEventLimit(DefaultEventLimit) }
+
 func NewRegistryWithEventLimit(limit int) *Registry {
-	if limit < 1 || limit > MaxEventLimit { panic("invalid event limit") }
-	return &Registry{eventLimit: limit, entries: [4]entry{
-		{id: "clock-1"},
-		{id: "clock-2"},
-		{id: "clock-3"},
-		{id: "clock-4"},
-	}}
+	store, err := journal.Open(":memory:", Defaults(limit))
+	if err != nil {
+		panic(err)
+	}
+	return NewRegistryWithStore(store)
 }
 
-// HasDevice checks the fixed set of controller IDs without mutating state.
+func (r *Registry) Journals() *journal.Store { return r.store }
+
 func (r *Registry) HasDevice(id string) bool {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	for i := range r.entries {
-		if r.entries[i].id == id {
+	for _, known := range deviceIDs {
+		if known == id {
 			return true
 		}
 	}
 	return false
 }
 
-// RecordSimulated replaces a single simulated sample. Invalid input is rejected.
+// Only the first observation in this process stays local to the device.
+// A recovery after a measured gap is also visible in the overview.
 func (r *Registry) RecordSimulated(id string, rawAngle uint16) bool {
 	if rawAngle > 4095 {
 		return false
 	}
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	for i := range r.entries {
-		if r.entries[i].id == id {
-			e := &r.entries[i]
-			now := time.Now()
-			r.expire(e, now)
-			if !e.online {
-				r.appendEvent(e, Event{Code: "link_online", At: now})
-				e.online = true
-			}
-			e.last = Telemetry{
-				RawAngle:   rawAngle,
-				Source:     "simulator",
-				ReceivedAt: now,
-			}
-			return true
+		e := &r.entries[i]
+		if e.id != id {
+			continue
 		}
+		now := time.Now()
+		r.expire(e, now)
+		changed := !e.online
+		if changed {
+			recovered := !e.last.ReceivedAt.IsZero()
+			message := "Связь установлена"
+			if recovered {
+				message = "Связь восстановлена"
+			}
+			r.enqueue(deviceRecord(id, journal.Event{
+				At: now, Code: "link_online", Level: "info", Message: message,
+			}, recovered))
+			e.online = true
+		}
+		e.last = Telemetry{RawAngle: rawAngle, Source: "simulator", ReceivedAt: now}
+		r.mu.Unlock()
+		if changed {
+			r.Flush()
+		}
+		return true
 	}
+	r.mu.Unlock()
 	return false
 }
 
-// Snapshot returns independent copies. A stale sample remains visible as offline.
+func (r *Registry) expire(e *entry, now time.Time) bool {
+	if !e.online || now.Sub(e.last.ReceivedAt) < SimulatorFreshness {
+		return false
+	}
+	e.online = false
+	r.enqueue(deviceRecord(e.id, journal.Event{
+		At: e.last.ReceivedAt.Add(SimulatorFreshness), Code: "link_offline",
+		Level: "warning", Message: "Нет телеметрии более 10 с",
+	}, true))
+	return true
+}
+
+// Tick also runs with no dashboard connected. Retries are paced by the server.
+func (r *Registry) Tick() {
+	r.mu.Lock()
+	now := time.Now()
+	for i := range r.entries {
+		r.expire(&r.entries[i], now)
+	}
+	r.mu.Unlock()
+	r.Flush()
+}
+
 func (r *Registry) Snapshot() [4]Device {
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	now := time.Now()
 	var result [4]Device
+	changed := false
 	for i := range r.entries {
 		e := &r.entries[i]
-		r.expire(e, now)
+		if r.expire(e, now) {
+			changed = true
+		}
 		result[i].ID = e.id
-		result[i].EventRevision = e.revision
+		result[i].Online = e.online
 		if !e.last.ReceivedAt.IsZero() {
 			sample := e.last
 			result[i].Telemetry = &sample
-			result[i].Online = e.online
 		}
+	}
+	r.mu.Unlock()
+	if changed {
+		r.Flush()
+	}
+	for i := range result {
+		result[i].EventRevision = r.store.Revision(result[i].ID)
 	}
 	return result
 }
 
-// Events returns a copy in newest-first order; only observed transitions are logged.
-func (r *Registry) Events(id string) (Journal, bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	for i := range r.entries {
-		e := &r.entries[i]
-		if e.id != id { continue }
-		r.expire(e, time.Now())
-		events := make([]Event, len(e.events))
-		for j := range e.events { events[j] = e.events[len(e.events)-1-j] }
-		return Journal{Revision: e.revision, Limit: r.eventLimit, Events: events}, true
+func (r *Registry) Events(id string) (journal.Page, bool) {
+	if !r.HasDevice(id) {
+		return journal.Page{}, false
 	}
-	return Journal{}, false
+	r.Tick()
+	p, err := r.store.Read(id)
+	return p, err == nil
 }
 
-func (r *Registry) expire(e *entry, now time.Time) {
-	if e.online && now.Sub(e.last.ReceivedAt) >= SimulatorFreshness {
-		e.online = false
-		r.appendEvent(e, Event{Code: "link_offline", At: e.last.ReceivedAt.Add(SimulatorFreshness)})
-	}
-}
-
-func (r *Registry) appendEvent(e *entry, event Event) {
-	e.revision++
-	if len(e.events) == r.eventLimit {
-		copy(e.events, e.events[1:])
-		e.events[len(e.events)-1] = event
+func (r *Registry) enqueue(record journal.Record) {
+	if len(r.pending) >= maxPending {
+		r.dropped++
+		if r.dropped == 1 {
+			log.Print("journal retry queue full, dropping new events")
+		}
 		return
 	}
-	e.events = append(e.events, event)
+	r.pending = append(r.pending, record)
 }
 
+func (r *Registry) JournalStatus() (bool, uint64) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.degraded, r.dropped
+}
+
+// Keep the in-flight prefix until COMMIT. Other goroutines can enqueue or
+// read live telemetry while SQLite is busy. The next Tick drains any tail.
+func (r *Registry) Flush() {
+	if !r.flushing.TryLock() {
+		return
+	}
+	defer r.flushing.Unlock()
+	r.mu.RLock()
+	batch := r.pending
+	r.mu.RUnlock()
+	if len(batch) == 0 {
+		return
+	}
+	err := r.store.Append(batch...)
+	r.mu.Lock()
+	wasDegraded := r.degraded
+	r.degraded = err != nil
+	if err == nil {
+		r.pending = r.pending[len(batch):]
+	}
+	r.mu.Unlock()
+	if err != nil && !wasDegraded {
+		log.Printf("journal unavailable, retaining events for retry: %v", err)
+	} else if err == nil && wasDegraded {
+		log.Print("journal writes restored")
+	}
+}

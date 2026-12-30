@@ -18,10 +18,16 @@ const (
 type deviceSnapshot struct {
 	Devices    [4]devices.Device `json:"devices"`
 	ServerTime time.Time         `json:"server_time"`
+	ServerRevision uint64 `json:"server_event_revision"`
+	JournalDegraded bool `json:"journal_degraded"`
+	JournalDropped uint64 `json:"journal_dropped"`
 }
 
 func currentSnapshot(registry *devices.Registry) deviceSnapshot {
-	return deviceSnapshot{Devices: registry.Snapshot(), ServerTime: time.Now()}
+	snapshot := deviceSnapshot{Devices: registry.Snapshot(), ServerTime: time.Now()}
+	snapshot.ServerRevision = registry.Journals().Revision(devices.ServerJournal)
+	snapshot.JournalDegraded, snapshot.JournalDropped = registry.JournalStatus()
+	return snapshot
 }
 
 // Each subscriber receives the latest complete state, never a backlog.

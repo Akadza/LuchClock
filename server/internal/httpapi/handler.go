@@ -18,7 +18,10 @@ func NewHandler() http.Handler {
 }
 
 func NewHandlerWithEventLimit(limit int) http.Handler {
-	registry := devices.NewRegistryWithEventLimit(limit)
+	return HandlerForRegistry(devices.NewRegistryWithEventLimit(limit))
+}
+
+func HandlerForRegistry(registry *devices.Registry) http.Handler {
 	mux := http.NewServeMux()
 	registerDashboard(mux)
 	registerSettings(mux, registry.HasDevice, nil)
@@ -31,16 +34,7 @@ func NewHandlerWithEventLimit(limit int) http.Handler {
 		_ = json.NewEncoder(w).Encode(currentSnapshot(registry))
 	})
 	mux.Handle("GET /api/v1/devices/stream", newDeviceStream(registry))
-	mux.HandleFunc("GET /api/v1/devices/{id}/events", func(w http.ResponseWriter, req *http.Request) {
-		journal, ok := registry.Events(req.PathValue("id"))
-		if !ok {
-			http.NotFound(w, req)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Cache-Control", "no-store")
-		_ = json.NewEncoder(w).Encode(journal)
-	})
+	registerJournals(mux, registry)
 	mux.HandleFunc("POST /api/v1/simulator/{id}/telemetry", func(w http.ResponseWriter, req *http.Request) {
 		receiveSimulatedSample(w, req, registry)
 	})

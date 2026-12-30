@@ -50,3 +50,7 @@ $RECYCLE.BIN/
 
 # Private deployment branding
 /server/brand/
+
+# Local journal databases and SQLite sidecars
+/server/*.sqlite3*
+/server/var/
