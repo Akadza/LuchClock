@@ -51,6 +51,7 @@ func registerDashboardWithBrand(mux *http.ServeMux, dir string) {
 	}
 	mux.HandleFunc("GET /assets/dashboard.css", staticAsset("text/css; charset=utf-8", dashboardCSS))
 	mux.HandleFunc("GET /assets/dashboard.js", staticAsset("application/javascript; charset=utf-8", dashboardJS))
+	mux.HandleFunc("GET /assets/favicon.svg", staticAsset("image/svg+xml", dashboardFavicon))
 }
 
 func readBrandAsset(path, mediaType string, limit int64) []byte {
