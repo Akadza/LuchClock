@@ -19,9 +19,11 @@ const fixture = read('index.html')
   .replace('<!-- brand-logo -->','<span class="brand-fallback">Луч</span>')
   .replace('</body>', '<script>window.EventSource = class {addEventListener(){} close(){}};</script><script>' +
     read('app.js') + '</script></body>');
-const sizes = [[1920,900], [1366,900], [1366,650], [1280,720], [1280,640], [1280,600], [1280,560], [1280,540], [1280,820], [1024,768], [700,640], [390,760], [320,640]];
+const sizes = [[2048,1388], [1920,900], [1366,900], [1366,650], [1280,720], [1280,640], [1280,600], [1280,560], [1280,540], [1280,820], [1024,768], [700,640], [390,760], [320,640]];
 function frame(width, height, detail) {
-  const page = detail ? fixture.replace('<body>', '<body data-device="clock-3">') : fixture;
+  const page = fixture.replace('<body>', detail
+    ? '<body class="has-background" data-device="clock-3">'
+    : '<body class="has-background">');
   return '<iframe width="'+width+'" height="'+height+'" srcdoc="'+page.replaceAll('&','&amp;').replaceAll('"','&quot;')+'"></iframe>';
 }
 function measure() {
@@ -59,7 +61,7 @@ function measure() {
     const journalAfter = rect(journal);
     const listHeight = list.clientHeight, listScroll = list.scrollHeight;
     let closeButton = null, closeIcon = null;
-    let limitsHeight = null;
+    let limitsHeight = null, numberField = null;
     if (!doc.body.dataset.device) {
       const limits = doc.getElementById('limits-dialog');
       const fields = doc.getElementById('limits-fields');
@@ -70,6 +72,14 @@ function measure() {
       }
       limits.showModal();
       limitsHeight = rect(limits);
+      const input = fields.querySelector('input[type=number]');
+      const inputStyle = doc.defaultView.getComputedStyle(input);
+      numberField = {
+        width:parseFloat(inputStyle.width),
+        textAlign:inputStyle.textAlign,
+        fontSize:parseFloat(inputStyle.fontSize),
+        type:input.type
+      };
       limits.close();
     }
     if (doc.body.dataset.device) {
@@ -81,8 +91,15 @@ function measure() {
       dialog.close();
     }
     const root = doc.documentElement;
+    const background = doc.defaultView.getComputedStyle(root);
+    const photo = {
+      size:background.backgroundSize.split(',').at(-1).trim(),
+      position:background.backgroundPositionX.split(',').at(-1).trim(),
+      attachment:background.backgroundAttachment.split(',').at(-1).trim(),
+      viewportWidth:root.clientWidth
+    };
     return {before,after:cards(),overflow:root.scrollWidth-root.clientWidth,
-      closeButton, closeIcon, journalBefore, journalAfter, listHeight, listScroll, limitsHeight,
+      closeButton, closeIcon, journalBefore, journalAfter, listHeight, listScroll, limitsHeight, numberField, photo,
       limitsHidden:doc.getElementById('limits-open').hidden,
       height:root.scrollHeight, dial:rect(doc.querySelector('.dial')),
       reading:rect(doc.querySelector('.clock-reading')), gear, gearCount:buttons.length,
@@ -108,10 +125,27 @@ try {
   const result = JSON.parse(run.stdout.match(/<pre id="result">([^<]+)<\/pre>/)[1]);
   sizes.forEach(([w,h],i) => {
     const home = result[i*2], detail = result[i*2+1];
-    console.log(w,h, JSON.stringify({home:home.before,detail:detail.after,homeHeight:home.height,detailHeight:detail.height,journal:home.journalAfter,list:home.listHeight,limits:home.limitsHeight}));
+    console.log(w,h, JSON.stringify({home:home.before,detail:detail.after,homeHeight:home.height,detailHeight:detail.height,journal:home.journalAfter,list:home.listHeight,limits:home.limitsHeight,photo:home.photo,numberField:home.numberField}));
     assert.equal(home.before.length,4);
     assert.equal(home.gearCount,0,'no controller settings on the overview');
     assert.equal(home.limitsHidden,false);
+    assert.equal(home.numberField.type,'number','native number control');
+    assert.equal(home.numberField.textAlign,'center','digits separated from native arrows');
+    assert.ok(home.numberField.width>=100,'room for four digits and arrows');
+    for (const view of [home,detail]) {
+      const photoWidth = Number(view.photo.size.match(/^([\d.]+)px auto$/)?.[1]);
+      const shift = Number(view.photo.position.match(/^calc\(50% - ([\d.]+)px\)$/)?.[1]);
+      const left = (view.photo.viewportWidth-photoWidth)/2-shift;
+      const axis = left + photoWidth*891/1672;
+      assert.equal(view.photo.attachment,'fixed');
+      assert.ok(Math.abs(axis-view.photo.viewportWidth/2)<1,'tower axis centered at '+w+'x'+h);
+      assert.ok(left<=0.1 && left+photoWidth>=view.photo.viewportWidth-0.1,'photo covers width');
+      assert.ok(photoWidth*941/1672>=h-0.1,'photo covers height');
+      if(w>=700) {
+        const [first,second] = view.before;
+        assert.ok(Math.abs(axis-(first[0]+first[2]+second[0])/2)<1,'tower aligned between cards');
+      }
+    }
     assert.equal(detail.limitsHidden,true);
     assert.equal(detail.gearCount,1);
     assert.equal(detail.gearInCard,true);

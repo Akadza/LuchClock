@@ -124,7 +124,7 @@ body[data-device] .device-grid { display:contents }
 .settings-dialog.limits-dialog { width:min(440px,calc(100% - 32px)) }
 #limits-fields { margin:10px 0; padding:0; border:0; min-width:0 }
 #limits-fields label { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:6px 0; border-bottom:1px solid var(--line) }
-#limits-fields input { width:92px; padding:6px 8px; border-radius:6px; border:1px solid #586572; background:var(--bg); text-align:right }
+#limits-fields input { width:100px; padding:6px 8px; border-radius:6px; border:1px solid #586572; background:var(--bg); text-align:center }
 #limits-feedback { font-size:var(--text-row); color:var(--yellow); overflow-wrap:anywhere }
 .limits-actions { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; margin-top:14px }
 .limits-actions .action-button { min-height:36px }
@@ -179,7 +179,12 @@ body[data-device] .device-grid { display:contents }
 }
 /* The optional photo belongs to the canvas, independently of dashboard scale. */
 html:has(body.has-background) {
-  background:linear-gradient(rgba(17,20,24,.76),rgba(17,20,24,.76)),url("/assets/background.jpg") center/cover no-repeat fixed;
+  /* The 1672:941 tower photo has its axis at x=891 (53.3%).
+     Allow enough horizontal crop to center it even on wide viewports. */
+  --tower-axis-offset:.033;
+  --tower-cover-width:max(108vw,calc(100dvh * 1672 / 941));
+  background:linear-gradient(rgba(17,20,24,.76),rgba(17,20,24,.76)) center/cover no-repeat fixed,
+             url("/assets/background.jpg") calc(50% - var(--tower-cover-width) * var(--tower-axis-offset)) center/var(--tower-cover-width) auto no-repeat fixed;
 }
 body.has-background { background:transparent }
 
