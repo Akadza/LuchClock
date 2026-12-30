@@ -22,12 +22,25 @@ func NewHandlerWithEventLimit(limit int) http.Handler {
 }
 
 func HandlerForRegistry(registry *devices.Registry) http.Handler {
-	return handlerForRegistry(registry, true, localDashboard)
+	return handlerForRegistry(registry, true, localDashboard, "")
 }
 
-func handlerForRegistry(registry *devices.Registry, simulator bool, allowedDashboard func(*http.Request) bool) http.Handler {
+// Keep the simulator and health checks local while making administrative
+// writes impossible through the plaintext loopback dashboard in secure mode.
+func ReadOnlyLocalHandler(registry *devices.Registry) http.Handler {
+	h := handlerForRegistry(registry, false, func(*http.Request) bool { return false }, "readonly")
+	simulator := http.NewServeMux()
+	registerSimulator(simulator, registry)
+	return http.HandlerFunc(func(w http.ResponseWriter,req *http.Request){
+		if req.Method==http.MethodGet || req.Method==http.MethodHead { h.ServeHTTP(w,req);return }
+		if req.Method==http.MethodPost { simulator.ServeHTTP(w,req);return }
+		http.Error(w,"administration requires HTTPS",http.StatusForbidden)
+	})
+}
+
+func handlerForRegistry(registry *devices.Registry, simulator bool, allowedDashboard func(*http.Request) bool, mode string) http.Handler {
 	mux := http.NewServeMux()
-	registerDashboard(mux)
+	registerDashboardWithBrandMode(mux, "brand", mode)
 	registerSettings(mux, registry.HasDevice, nil)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
@@ -39,12 +52,14 @@ func handlerForRegistry(registry *devices.Registry, simulator bool, allowedDashb
 	})
 	mux.Handle("GET /api/v1/devices/stream", newDeviceStream(registry))
 	registerJournals(mux, registry, allowedDashboard)
-	if simulator {
-		mux.HandleFunc("POST /api/v1/simulator/{id}/telemetry", func(w http.ResponseWriter, req *http.Request) {
-			receiveSimulatedSample(w, req, registry)
-		})
-	}
+	if simulator { registerSimulator(mux,registry) }
 	return mux
+}
+
+func registerSimulator(mux *http.ServeMux, registry *devices.Registry) {
+	mux.HandleFunc("POST /api/v1/simulator/{id}/telemetry", func(w http.ResponseWriter, req *http.Request) {
+		receiveSimulatedSample(w, req, registry)
+	})
 }
 
 // receiveSimulatedSample is development-only; never expose it as a device API.

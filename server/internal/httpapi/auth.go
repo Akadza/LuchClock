@@ -1,0 +1,105 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"mime"
+	"net/http"
+	"net/netip"
+	"time"
+
+	"github.com/Akadza/LuchClock/server/internal/adminauth"
+)
+
+const sessionCookie = "__Host-luchclock_session"
+
+type adminContextKey struct{}
+
+func adminUser(req *http.Request) string {
+	user, _ := req.Context().Value(adminContextKey{}).(string)
+	return user
+}
+func token(req *http.Request) string {
+	c, err := req.Cookie(sessionCookie)
+	if err != nil { return "" }
+	return c.Value
+}
+type authStatus struct {
+	Authenticated bool `json:"authenticated"`
+	Username string `json:"username,omitempty"`
+}
+
+func setSession(w http.ResponseWriter, value string, maxAge int) {
+	http.SetCookie(w, &http.Cookie{
+		Name:sessionCookie, Value:value, Path:"/", HttpOnly:true, Secure:true,
+		SameSite:http.SameSiteStrictMode, MaxAge:maxAge,
+	})
+}
+
+// Secure viewer mode permits reads from the LAN allowlist. All mutating
+// dashboard methods, including future ones, require an authenticated admin.
+// Login/logout are handled here; no credential endpoint exists on HTTP.
+func adminDashboard(h http.Handler, manager *adminauth.Manager) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.TLS == nil {
+			http.Error(w,"HTTPS required",http.StatusForbidden)
+			return
+		}
+		switch req.URL.Path {
+		case "/api/v1/auth/session":
+			if req.Method != http.MethodGet { w.Header().Set("Allow","GET"); http.Error(w,"method not allowed",405); return }
+			user,ok:=manager.User(token(req))
+			respondJSON(w,authStatus{Authenticated:ok,Username:user})
+			return
+		case "/api/v1/auth/login":
+			if req.Method != http.MethodPost { w.Header().Set("Allow","POST"); http.Error(w,"method not allowed",405); return }
+			if !sameOriginDashboard(req) { http.Error(w,"same-origin dashboard required",403); return }
+			media,_,err:=mime.ParseMediaType(req.Header.Get("Content-Type"))
+			if err!=nil || media!="application/json" { http.Error(w,"expected application/json",415); return }
+			var body struct{ Username string `json:"username"`; Password string `json:"password"` }
+			d:=json.NewDecoder(http.MaxBytesReader(w,req.Body,2048))
+			d.DisallowUnknownFields()
+			if err:=d.Decode(&body);err!=nil || d.Decode(new(any))!=io.EOF {
+				http.Error(w,"invalid login request",400);return
+			}
+			peer,err:=netip.ParseAddrPort(req.RemoteAddr)
+			if err!=nil { http.Error(w,"invalid client",403);return }
+			value,err:=manager.Login(peer.Addr().Unmap().String(), body.Username,body.Password)
+			if err!=nil {
+				w.Header().Set("Cache-Control","no-store")
+				switch {
+				case errors.Is(err,adminauth.ErrRate):
+					w.Header().Set("Retry-After","60");http.Error(w,"too many attempts",429)
+				case errors.Is(err,adminauth.ErrDenied):
+					http.Error(w,"invalid credentials",401)
+				default: http.Error(w,"login unavailable",503)
+				}
+				return
+			}
+			manager.Logout(token(req)) // rotate any previous session
+			setSession(w,value,int(adminauth.SessionTTL/time.Second))
+			respondJSON(w,authStatus{Authenticated:true,Username:body.Username})
+			return
+		case "/api/v1/auth/logout":
+			if req.Method != http.MethodPost { w.Header().Set("Allow","POST"); http.Error(w,"method not allowed",405); return }
+			if !sameOriginDashboard(req) { http.Error(w,"same-origin dashboard required",403); return }
+			manager.Logout(token(req))
+			setSession(w,"",-1)
+			respondJSON(w,authStatus{})
+			return
+		}
+		if req.Method != http.MethodGet && req.Method != http.MethodHead {
+			if !sameOriginDashboard(req) { http.Error(w,"same-origin dashboard required",403); return }
+			user,ok:=manager.User(token(req))
+			if !ok {
+				w.Header().Set("Cache-Control","no-store")
+				http.Error(w,"administrator sign-in required",401)
+				return
+			}
+			req=req.WithContext(context.WithValue(req.Context(),adminContextKey{},user))
+		}
+		h.ServeHTTP(w,req)
+	})
+}

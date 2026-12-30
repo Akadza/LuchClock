@@ -6,6 +6,8 @@ import (
 	"net/netip"
 	"strings"
 
+	"github.com/Akadza/LuchClock/server/internal/adminauth"
+
 	"github.com/Akadza/LuchClock/server/internal/devices"
 )
 
@@ -58,22 +60,56 @@ func (a LANAccess) allowedPeer(peer netip.Addr) bool {
 	return false
 }
 
-func (a LANAccess) allowedHost(host string) bool {
-	return host == a.Address() || (a.addr.Port() == 80 && host == a.addr.Addr().String())
+func (a LANAccess) allowedHost(host string, secure bool) bool {
+	port := uint16(80)
+	if secure { port = 443 }
+	return host == a.Address() || (a.addr.Port() == port && host == a.addr.Addr().String())
+}
+
+func (a LANAccess) IP() netip.Addr { return a.addr.Addr() }
+
+// URL returns a canonical externally visible origin, explicitly formed from
+// the configured address, never from untrusted headers.
+func (a LANAccess) URL(secure bool) string {
+	if secure {
+		if a.addr.Port() == 443 { return "https://"+a.IP().String() }
+		return "https://"+a.Address()
+	}
+	if a.addr.Port() == 80 { return "http://"+a.IP().String() }
+	return "http://"+a.Address()
 }
 
 // The LAN router has no simulator ingestion route. Never trust a forwarded
 // address or host header in this direct HTTP deployment.
 func (a LANAccess) Handler(registry *devices.Registry) http.Handler {
-	h := handlerForRegistry(registry, false, sameOriginDashboard)
+	return a.restrict(handlerForRegistry(registry, false, sameOriginDashboard, ""), false)
+}
+
+func (a LANAccess) SecureHandler(registry *devices.Registry, manager *adminauth.Manager) http.Handler {
+	h := handlerForRegistry(registry, false, sameOriginDashboard, "admin")
+	return a.restrict(adminDashboard(h, manager), true)
+}
+
+func (a LANAccess) RedirectHandler(target LANAccess) http.Handler {
+	return a.restrict(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.Method != http.MethodGet && req.Method != http.MethodHead {
+			http.Error(w, "HTTPS required", http.StatusForbidden)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		http.Redirect(w, req, target.URL(true)+req.URL.RequestURI(), http.StatusTemporaryRedirect)
+	}), false)
+}
+
+func (a LANAccess) restrict(h http.Handler, secure bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		peer, err := netip.ParseAddrPort(req.RemoteAddr)
 		if err != nil || !a.allowedPeer(peer.Addr()) {
 			http.Error(w, "LAN access denied", http.StatusForbidden)
 			return
 		}
-		if !a.allowedHost(req.Host) {
-			http.Error(w, "unexpected host", http.StatusMisdirectedRequest)
+		if !a.allowedHost(req.Host, secure) || (req.TLS != nil) != secure {
+			http.Error(w, "unexpected host or protocol", http.StatusMisdirectedRequest)
 			return
 		}
 		h.ServeHTTP(w, req)

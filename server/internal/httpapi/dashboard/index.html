@@ -11,7 +11,7 @@
 <body>
   <header class="topbar"><div class="topbar-inner">
     <div class="brand"><!-- brand-logo --><span class="brand-divider"></span><span class="brand-subtitle">LuchClock</span></div>
-    <div class="connection" id="connection" data-state="waiting" role="status"><span class="dot" aria-hidden="true"></span><span id="connection-text">Подключение…</span></div>
+    <div class="topbar-actions"><div class="connection" id="connection" data-state="waiting" role="status"><span class="dot" aria-hidden="true"></span><span id="connection-text">Подключение…</span></div><button id="auth-button" class="action-button" type="button" aria-haspopup="dialog" aria-controls="auth-dialog" hidden>Войти</button></div>
   </div></header>
   <main>
     <div class="overview">
@@ -125,6 +125,20 @@
     </template>
     <noscript>Для мониторинга необходим JavaScript.</noscript>
   </main>
+  <dialog id="auth-dialog" class="settings-dialog auth-dialog" aria-labelledby="auth-title">
+    <div class="settings-heading">
+      <h2 id="auth-title">Вход администратора</h2>
+      <button id="auth-close" class="settings-button" type="button" aria-label="Закрыть вход">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>
+      </button>
+    </div>
+    <form id="auth-form" method="post" class="settings-content-area">
+      <label class="auth-field">Имя пользователя<input id="auth-user" type="text" name="username" autocomplete="username" maxlength="32" required></label>
+      <label class="auth-field">Пароль<input id="auth-password" type="password" name="password" autocomplete="current-password" maxlength="256" required></label>
+      <p class="settings-message" id="auth-feedback" role="status" aria-live="polite"></p>
+      <div class="limits-actions"><button class="action-button primary" id="auth-submit" type="submit">Войти</button></div>
+    </form>
+  </dialog>
   <dialog id="limits-dialog" class="settings-dialog limits-dialog" aria-labelledby="limits-title">
     <div class="settings-heading">
       <h2 id="limits-title">Лимиты журналов</h2>

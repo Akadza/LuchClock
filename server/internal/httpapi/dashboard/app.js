@@ -422,11 +422,18 @@ async function loadLimits() {
 function closeLimits() {
   if (limits.dialog.open && !limits.saving) limits.dialog.close();
 }
-document.getElementById('limits-open').addEventListener('click', () => {
+function openLimits() {
   if (limits.dialog.open || selectedID) return;
   limits.fields.replaceChildren();
   limits.dialog.showModal();
   loadLimits();
+}
+const authMode = document.body.dataset.auth;
+let adminAuth = null;
+document.getElementById('limits-open').addEventListener('click', () => {
+  if (authMode === 'readonly') return;
+  if (adminAuth) { adminAuth.requestLimits(); return; }
+  openLimits();
 });
 limits.close.addEventListener('click', closeLimits);
 bindDismiss(limits.dialog, closeLimits, () => !limits.saving);
@@ -463,6 +470,13 @@ limits.form.addEventListener('submit', async event => {
       headers:{'Content-Type':'application/json','X-LuchClock':'dashboard'},
       body:JSON.stringify({version:limits.config.version, limits:values, confirm_prune:reduced.length > 0})
     });
+    if (response.status === 401 && adminAuth) {
+      // Do not automatically replay a destructive request after sign-in.
+      limits.config = null;
+      limits.feedback.textContent = 'Сеанс завершён. Войдите заново и проверьте текущие лимиты.';
+      adminAuth.expired();
+      return;
+    }
     if (response.status === 409) {
       limits.config = null;
       limits.feedback.textContent = 'Лимиты уже изменены в другом окне. Загрузите текущие значения.';
@@ -483,8 +497,108 @@ limits.form.addEventListener('submit', async event => {
     limits.saving = false;
     limitFormBusy(!limits.config);
     if (saved) closeLimits();
+    if (adminAuth?.needsLogin) {
+      closeLimits();
+      adminAuth.showLogin(true);
+    }
   }
 });
+
+function installAdminUI() {
+  if (authMode !== 'admin') {
+    if (authMode === 'readonly') document.getElementById('limits-open').disabled = true;
+    return;
+  }
+  const button = document.getElementById('auth-button');
+  const dialog = document.getElementById('auth-dialog');
+  const close = document.getElementById('auth-close');
+  const form = document.getElementById('auth-form');
+  const feedback = document.getElementById('auth-feedback');
+  const username = document.getElementById('auth-user');
+  const password = document.getElementById('auth-password');
+  const submit = document.getElementById('auth-submit');
+  let session = null, busy = false, pendingLimits = false, revision = 0;
+  function showState(value) {
+    session = value?.authenticated === true && typeof value.username === 'string' ? value.username : null;
+    button.textContent = session ? 'Выйти' : 'Войти';
+    button.title = session ? 'Администратор: ' + session : 'Вход администратора';
+    button.hidden = false;
+  }
+  async function check() {
+    const current = ++revision;
+    const resp = await fetch('/api/v1/auth/session', {cache:'no-store',signal:AbortSignal.timeout(4000)});
+    if (!resp.ok) throw new Error();
+    const value = await resp.json();
+    if (current === revision) showState(value);
+    return session;
+  }
+  function showLogin(forLimits) {
+    adminAuth.needsLogin = false;
+    pendingLimits = forLimits;
+    feedback.textContent = '';
+    password.value = '';
+    if (!dialog.open) dialog.showModal();
+    username.focus();
+  }
+  function dismiss() {
+    if (!busy && dialog.open) dialog.close();
+  }
+  function setBusy(value) {
+    busy = value;
+    submit.disabled = close.disabled = username.disabled = password.disabled = value;
+  }
+  async function post(action, body) {
+    return fetch('/api/v1/auth/'+action, {method:'POST', cache:'no-store', signal:AbortSignal.timeout(5000),
+      headers:{'Content-Type':'application/json','X-LuchClock':'dashboard'},body:JSON.stringify(body)});
+  }
+  adminAuth = {needsLogin:false, showLogin, expired() { revision++; showState(null); this.needsLogin=true; },
+    async requestLimits() {
+      if (busy || dialog.open || limits.dialog.open || selectedID) return;
+      button.disabled = true;
+      try { if (await check()) openLimits(); else showLogin(true); }
+      catch { showLogin(true); feedback.textContent='Не удалось проверить сеанс. Повторите вход.'; }
+      finally { button.disabled=false; }
+    }
+  };
+  button.addEventListener('click', async () => {
+    if (busy || dialog.open) return;
+    if (!session) { showLogin(false); return; }
+    button.disabled = true;
+    try {
+      revision++;
+      const resp=await post('logout',{});
+      if (!resp.ok) throw new Error();
+      showState(null);
+      closeLimits();
+    } catch { button.title='Не удалось подтвердить выход. Повторите попытку.'; }
+    finally { button.disabled=false; }
+  });
+  form.addEventListener('submit',async event => {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    feedback.textContent='Вход…';
+    try {
+      revision++;
+      const resp=await post('login',{username:username.value,password:password.value});
+      if (resp.status===401) { feedback.textContent='Неверное имя пользователя или пароль.'; return; }
+      if (resp.status===429) { feedback.textContent='Слишком много попыток. Повторите через минуту.'; return; }
+      if (!resp.ok) throw new Error();
+      showState(await resp.json());
+      if (!session) throw new Error();
+      const next=pendingLimits;
+      setBusy(false);
+      dismiss();
+      if (next) openLimits();
+    } catch { feedback.textContent='Не удалось выполнить вход.'; }
+    finally { password.value=''; setBusy(false); }
+  });
+  close.addEventListener('click',dismiss);
+  bindDismiss(dialog,dismiss,()=>!busy);
+  dialog.addEventListener('close',()=>{password.value='';feedback.textContent='';pendingLimits=false;});
+  showState(null);
+  check().catch(()=>{});
+}
 function markLost() {
   if (settings.dialog.open) clearSettings('Связь потеряна. Откройте настройки после восстановления.');
   invalidateJournal();
@@ -516,5 +630,6 @@ function connect() {
 window.addEventListener('pagehide', () => { clearTimeout(watchdog); source?.close(); source = null; closeSettings(); invalidateJournal(); });
 window.addEventListener('pageshow', event => { if (event.persisted && !source) { markLost(); connect(); } });
 renderRoute(selectedID);
+installAdminUI();
 connect();
 

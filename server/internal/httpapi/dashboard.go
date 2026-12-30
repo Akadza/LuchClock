@@ -27,6 +27,10 @@ func registerDashboard(mux *http.ServeMux) {
 
 // Brand assets are optional local deployment files; never committed to public Git.
 func registerDashboardWithBrand(mux *http.ServeMux, dir string) {
+	registerDashboardWithBrandMode(mux, dir, "")
+}
+
+func registerDashboardWithBrandMode(mux *http.ServeMux, dir, mode string) {
 	page := dashboardHTML
 	mark := []byte(`<span class="brand-fallback">Луч</span>`)
 	logo := readBrandAsset(filepath.Join(dir, "logo.webp"), "image/webp", 512*1024)
@@ -43,6 +47,9 @@ func registerDashboardWithBrand(mux *http.ServeMux, dir string) {
 	if background := readBrandAsset(filepath.Join(dir, "background.jpg"), "image/jpeg", 2*1024*1024); background != nil {
 		mux.HandleFunc("GET /assets/background.jpg", staticAsset("image/jpeg", background))
 		page = bytes.Replace(page, []byte("<body>"), []byte(`<body class="has-background">`), 1)
+	}
+	if mode == "admin" || mode == "readonly" {
+		page = bytes.Replace(page, []byte("<body"), []byte(`<body data-auth="`+mode+`"`), 1)
 	}
 	mux.HandleFunc("GET /{$}", staticAsset("text/html; charset=utf-8", page))
 	for _, id := range []string{"clock-1", "clock-2", "clock-3", "clock-4"} {
