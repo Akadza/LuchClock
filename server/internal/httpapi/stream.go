@@ -16,11 +16,11 @@ const (
 )
 
 type deviceSnapshot struct {
-	Devices    [4]devices.Device `json:"devices"`
-	ServerTime time.Time         `json:"server_time"`
-	ServerRevision uint64 `json:"server_event_revision"`
-	JournalDegraded bool `json:"journal_degraded"`
-	JournalDropped uint64 `json:"journal_dropped"`
+	Devices         [4]devices.Device `json:"devices"`
+	ServerTime      time.Time         `json:"server_time"`
+	ServerRevision  uint64            `json:"server_event_revision"`
+	JournalDegraded bool              `json:"journal_degraded"`
+	JournalDropped  uint64            `json:"journal_dropped"`
 }
 
 func currentSnapshot(registry *devices.Registry) deviceSnapshot {

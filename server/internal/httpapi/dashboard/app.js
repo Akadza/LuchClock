@@ -166,7 +166,8 @@ function journalStatus() {
   const warning = latest?.journal_degraded ? 'Ошибка записи' :
     latest?.journal_dropped ? 'Пропущено: ' + latest.journal_dropped : '';
   detail.journalStatus.dataset.alert = String(!!warning);
-  detail.journalStatus.textContent = warning || detail.journalSummary || '';
+  const text = warning || detail.journalSummary || '';
+  if (detail.journalStatus.textContent !== text) detail.journalStatus.textContent = text;
 }
 function validJournal(data) {
   return data && Number.isSafeInteger(data.revision) && data.revision >= 0 &&
@@ -199,7 +200,7 @@ async function refreshJournal(revision, force = false) {
       time.dateTime = event.at;
       time.textContent = event.at.slice(8,10) + '.' + event.at.slice(5,7) + ' ' + event.at.slice(11,19);
       message.className = 'event-message';
-      message.textContent = !selectedID && event.source ? sourceLabel(event.source) + ' · ' + label : label;
+      message.textContent = !selectedID && event.source && event.source !== 'server' ? sourceLabel(event.source) + ' · ' + label : label;
       row.dataset.level = level;
       row.append(time);
       row.append(message);
@@ -455,6 +456,7 @@ limits.form.addEventListener('submit', async event => {
   limitFormBusy(true);
   limits.feedback.textContent = 'Сохранение…';
   let saved = false;
+  limits.reload.hidden = true;
   try {
     const response = await fetch(limitURL, {
       method:'PUT', cache:'no-store', signal:AbortSignal.timeout(5000),

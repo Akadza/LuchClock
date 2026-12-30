@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -35,6 +34,7 @@ func TestBrowserSavesAllJournalLimits(t *testing.T) {
 	}
 	defer store.Close()
 	h := HandlerForRegistry(devices.NewRegistryWithStore(store))
+	result := make(chan string, 1)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/":
@@ -43,6 +43,12 @@ func TestBrowserSavesAllJournalLimits(t *testing.T) {
 			html := bytes.Replace(page.Body.Bytes(), []byte("</head>"),
 				[]byte(`<script defer src="/smoke.js"></script></head>`), 1)
 			staticAsset("text/html; charset=utf-8", html)(w, r)
+		case "/smoke-result":
+			w.WriteHeader(http.StatusNoContent)
+			select {
+			case result <- r.URL.Query().Get("status"):
+			default:
+			}
 		case "/smoke.js":
 			staticAsset("application/javascript", []byte(limitsSmoke))(w, r)
 		default:
@@ -52,19 +58,27 @@ func TestBrowserSavesAllJournalLimits(t *testing.T) {
 	defer srv.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
+	// An open SSE stream prevents Chrome virtual time from advancing. Report
+	// completion explicitly from the page, using real time and the real stream.
 	cmd := exec.CommandContext(ctx, chrome, "--headless", "--disable-gpu", "--no-first-run",
-		"--user-data-dir="+t.TempDir(), "--window-size=1280,720", "--virtual-time-budget=8000", "--dump-dom", srv.URL)
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("Chrome: %v, context %v", err, ctx.Err())
+		"--user-data-dir="+t.TempDir(), "--window-size=1280,720", srv.URL)
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(string(out), `data-smoke="saved"`) {
-		start := bytes.Index(out, []byte("<body"))
-		if start < 0 {
-			t.Fatal("no browser DOM")
+	exit := make(chan error, 1)
+	go func() { exit <- cmd.Wait() }()
+	select {
+	case status := <-result:
+		cancel()
+		<-exit
+		if status != "saved" {
+			t.Fatalf("browser limit update failed: %s", status)
 		}
-		t.Fatalf("limits dialog did not save: %.160s", out[start:])
+	case err := <-exit:
+		t.Fatalf("Chrome exited before reporting: %v (context: %v)", err, ctx.Err())
 	}
+	srv.CloseClientConnections()
+	srv.Close()
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -107,5 +121,6 @@ const limitsSmoke = `
   await wait(() => get('event-status').textContent === '1 / 40');
   if (document.documentElement.scrollHeight > innerHeight) throw new Error('page overflow');
   document.body.dataset.smoke = 'saved';
-})().catch(err => {document.body.dataset.smoke = err.message;});
+})().catch(err => {document.body.dataset.smoke = err.message;})
+    .finally(() => fetch('/smoke-result?status=' + encodeURIComponent(document.body.dataset.smoke)));
 `

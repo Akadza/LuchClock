@@ -273,7 +273,8 @@ func trim(tx *sql.Tx, name string) error {
 func insert(tx *sql.Tx, r Record) error {
 	if r.At.IsZero() || len(r.Targets) == 0 || r.Source == "" || len(r.Source) > 64 ||
 		r.Code == "" || len(r.Code) > 96 || r.Level == "" || len(r.Level) > 24 ||
-		len(r.Message) > 1024 || !utf8.ValidString(r.Message) {
+		len(r.Message) > 1024 || !utf8.ValidString(r.Message) || !utf8.ValidString(r.Code) ||
+		!utf8.ValidString(r.Source) || !utf8.ValidString(r.Level) {
 		return errors.New("invalid event envelope")
 	}
 	result, err := tx.Exec("INSERT INTO events(at_us,source,code,level,message) VALUES(?,?,?,?,?)",
@@ -329,14 +330,19 @@ func (s *Store) SetLimits(next Config, confirmed bool, audit Record) error {
 		if maps.Equal(next.Limits, current.Limits) {
 			return nil
 		}
+		reduced := false
 		for name, old := range current.Limits {
 			n := next.Limits[name]
 			if !validLimit(n) {
 				return ErrInvalid
 			}
-			if n < old && !confirmed {
-				return ErrConfirm
-			}
+			reduced = reduced || n < old
+		}
+		if reduced && !confirmed {
+			return ErrConfirm
+		}
+		for name, old := range current.Limits {
+			n := next.Limits[name]
 			if n == old {
 				continue
 			}

@@ -89,3 +89,49 @@ func TestOverviewPromotesOnlyMeasuredLossAndRecovery(t *testing.T) {
 		t.Fatalf("overview: %+v, %v", p, err)
 	}
 }
+
+func TestControllerDefinesContentButNotJournalDestinations(t *testing.T) {
+	r := NewRegistry()
+	defer r.Journals().Close()
+	for _, level := range []string{"info", "warning", "error", "critical"} {
+		if err := r.RecordControllerEvent("clock-4", "future.event", level, "Поле из прошивки"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range [][3]string{
+		{"server", "new", "error"}, {"clock-5", "new", "error"},
+		{"clock-1", " ", "error"}, {"clock-1", "new", "invalid"},
+	} {
+		if r.RecordControllerEvent(tc[0], tc[1], tc[2], "test") == nil {
+			t.Fatal("invalid controller event accepted", tc)
+		}
+	}
+	fourth, ok := r.Events("clock-4")
+	main, err := r.Journals().Read(ServerJournal)
+	if !ok || err != nil || len(fourth.Events) != 4 || len(main.Events) != 2 ||
+		main.Events[0].Source != "clock-4" || main.Events[0].Level != "critical" ||
+		main.Events[1].Message != "Поле из прошивки" || main.Events[1].Level != "error" {
+		t.Fatalf("device=%+v overview=%+v err=%v", fourth, main, err)
+	}
+}
+
+func TestJournalFailureKeepsTelemetryAndBoundsBacklog(t *testing.T) {
+	r := NewRegistry()
+	if err := r.Journals().Close(); err != nil {
+		t.Fatal(err)
+	}
+	if !r.RecordSimulated("clock-1", 42) || !r.Snapshot()[0].Online {
+		t.Fatal("journal failure should not hide a live sample")
+	}
+	if bad, lost := r.JournalStatus(); !bad || lost != 0 {
+		t.Fatal("expected degraded state with pending event")
+	}
+	r.mu.Lock()
+	for range maxPending {
+		r.enqueue(ServerRecord("test", "retry"))
+	}
+	r.mu.Unlock()
+	if bad, lost := r.JournalStatus(); !bad || lost != 1 || len(r.pending) != maxPending {
+		t.Fatalf("queue: failed=%v lost=%d buffered=%d", bad, lost, len(r.pending))
+	}
+}

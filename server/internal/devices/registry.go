@@ -2,9 +2,12 @@
 package devices
 
 import (
+	"errors"
 	"log"
+	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Akadza/LuchClock/server/internal/journal"
 )
@@ -44,6 +47,28 @@ func deviceRecord(id string, event journal.Event, promote bool) journal.Record {
 		targets = append(targets, ServerJournal)
 	}
 	return journal.Record{Event: event, Targets: targets}
+}
+
+// RecordControllerEvent is the integration point for a future authenticated
+// transport. Only the server supplies the verified identity and receipt time.
+// A transport may acknowledge persistence only on nil. There is no HTTP ingest
+// route for these records while the device protocol is still under design.
+func (r *Registry) RecordControllerEvent(id, code, level, message string) error {
+	if !r.HasDevice(id) || strings.TrimSpace(code) == "" || len(code) > 96 ||
+		!utf8.ValidString(code) || !utf8.ValidString(message) || len(message) > 1024 {
+		return errors.New("invalid controller event")
+	}
+	var promote bool
+	switch level {
+	case "info", "warning":
+	case "error", "critical":
+		promote = true
+	default:
+		return errors.New("invalid event level")
+	}
+	return r.store.Append(deviceRecord(id, journal.Event{
+		At: time.Now(), Code: code, Level: level, Message: message,
+	}, promote))
 }
 
 type Telemetry struct {
