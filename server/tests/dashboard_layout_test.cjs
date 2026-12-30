@@ -45,7 +45,6 @@ function measure() {
     const journal = doc.getElementById('device-events');
     const journalBefore = rect(journal);
     {
-
       doc.getElementById('event-empty').hidden = true;
       list.hidden = false;
       for(let i=0;i<1000;i++) {
