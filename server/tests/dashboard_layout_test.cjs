@@ -53,8 +53,18 @@ function measure() {
       doc.getElementById('sample-time').textContent = '29.12.2026 15:57:10';
       doc.getElementById('sample-status').textContent = 'Последние данные';
     }
+    let closeButton = null, closeIcon = null;
+    if (doc.body.dataset.device) {
+      const dialog = doc.getElementById('settings-dialog');
+      dialog.showModal();
+      const close = doc.getElementById('settings-close');
+      closeButton = rect(close);
+      closeIcon = rect(close.querySelector('svg'));
+      dialog.close();
+    }
     const root = doc.documentElement;
     return {before,after:cards(),overflow:root.scrollWidth-root.clientWidth,
+      closeButton, closeIcon,
       height:root.scrollHeight, dial:rect(doc.querySelector('.dial')),
       reading:rect(doc.querySelector('.clock-reading')), gear, gearCount:buttons.length,
       gearInCard:!!button?.closest('.device'), textBounds,
@@ -86,6 +96,10 @@ try {
     assert.equal(detail.gearInCard,true);
     assert.equal(detail.gearName,'Настройки контроллера');
     assert.equal(detail.gearTarget,'settings-dialog');
+    const [bx,by,bw,bh] = detail.closeButton;
+    const [ix,iy,iw,ih] = detail.closeIcon;
+    assert.ok(Math.abs((bx+bw/2)-(ix+iw/2))<1,'close icon horizontal center at '+w);
+    assert.ok(Math.abs((by+bh/2)-(iy+ih/2))<1,'close icon vertical center at '+w);
     const [gx,gy,gw,gh]=detail.gear;
     const [cx,cy,cw,ch]=detail.before[0];
     assert.ok(gx>=cx+cw/2 && gy>=cy+ch/2,'gear in lower right at '+w);

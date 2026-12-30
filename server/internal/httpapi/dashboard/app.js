@@ -204,10 +204,12 @@ const settings = {
   firmware: document.getElementById('settings-firmware'),
   content: document.getElementById('settings-content'),
   message: document.getElementById('settings-message'),
+  backdropPressed: false,
   epoch: 0
 };
 function clearSettings(message = '') {
   settings.epoch++;
+  settings.backdropPressed = false;
   settings.content.replaceChildren();
   settings.firmware.textContent = '';
   settings.message.textContent = message;
@@ -295,6 +297,22 @@ async function openSettings(id) {
   }
 }
 settings.close.addEventListener('click', closeSettings);
+// Native modal dialogs retarget backdrop pointer events to the dialog itself.
+// Check viewport coordinates too, and require the gesture to start outside.
+function isSettingsBackdrop(event) {
+  if (!settings.dialog.open || event.target !== settings.dialog) return false;
+  const {left, top, right, bottom} = settings.dialog.getBoundingClientRect();
+  return event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom;
+}
+settings.dialog.addEventListener('pointerdown', event => {
+  settings.backdropPressed = event.button === 0 && isSettingsBackdrop(event);
+});
+settings.dialog.addEventListener('pointercancel', () => { settings.backdropPressed = false; });
+settings.dialog.addEventListener('click', event => {
+  const dismiss = settings.backdropPressed && event.button === 0 && isSettingsBackdrop(event);
+  settings.backdropPressed = false;
+  if (dismiss) closeSettings();
+});
 settings.dialog.addEventListener('close', () => { if (!settings.dialog.open) clearSettings(); });
 function markLost() {
   if (settings.dialog.open) clearSettings('Связь потеряна. Откройте настройки после восстановления.');

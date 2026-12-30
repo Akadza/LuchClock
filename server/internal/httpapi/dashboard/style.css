@@ -164,7 +164,7 @@ body.has-background { background:transparent }
 .settings-button:focus-visible { outline:2px solid var(--blue); outline-offset:2px }
 /* Device action: keep the dial and primary reading in their existing positions. */
 .device-settings { position:absolute; right:18px; bottom:10px; width:36px; height:36px; background:transparent }
-.device-settings svg { display:block; pointer-events:none }
+.settings-button svg { display:block; pointer-events:none }
 @media (min-width:700px) and (max-height:760px) {
   .device-settings { width:32px; height:32px; bottom:8px }
 }
