@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -14,20 +13,20 @@ func TestParseLANAccess(t *testing.T) {
 		address, cidr string
 		want          bool
 	}{
-		{"192.168.3.86:80", "192.168.3.0/24", true},
+		{"192.168.42.10:80", "192.168.42.0/24", true},
 		{"10.1.2.3:8080", "10.1.2.3/32", true},
 		{"172.31.5.7:80", "172.16.0.0/12", true},
 		{"127.0.0.1:80", "127.0.0.0/8", false},
 		{"0.0.0.0:80", "0.0.0.0/0", false},
 		{"203.0.113.1:80", "203.0.113.0/24", false},
-		{"192.168.3.86:0", "192.168.3.0/24", false},
-		{"192.168.3.86", "192.168.3.0/24", false},
-		{"192.168.3.86:80", "192.168.4.0/24", false},
-		{"192.168.3.86:80", "192.168.3.1/24", false},
-		{"192.168.3.86:80", "0.0.0.0/0", false},
+		{"192.168.42.10:0", "192.168.42.0/24", false},
+		{"192.168.42.10", "192.168.42.0/24", false},
+		{"192.168.42.10:80", "192.168.43.0/24", false},
+		{"192.168.42.10:80", "192.168.42.1/24", false},
+		{"192.168.42.10:80", "0.0.0.0/0", false},
 		{"[fd00::1]:80", "fd00::/64", false},
-		{"192.168.3.86:80", "", false},
-		{"", "192.168.3.0/24", false},
+		{"192.168.42.10:80", "", false},
+		{"", "192.168.42.0/24", false},
 	} {
 		_, err := ParseLANAccess(tc.address, tc.cidr)
 		if (err == nil) != tc.want {
@@ -37,7 +36,7 @@ func TestParseLANAccess(t *testing.T) {
 }
 
 func TestLANAccessAndLimits(t *testing.T) {
-	access, err := ParseLANAccess("192.168.3.86:80", "192.168.3.0/24")
+	access, err := ParseLANAccess("192.168.42.10:80", "192.168.42.0/24")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,8 +48,8 @@ func TestLANAccessAndLimits(t *testing.T) {
 		t.Helper()
 		req := httptest.NewRequest(method, "http://"+host+path, strings.NewReader(body))
 		req.RemoteAddr = peer
-		req.Header.Set("X-Forwarded-For", "192.168.3.9") // Must never override the real peer.
-		req.Header.Set("X-Forwarded-Host", "192.168.3.86")
+		req.Header.Set("X-Forwarded-For", "192.168.42.9") // Must never override the real peer.
+		req.Header.Set("X-Forwarded-Host", "192.168.42.10")
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Origin", origin)
 		req.Header.Set("Sec-Fetch-Site", site)
@@ -59,8 +58,8 @@ func TestLANAccessAndLimits(t *testing.T) {
 		h.ServeHTTP(rec, req)
 		return rec.Code
 	}
-	const host = "192.168.3.86"
-	const peer = "192.168.3.10:12345"
+	const host = "192.168.42.10"
+	const peer = "192.168.42.11:12345"
 	const origin = "http://" + host
 	const path = "/api/v1/journals/limits"
 	for _, tc := range []struct {
@@ -70,7 +69,7 @@ func TestLANAccessAndLimits(t *testing.T) {
 		{"GET", "/", host, peer, "", "", "", "", 200},
 		{"GET", "/devices/clock-1", host + ":80", peer, "", "", "", "", 200},
 		{"GET", "/assets/favicon.svg", host, peer, "", "", "", "", 200},
-		{"GET", path, host, "192.168.4.2:40000", "", "", "", "", 403},
+		{"GET", path, host, "192.168.43.2:40000", "", "", "", "", 403},
 		{"GET", "/", host, "127.0.0.1:40000", "", "", "", "", 403},
 		{"GET", "/", "other.example", peer, "", "", "", "", 421},
 		{"GET", "/", host + ":8080", peer, "", "", "", "", 421},
