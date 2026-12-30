@@ -61,14 +61,34 @@ func registerDashboardWithBrandMode(mux *http.ServeMux, dir, mode string) {
 		}
 		page = bytes.Replace(page, []byte(`id="limits-open"`), []byte(`id="limits-open" hidden`), 1)
 	}
-	mux.HandleFunc("GET /{$}", staticAsset("text/html; charset=utf-8", page))
+	mux.HandleFunc("GET /{$}", dashboardPage(page, mode))
 	for _, id := range []string{"clock-1", "clock-2", "clock-3", "clock-4"} {
 		detailPage := bytes.Replace(page, []byte("<body"), []byte(`<body data-device="`+id+`"`), 1)
-		mux.HandleFunc("GET /devices/"+id, staticAsset("text/html; charset=utf-8", detailPage))
+		mux.HandleFunc("GET /devices/"+id, dashboardPage(detailPage, mode))
 	}
 	mux.HandleFunc("GET /assets/dashboard.css", staticAsset("text/css; charset=utf-8", dashboardCSS))
 	mux.HandleFunc("GET /assets/dashboard.js", staticAsset("application/javascript; charset=utf-8", dashboardJS))
 	mux.HandleFunc("GET /assets/favicon.svg", staticAsset("image/svg+xml", dashboardFavicon))
+}
+
+// On a fresh HTTPS sign-in navigation, the actual password form is visible
+// from the initial HTML. Password managers can recognize and fill it as a
+// normal login page; JS upgrades it to the existing modal immediately.
+func dashboardPage(page []byte, mode string) http.HandlerFunc {
+	normal := staticAsset("text/html; charset=utf-8", page)
+	if mode != "admin" {
+		return normal
+	}
+	loginPage := bytes.Replace(page, []byte(`<dialog id="auth-dialog"`), []byte(`<dialog open id="auth-dialog"`), 1)
+	login := staticAsset("text/html; charset=utf-8", loginPage)
+	return func(w http.ResponseWriter, req *http.Request) {
+		intent := req.URL.Query().Get("login")
+		if intent == "admin" || intent == "limits" {
+			login(w, req)
+			return
+		}
+		normal(w, req)
+	}
 }
 
 func readBrandAsset(path, mediaType string, limit int64) []byte {

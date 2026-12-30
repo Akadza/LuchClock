@@ -36,8 +36,16 @@ func TestBrowserAdminLoginAndSave(t *testing.T) {
 		case "/":
 			page:=httptest.NewRecorder()
 			h.ServeHTTP(page,r)
-			html:=bytes.Replace(page.Body.Bytes(),[]byte("</head>"),[]byte(`<script defer src="/smoke.js"></script></head>`),1)
+			html:=page.Body.Bytes()
+			if r.URL.Query().Get("login")!="" {
+				// Mimic a password manager filling the initial visible HTML
+				// before our dashboard script runs. No real password profile.
+				html=bytes.Replace(html,[]byte(`<script defer src="/assets/dashboard.js"></script>`),
+					[]byte(`<script defer src="/prefill.js"></script><script defer src="/assets/dashboard.js"></script>`),1)
+			}
+			html=bytes.Replace(html,[]byte("</head>"),[]byte(`<script defer src="/smoke.js"></script></head>`),1)
 			staticAsset("text/html; charset=utf-8",html)(w,r)
+		case "/prefill.js": staticAsset("application/javascript",[]byte(adminPrefill))(w,r)
 		case "/smoke.js": staticAsset("application/javascript",[]byte(adminSmoke))(w,r)
 		case "/smoke-result":
 			w.WriteHeader(204)
@@ -65,6 +73,17 @@ func TestBrowserAdminLoginAndSave(t *testing.T) {
 	if got:=reg.Journals().Config().Limits["server"];got!=120 { t.Fatal("admin write not persisted",got) }
 }
 
+const adminPrefill = `
+(() => {
+  const get=id=>document.getElementById(id);
+  if(!get('auth-dialog').open) throw new Error('password manager needs an initially visible form');
+  if(get('auth-user').autocomplete!=='username'||get('auth-password').autocomplete!=='current-password') throw new Error('bad autocomplete attributes');
+  get('auth-user').value='browseradmin';
+  get('auth-password').value='test-browser-password';
+  document.body.dataset.prefilled='yes';
+})();
+`
+
 const adminSmoke = `
 (async function(){
   const get=id=>document.getElementById(id);
@@ -73,24 +92,39 @@ const adminSmoke = `
     throw new Error('timeout '+get('auth-feedback').textContent+' '+get('limits-feedback').textContent);
   };
   if(document.documentElement.scrollHeight>innerHeight)throw new Error('page overflow');
-  get('limits-open').click();
+  const stage=sessionStorage.getItem('smoke-stage');
+  if(!stage) {
+    sessionStorage.setItem('smoke-stage','login-for-limits');
+    get('limits-open').click();
+    return;
+  }
   await wait(()=>get('auth-dialog').open);
-  get('auth-user').value='browseradmin';
-  get('auth-password').value='test-browser-password';
-  get('auth-submit').click();
-  await wait(()=>get('limits-dialog').open&&!get('limits-fields').disabled);
-  const input=get('limits-fields').querySelector('[name=server]');
-  input.value='120';input.dispatchEvent(new Event('input',{bubbles:true}));
-  get('limits-save').click();
-  await wait(()=>!get('limits-dialog').open);
-  if(get('auth-button').textContent!=='Выйти')throw new Error('no signed-in state');
-  get('auth-button').click();
-  await wait(()=>get('auth-button').textContent==='Войти');
+  if(document.body.dataset.prefilled!=='yes'||get('auth-user').value!=='browseradmin'||get('auth-password').value!=='test-browser-password') {
+    throw new Error('page erased password-manager values');
+  }
+  if(location.search.includes('login='))throw new Error('stale login navigation');
+  if(stage==='login-for-limits') {
+    get('auth-submit').click();
+    await wait(()=>get('limits-dialog').open&&!get('limits-fields').disabled);
+    const input=get('limits-fields').querySelector('[name=server]');
+    input.value='120';input.dispatchEvent(new Event('input',{bubbles:true}));
+    get('limits-save').click();
+    await wait(()=>!get('limits-dialog').open);
+    if(get('auth-button').textContent!=='Выйти')throw new Error('no signed-in state');
+    if(get('auth-password').value!=='')throw new Error('password retained after sign-in');
+    get('auth-button').click();
+    await wait(()=>get('auth-button').textContent==='Войти');
+    const res=await fetch('/api/v1/auth/session');
+    if((await res.json()).authenticated)throw new Error('logout failed');
+    sessionStorage.setItem('smoke-stage','relogin');
+    get('auth-button').click();
+    return;
+  }
+  if(stage!=='relogin')throw new Error('unexpected stage');
   const res=await fetch('/api/v1/auth/session');
-  if((await res.json()).authenticated)throw new Error('logout failed');
-  get('limits-open').click();
-  await wait(()=>get('auth-dialog').open);
-  document.body.dataset.smoke='ok';
-})().catch(err=>{document.body.dataset.smoke=err.message})
-.finally(()=>fetch('/smoke-result?status='+encodeURIComponent(document.body.dataset.smoke)));
+  if((await res.json()).authenticated)throw new Error('autofill must not auto-submit');
+  get('auth-close').click();
+  await wait(()=>!get('auth-dialog').open&&get('auth-password').value==='');
+  await fetch('/smoke-result?status=ok');
+})().catch(err=>fetch('/smoke-result?status='+encodeURIComponent(err.message)));
 `

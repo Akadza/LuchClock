@@ -85,3 +85,22 @@ Origin и заголовок X-LuchClock при записи лимитов. API
 восстанавливать её из бэкапа без необходимости не нужно. Чтобы вернуться
 к ручному запуску, отключите службу через `sudo systemctl disable --now
 "luchclock@$(id -un).service"` и запустите прежний бинарник вручную из server/.
+
+## Диагностика ICMP Redirect (при необходимости)
+
+На сервере со статическим шлюзом временный маршрут с пометкой
+`cache <redirected>` в `ip route get CLIENT_IP` может приводить к
+асимметричной маршрутизации. LuchClock не управляет маршрутизацией ядра.
+Если после временного отключения приёма IPv4 Redirect и очистки кеша
+подключения восстановились, можно закрепить это в sysctl.d:
+
+```sh
+printf '%s\n' 'net.ipv4.conf.all.accept_redirects = 0' 'net.ipv4.conf.default.accept_redirects = 0' 'net.ipv4.conf.ens18.accept_redirects = 0' | sudo tee /etc/sysctl.d/99-luchclock-no-redirects.conf
+sudo sysctl -p /etc/sysctl.d/99-luchclock-no-redirects.conf
+sudo ip route flush cache
+```
+
+Замените ens18 на фактический сетевой интерфейс. Не применяйте параметры
+автоматически к неизвестной топологии; проверьте обратный маршрут.
+Разрешённые клиентские подсети задаются отдельно в `LUCHCLOCK_LAN_CIDR`;
+при появлении новых VLAN включайте только согласованные диапазоны LAN/VPN.

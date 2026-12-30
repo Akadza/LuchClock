@@ -532,13 +532,24 @@ function installAdminUI() {
     if (current === revision) showState(value);
     return session;
   }
+  // Use a fresh document for explicit sign-in. A tab that has just logged
+  // out should not keep or manually retrieve a password from the browser.
+  // The visible HTML form lets the browser's own password manager fill it.
   function showLogin(forLimits) {
-    adminAuth.needsLogin = false;
-    pendingLimits = forLimits;
+    const url = new URL(window.location.href);
+    url.searchParams.set('login', forLimits ? 'limits' : 'admin');
+    window.location.replace(url.href);
+  }
+  function openRequestedLogin(intent) {
+    pendingLimits = intent === 'limits' && !selectedID;
     feedback.textContent = '';
-    password.value = '';
-    if (!dialog.open) dialog.showModal();
-    username.focus();
+    // The server rendered the form visible. Upgrade the nonmodal dialog
+    // without replacing its inputs or wiping values autofilled by Chrome.
+    if (dialog.open) dialog.removeAttribute('open');
+    dialog.showModal();
+    const url = new URL(window.location.href);
+    url.searchParams.delete('login');
+    window.history.replaceState(window.history.state, '', url.href);
   }
   function dismiss() {
     if (!busy && dialog.open) dialog.close();
@@ -556,7 +567,7 @@ function installAdminUI() {
       if (busy || dialog.open || limits.dialog.open || selectedID) return;
       button.disabled = true;
       try { if (await check()) openLimits(); else showLogin(true); }
-      catch { showLogin(true); feedback.textContent='Не удалось проверить сеанс. Повторите вход.'; }
+      catch { showLogin(true); }
       finally { button.disabled=false; }
     }
   };
@@ -569,6 +580,7 @@ function installAdminUI() {
       const resp=await post('logout',{});
       if (!resp.ok) throw new Error();
       showState(null);
+      password.value = '';
       closeLimits();
     } catch { button.title='Не удалось подтвердить выход. Повторите попытку.'; }
     finally { button.disabled=false; }
@@ -596,7 +608,10 @@ function installAdminUI() {
   close.addEventListener('click',dismiss);
   bindDismiss(dialog,dismiss,()=>!busy);
   dialog.addEventListener('close',()=>{password.value='';feedback.textContent='';pendingLimits=false;});
+  window.addEventListener('pagehide',()=>{password.value='';});
   showState(null);
+  const intent = new URL(window.location.href).searchParams.get('login');
+  if (intent === 'admin' || intent === 'limits') openRequestedLogin(intent);
   check().catch(()=>{});
 }
 function markLost() {

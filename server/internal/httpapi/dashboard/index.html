@@ -132,8 +132,8 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>
       </button>
     </div>
-    <form id="auth-form" method="post" class="settings-content-area">
-      <label class="auth-field">Имя пользователя<input id="auth-user" type="text" name="username" autocomplete="username" maxlength="32" required></label>
+    <form id="auth-form" method="post" action="/api/v1/auth/login" autocomplete="on" class="settings-content-area">
+      <label class="auth-field">Имя пользователя<input id="auth-user" type="text" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="32" required></label>
       <label class="auth-field">Пароль<input id="auth-password" type="password" name="password" autocomplete="current-password" maxlength="256" required></label>
       <p class="settings-message" id="auth-feedback" role="status" aria-live="polite"></p>
       <div class="limits-actions"><button class="action-button primary" id="auth-submit" type="submit">Войти</button></div>

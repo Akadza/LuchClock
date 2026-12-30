@@ -44,6 +44,17 @@ func TestSecureViewerAndAdministrator(t *testing.T) {
 	const valid=`{"username":"operator1","password":"strong-test-password"}`
 	page:=request("GET","/","","",origin,true)
 	if page.Code!=200 || !strings.Contains(page.Body.String(),`data-auth="admin"`) { t.Fatal("viewer cannot view dashboard") }
+	for _, route := range []string{"/?login=admin", "/?login=limits", "/devices/clock-1?login=admin"} {
+		login := request("GET",route,"","",origin,true)
+		if login.Code != 200 || !strings.Contains(login.Body.String(),`<dialog open id="auth-dialog"`) ||
+			!strings.Contains(login.Body.String(),`autocomplete="current-password"`) {
+			t.Fatal("HTTPS sign-in form not rendered visibly",route,login.Code)
+		}
+	}
+	if strings.Contains(page.Body.String(),`<dialog open id="auth-dialog"`) {
+		t.Fatal("unsolicited sign-in form")
+	}
+
 	if got:=request("GET",limitPath,"","",origin,true).Code;got!=200 { t.Fatal("viewer cannot read limits",got) }
 	if got:=request("PUT",limitPath,limits,"",origin,true).Code;got!=401 { t.Fatal("anonymous write",got) }
 	if got:=request("POST",login,valid,"",origin,false).Code;got!=421 { t.Fatal("plaintext login accepted",got) }
@@ -86,6 +97,7 @@ func TestHTTPReadOnlyViewer(t *testing.T) {
 		code int
 	}{
 		{"GET", "/", host, "192.168.42.20:1234", 200},
+		{"GET", "/?login=admin", host, "192.168.42.20:1234", 200},
 		{"GET", "/devices/clock-1", host, "10.22.0.5:1234", 200},
 		{"GET", "/api/v1/journals/limits", host, "10.22.0.5:1234", 200},
 		{"GET", "/api/v1/auth/session", host, "192.168.42.20:1234", 404},
@@ -107,7 +119,7 @@ func TestHTTPReadOnlyViewer(t *testing.T) {
 		if rec.Header().Get("Set-Cookie") != "" || rec.Header().Get("Location") != "" {
 			t.Fatal("unexpected session or redirect", rec.Header())
 		}
-		if tc.path == "/" && rec.Code == 200 {
+		if strings.HasPrefix(tc.path, "/?") || (tc.path == "/" && rec.Code == 200) {
 			body := rec.Body.String()
 			if !strings.Contains(body, `data-auth="readonly"`) || strings.Contains(body, `id="auth-form"`) ||
 				!strings.Contains(body, `id="limits-open" hidden`) {
