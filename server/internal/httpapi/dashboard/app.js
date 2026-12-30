@@ -25,6 +25,7 @@ const detail = {
 };
 function renderRoute(id) {
   closeSettings();
+  closeLimits();
   invalidateJournal();
   selectedID = id;
   if (id) document.body.dataset.device = id;
@@ -37,9 +38,12 @@ function renderRoute(id) {
     if (deviceID === id) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  for (const panel of ['device-nav', 'device-diagnostics', 'device-status-panel', 'device-events']) {
+  for (const panel of ['device-nav', 'device-diagnostics', 'device-status-panel']) {
     document.getElementById(panel).hidden = !id;
   }
+  document.getElementById('device-events').hidden = false;
+  document.getElementById('events-title').textContent = id ? 'Журнал событий' : 'Журнал сервера';
+  document.getElementById('limits-open').hidden = !!id;
   detail.journalList.replaceChildren();
   detail.journalList.hidden = true;
   detail.journalEmpty.hidden = false;
@@ -85,6 +89,10 @@ window.addEventListener('popstate', () => {
 function validSnapshot(data) {
   if (!data || !Array.isArray(data.devices) || data.devices.length !== ids.length ||
       typeof data.server_time !== 'string' || !Number.isFinite(Date.parse(data.server_time)) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(data.server_time)) return false;
+  for (const key of ['server_event_revision', 'journal_dropped']) {
+    if (data[key] !== undefined && (!Number.isSafeInteger(data[key]) || data[key] < 0)) return false;
+  }
+  if (data.journal_degraded !== undefined && typeof data.journal_degraded !== 'boolean') return false;
   const seen = new Set();
   for (const d of data.devices) {
     if (!d || !ids.includes(d.id) || seen.has(d.id) || typeof d.online !== 'boolean') return false;
@@ -122,7 +130,10 @@ function draw(data, live) {
     const device = states.get(selectedID);
     drawDiagnostics(device, live);
     if (live && Number.isSafeInteger(device?.event_revision)) refreshJournal(device.event_revision);
+  } else if (live && Number.isSafeInteger(data.server_event_revision)) {
+    refreshJournal(data.server_event_revision);
   }
+  if (live) journalStatus();
   serverTime.textContent = live ? data.server_time.slice(11,19) : '—';
   if (live) serverTime.dateTime = data.server_time; else serverTime.removeAttribute('datetime');
 }
@@ -147,19 +158,33 @@ const eventLabels = {
   link_online: ['Связь установлена', 'info'],
   link_offline: ['Нет телеметрии более 10 с', 'warning']
 };
+function sourceLabel(id) {
+  if (id === 'server') return 'Сервер';
+  return ids.includes(id) ? 'Циферблат ' + (ids.indexOf(id) + 1) : id;
+}
+function journalStatus() {
+  const warning = latest?.journal_degraded ? 'Ошибка записи' :
+    latest?.journal_dropped ? 'Пропущено: ' + latest.journal_dropped : '';
+  detail.journalStatus.dataset.alert = String(!!warning);
+  detail.journalStatus.textContent = warning || detail.journalSummary || '';
+}
 function validJournal(data) {
   return data && Number.isSafeInteger(data.revision) && data.revision >= 0 &&
     Number.isInteger(data.limit) && data.limit >= 1 && data.limit <= 1000 &&
     Array.isArray(data.events) && data.events.length <= data.limit &&
-    data.events.every(e => e && Object.hasOwn(eventLabels, e.code) &&
+    data.events.every(e => e && typeof e.code === 'string' && e.code.length > 0 && e.code.length <= 96 &&
+      (e.message === undefined || (typeof e.message === 'string' && e.message.length <= 1024)) &&
+      (e.level === undefined || (typeof e.level === 'string' && e.level.length <= 24)) &&
+      (e.source === undefined || (typeof e.source === 'string' && e.source.length <= 64)) &&
       typeof e.at === 'string' && Number.isFinite(Date.parse(e.at)) && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(e.at));
 }
-async function refreshJournal(revision) {
-  if (detail.journalBusy || detail.journalRevision === revision) return;
+async function refreshJournal(revision, force = false) {
+  if (detail.journalBusy || (!force && detail.journalRevision === revision)) return;
   const epoch = detail.journalEpoch;
   detail.journalBusy = true;
   try {
-    const response = await fetch('/api/v1/devices/' + selectedID + '/events', {cache:'no-store', signal:AbortSignal.timeout(4000)});
+    const url = selectedID ? '/api/v1/devices/' + selectedID + '/events' : '/api/v1/server/events';
+    const response = await fetch(url, {cache:'no-store', signal:AbortSignal.timeout(4000)});
     if (!response.ok) throw new Error('HTTP ' + response.status);
     const data = await response.json();
     if (epoch !== detail.journalEpoch) return;
@@ -168,11 +193,13 @@ async function refreshJournal(revision) {
       const row = document.createElement('li');
       const time = document.createElement('time');
       const message = document.createElement('span');
-      const [label, level] = eventLabels[event.code];
+      const fallback = Object.hasOwn(eventLabels, event.code) ? eventLabels[event.code] : [event.code, 'info'];
+      const label = event.message || fallback[0];
+      const level = event.level || fallback[1];
       time.dateTime = event.at;
       time.textContent = event.at.slice(8,10) + '.' + event.at.slice(5,7) + ' ' + event.at.slice(11,19);
       message.className = 'event-message';
-      message.textContent = label;
+      message.textContent = !selectedID && event.source ? sourceLabel(event.source) + ' · ' + label : label;
       row.dataset.level = level;
       row.append(time);
       row.append(message);
@@ -182,10 +209,14 @@ async function refreshJournal(revision) {
     detail.journalList.hidden = items.length === 0;
     detail.journalEmpty.hidden = items.length !== 0;
     detail.journalEmpty.textContent = 'Событий нет';
-    detail.journalStatus.textContent = items.length + ' / ' + data.limit;
+    detail.journalSummary = items.length + ' / ' + data.limit;
+    journalStatus();
     detail.journalRevision = data.revision;
   } catch {
-    if (epoch === detail.journalEpoch) detail.journalStatus.textContent = 'Не удалось обновить журнал';
+    if (epoch === detail.journalEpoch) {
+      detail.journalSummary = 'Не удалось обновить журнал';
+      journalStatus();
+    }
   } finally {
     if (epoch === detail.journalEpoch) detail.journalBusy = false;
   }
@@ -194,6 +225,7 @@ function invalidateJournal() {
   detail.journalEpoch++;
   detail.journalBusy = false;
   detail.journalRevision = null;
+  detail.journalSummary = '';
   detail.journalStatus.textContent = 'Журнал не обновляется';
 }
 // A firmware-supplied schema is the only source of settings labels and values.
@@ -204,12 +236,10 @@ const settings = {
   firmware: document.getElementById('settings-firmware'),
   content: document.getElementById('settings-content'),
   message: document.getElementById('settings-message'),
-  backdropPressed: false,
   epoch: 0
 };
 function clearSettings(message = '') {
   settings.epoch++;
-  settings.backdropPressed = false;
   settings.content.replaceChildren();
   settings.firmware.textContent = '';
   settings.message.textContent = message;
@@ -296,24 +326,163 @@ async function openSettings(id) {
     if (epoch === settings.epoch && settings.dialog.open) settings.message.textContent = 'Не удалось получить настройки';
   }
 }
-settings.close.addEventListener('click', closeSettings);
-// Native modal dialogs retarget backdrop pointer events to the dialog itself.
-// Check viewport coordinates too, and require the gesture to start outside.
-function isSettingsBackdrop(event) {
-  if (!settings.dialog.open || event.target !== settings.dialog) return false;
-  const {left, top, right, bottom} = settings.dialog.getBoundingClientRect();
-  return event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom;
+// Both dialogs support keyboard dismissal and require the complete click outside.
+function bindDismiss(dialog, close, canClose = () => true) {
+  let pressed = false;
+  function outside(event) {
+    if (!dialog.open || event.target !== dialog) return false;
+    const {left, top, right, bottom} = dialog.getBoundingClientRect();
+    return event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom;
+  }
+  dialog.addEventListener('pointerdown', event => { pressed = event.button === 0 && outside(event); });
+  dialog.addEventListener('pointercancel', () => { pressed = false; });
+  dialog.addEventListener('click', event => {
+    const dismiss = pressed && event.button === 0 && outside(event);
+    pressed = false;
+    if (dismiss && canClose()) close();
+  });
+  dialog.addEventListener('cancel', event => { if (!canClose()) event.preventDefault(); });
+  dialog.addEventListener('close', () => { pressed = false; });
 }
-settings.dialog.addEventListener('pointerdown', event => {
-  settings.backdropPressed = event.button === 0 && isSettingsBackdrop(event);
-});
-settings.dialog.addEventListener('pointercancel', () => { settings.backdropPressed = false; });
-settings.dialog.addEventListener('click', event => {
-  const dismiss = settings.backdropPressed && event.button === 0 && isSettingsBackdrop(event);
-  settings.backdropPressed = false;
-  if (dismiss) closeSettings();
-});
+settings.close.addEventListener('click', closeSettings);
+bindDismiss(settings.dialog, closeSettings);
 settings.dialog.addEventListener('close', () => { if (!settings.dialog.open) clearSettings(); });
+
+// Limits belong to the server, independently of the read-only firmware schema.
+const limitNames = ['server', ...ids];
+const limitURL = '/api/v1/journals/limits';
+const limits = {
+  dialog: document.getElementById('limits-dialog'),
+  close: document.getElementById('limits-close'),
+  form: document.getElementById('limits-form'),
+  fields: document.getElementById('limits-fields'),
+  feedback: document.getElementById('limits-feedback'),
+  save: document.getElementById('limits-save'),
+  reload: document.getElementById('limits-reload'),
+  inputs: new Map(), config: null, request: 0, saving: false, confirmed: null
+};
+function limitFormBusy(busy) {
+  limits.fields.disabled = busy;
+  limits.save.disabled = busy;
+  limits.close.disabled = limits.saving;
+}
+function resetConfirmation() {
+  limits.confirmed = null;
+  limits.save.textContent = 'Сохранить';
+  limits.feedback.textContent = '';
+}
+function validConfig(data) {
+  return Number.isSafeInteger(data?.version) && data.version > 0 && data.limits &&
+    Object.keys(data.limits).length === limitNames.length &&
+    limitNames.every(name => Number.isInteger(data.limits[name]) && data.limits[name] >= 1 && data.limits[name] <= 1000);
+}
+function displayLimits(config) {
+  limits.config = config;
+  limits.fields.replaceChildren();
+  limits.inputs.clear();
+  for (const name of limitNames) {
+    const label = document.createElement('label');
+    label.textContent = sourceLabel(name);
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = '1';
+    input.max = '1000';
+    input.step = '1';
+    input.required = true;
+    input.value = String(config.limits[name]);
+    input.name = name;
+    label.append(input);
+    limits.fields.append(label);
+    limits.inputs.set(name, input);
+  }
+  limitFormBusy(false);
+}
+async function loadLimits() {
+  const request = ++limits.request;
+  limits.config = null;
+  limits.reload.hidden = true;
+  resetConfirmation();
+  limitFormBusy(true);
+  limits.feedback.textContent = 'Загрузка…';
+  try {
+    const response = await fetch(limitURL, {cache:'no-store', signal:AbortSignal.timeout(4000)});
+    if (!response.ok) throw new Error();
+    const config = await response.json();
+    if (request !== limits.request || !limits.dialog.open) return;
+    if (!validConfig(config)) throw new Error();
+    displayLimits(config);
+    limits.feedback.textContent = '';
+  } catch {
+    if (request !== limits.request || !limits.dialog.open) return;
+    limits.feedback.textContent = 'Не удалось загрузить лимиты.';
+    limits.reload.hidden = false;
+  }
+}
+function closeLimits() {
+  if (limits.dialog.open && !limits.saving) limits.dialog.close();
+}
+document.getElementById('limits-open').addEventListener('click', () => {
+  if (limits.dialog.open || selectedID) return;
+  limits.fields.replaceChildren();
+  limits.dialog.showModal();
+  loadLimits();
+});
+limits.close.addEventListener('click', closeLimits);
+bindDismiss(limits.dialog, closeLimits, () => !limits.saving);
+limits.reload.addEventListener('click', loadLimits);
+limits.form.addEventListener('input', resetConfirmation);
+limits.form.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!limits.config || limits.saving || limits.save.disabled || !limits.dialog.open) return;
+  const values = {};
+  const reduced = [];
+  for (const name of limitNames) {
+    const n = Number(limits.inputs.get(name).value);
+    if (!Number.isInteger(n) || n < 1 || n > 1000) {
+      limits.feedback.textContent = 'Укажите целое число от 1 до 1000.';
+      return;
+    }
+    values[name] = n;
+    if (n < limits.config.limits[name]) reduced.push(sourceLabel(name));
+  }
+  if (reduced.length && limits.confirmed !== JSON.stringify(values)) {
+    limits.confirmed = JSON.stringify(values);
+    limits.feedback.textContent = 'Старые записи сверх нового лимита будут удалены из журналов: ' + reduced.join(', ') + '.';
+    limits.save.textContent = 'Подтвердить уменьшение';
+    return;
+  }
+  limits.saving = true;
+  limitFormBusy(true);
+  limits.feedback.textContent = 'Сохранение…';
+  let saved = false;
+  try {
+    const response = await fetch(limitURL, {
+      method:'PUT', cache:'no-store', signal:AbortSignal.timeout(5000),
+      headers:{'Content-Type':'application/json','X-LuchClock':'dashboard'},
+      body:JSON.stringify({version:limits.config.version, limits:values, confirm_prune:reduced.length > 0})
+    });
+    if (response.status === 409) {
+      limits.config = null;
+      limits.feedback.textContent = 'Лимиты уже изменены в другом окне. Загрузите текущие значения.';
+      limits.reload.hidden = false;
+      return;
+    }
+    if (!response.ok) throw new Error();
+    const result = await response.json();
+    if (!validConfig(result) || !limitNames.every(name => result.limits[name] === values[name])) throw new Error();
+    saved = true;
+    invalidateJournal();
+    refreshJournal(null, true);
+  } catch {
+    resetConfirmation();
+    limits.feedback.textContent = 'Сохранение не подтверждено. Проверьте лимиты перед повтором.';
+    limits.reload.hidden = false;
+  } finally {
+    limits.saving = false;
+    limitFormBusy(!limits.config);
+    if (saved) closeLimits();
+  }
+});
 function markLost() {
   if (settings.dialog.open) clearSettings('Связь потеряна. Откройте настройки после восстановления.');
   invalidateJournal();

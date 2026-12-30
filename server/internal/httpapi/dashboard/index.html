@@ -44,13 +44,14 @@
           <div><dt>Магнитное поле</dt><dd>—</dd></div>
         </dl>
       </section>
-      <section id="device-events" class="detail-panel" aria-labelledby="events-title" hidden>
+      <section id="device-events" class="detail-panel journal-panel" aria-labelledby="events-title">
         <header class="detail-header">
-          <h2 id="events-title">Журнал событий</h2>
-          <span id="event-status" class="journal-status" role="status" title="Записей в памяти сервера / лимит"></span>
+          <h2 id="events-title">Журнал сервера</h2>
+          <span id="event-status" class="journal-status" role="status" title="Записей в журнале / лимит"></span>
+          <button type="button" class="action-button" id="limits-open" aria-haspopup="dialog" aria-controls="limits-dialog">Лимиты</button>
         </header>
         <p id="event-empty" class="empty-state">Ожидание данных</p>
-        <ol id="event-list" class="journal-list" hidden></ol>
+        <ol id="event-list" class="journal-list" tabindex="0" aria-labelledby="events-title" hidden></ol>
       </section>
     </div>
     <template id="device-template">
@@ -123,6 +124,25 @@
     </template>
     <noscript>Для мониторинга необходим JavaScript.</noscript>
   </main>
+  <dialog id="limits-dialog" class="settings-dialog limits-dialog" aria-labelledby="limits-title">
+    <div class="settings-heading">
+      <h2 id="limits-title">Лимиты журналов</h2>
+      <button id="limits-close" class="settings-button" type="button" aria-label="Закрыть лимиты" autofocus>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <path d="M7 7l10 10M17 7 7 17"/>
+        </svg>
+      </button>
+    </div>
+    <form id="limits-form" class="settings-content-area">
+      <p class="settings-message">Количество записей в каждом журнале, от 1 до 1000.</p>
+      <fieldset id="limits-fields" disabled></fieldset>
+      <p id="limits-feedback" role="status" aria-live="polite"></p>
+      <div class="limits-actions">
+        <button id="limits-reload" class="action-button" type="button" hidden>Загрузить заново</button>
+        <button id="limits-save" class="action-button primary" type="submit" disabled>Сохранить</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title">
     <div class="settings-heading">
       <div>

@@ -2,45 +2,52 @@
   color-scheme: dark;
   --bg:#111418; --panel:#1a1e23; --line:#30363d; --text:#eef0f2;
   --muted:#aab2bb; --green:#70c9a0; --yellow:#e4bc72; --red:#eb8588; --blue:#9ebcda;
+  --font-ui:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --text-dial:10px; --text-group:15px; --text-small:11px; --text-meta:12px; --text-row:13px; --text-base:14px;
+  --text-heading:16px; --text-brand:17px; --text-subtitle:20px;
+  --text-title:clamp(23px,3vw,30px); --text-title-mobile:24px;
+  --text-title-small:21px; --text-title-tight:18px;
+  --text-clock:25px; --text-clock-small:22px; --text-reading:clamp(32px,4vw,43px);
   --dial-size:160px;
 }
 * { box-sizing:border-box }
-body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; font-variant-numeric:tabular-nums }
+button,input { font:inherit; color:inherit; font-variant-numeric:inherit }
+body { margin:0; background:var(--bg); color:var(--text); font:var(--text-base)/1.5 var(--font-ui); font-variant-numeric:tabular-nums }
 p,h1,h2 { margin:0 }
 .topbar { border-bottom:1px solid var(--line); background:#16191d }
 .topbar-inner { width:min(984px,100%); min-height:54px; margin:auto; padding:0 24px; display:flex; align-items:center; justify-content:space-between; gap:16px }
-.brand { display:flex; align-items:center; gap:11px; font-size:17px; font-weight:600 }
+.brand { display:flex; align-items:center; gap:11px; font-size:var(--text-brand); font-weight:600 }
 .brand-logo { display:block; width:auto; height:32px; max-width:110px; object-fit:contain }
 .brand-fallback { font-weight:650; letter-spacing:-.4px }
 .brand-divider { height:18px; width:1px; background:var(--line) }
-.brand-subtitle { color:var(--text); font-size:16px; font-weight:500 }
-.connection,.device-status { display:flex; align-items:center; gap:7px; white-space:nowrap; color:var(--muted); font-size:13px }
+.brand-subtitle { color:var(--text); font-size:var(--text-heading); font-weight:500 }
+.connection,.device-status { display:flex; align-items:center; gap:7px; white-space:nowrap; color:var(--muted); font-size:var(--text-row) }
 .dot { width:7px; height:7px; border-radius:50%; background:currentColor; flex:none }
 .connection[data-state=live],.device[data-state=online] .device-status { color:var(--green) }
 .connection[data-state=lost],.device[data-state=offline] .device-status { color:var(--red) }
 .connection[data-state=waiting],.device[data-state=unknown] .device-status { color:var(--yellow) }
 main { max-width:984px; margin:0 auto; padding:24px 24px 20px }
 .overview { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:18px }
-.overview h1 { font-size:clamp(23px,3vw,30px); font-weight:550; line-height:1.2; letter-spacing:-.5px }
+.overview h1 { font-size:var(--text-title); font-weight:550; line-height:1.2; letter-spacing:-.5px }
 .summary-time { text-align:right; flex-shrink:0 }
-.summary-label { display:block; color:var(--muted); font-size:12px; margin-bottom:1px }
-.summary-time time { display:block; font-size:25px; font-weight:500; line-height:1.2 }
+.summary-label { display:block; color:var(--muted); font-size:var(--text-meta); margin-bottom:1px }
+.summary-time time { display:block; font-size:var(--text-clock); font-weight:500; line-height:1.2 }
 .device-grid,body[data-device] .monitor-layout { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
 .device { background:var(--panel); border:1px solid var(--line); border-radius:11px; min-width:0; overflow:hidden }
 .device-header { padding:14px 18px 0; display:flex; justify-content:space-between; gap:12px; align-items:center }
-.device-title { font-size:16px; font-weight:550; line-height:1.4 }
+.device-title { font-size:var(--text-heading); font-weight:550; line-height:1.4 }
 .instrument { display:grid; grid-template-columns:var(--dial-size) minmax(0,1fr); align-items:center; gap:24px; padding:13px 18px 16px }
 .dial { display:block; width:100%; height:auto; aspect-ratio:1 }
 .dial-face { fill:#15191e; stroke:#48515a; stroke-width:1 }
 .tick-hour { stroke:#bbc4cd; stroke-width:1.7 }
 .tick-minor { stroke:#66727d; stroke-width:1 }
-.numerals { fill:#c4cbd2; font-size:10px; font-weight:500; font-family:inherit }
+.numerals { fill:#c4cbd2; font-size:var(--text-dial); font-weight:500; font-family:inherit }
 .hour-hand { stroke:var(--text); stroke-width:4 }
 .minute-hand { stroke:var(--blue); stroke-width:2.5 }
 .pivot { fill:var(--blue) }
 .device:not([data-state=online]) .hands { opacity:.48 }
-.clock-reading { font-size:clamp(32px,4vw,43px); font-weight:500; letter-spacing:-1px; line-height:1.15; margin:5px 0 7px; white-space:nowrap }
-.reading-note { font-size:12px; color:var(--muted) }
+.clock-reading { font-size:var(--text-reading); font-weight:500; letter-spacing:-1px; line-height:1.15; margin:5px 0 7px; white-space:nowrap }
+.reading-note { font-size:var(--text-meta); color:var(--muted) }
 .device[data-state=offline] .reading-note,.device[data-state=unknown] .reading-note { color:var(--yellow) }
 @media (min-width:700px) and (max-height:760px) {
   :root { --dial-size:136px }
@@ -54,19 +61,19 @@ main { max-width:984px; margin:0 auto; padding:24px 24px 20px }
   main { padding:20px 16px }
   .device-grid,body[data-device] .monitor-layout { grid-template-columns:1fr; gap:12px }
   .instrument { grid-template-columns:minmax(112px,160px) minmax(0,1fr) }
-  .overview h1 { font-size:24px }
-  .summary-time time { font-size:22px }
+  .overview h1 { font-size:var(--text-title-mobile) }
+  .summary-time time { font-size:var(--text-clock-small) }
 }
 @media (max-width:380px) {
   .topbar-inner { padding:0 12px }
   .brand { gap:8px }
   .brand-divider,.brand-subtitle { display:none }
-  .connection { font-size:12px }
+  .connection { font-size:var(--text-meta) }
   main { padding:16px 12px }
   .instrument { grid-template-columns:120px minmax(0,1fr); gap:16px; padding:12px 14px }
   .device-header { padding:12px 14px 0 }
-  .overview h1 { font-size:21px }
-  .summary-time time { font-size:20px }
+  .overview h1 { font-size:var(--text-title-small) }
+  .summary-time time { font-size:var(--text-subtitle) }
 }
 
 /* Overview links and device-specific view share the same instrument panel. */
@@ -79,8 +86,8 @@ main { max-width:984px; margin:0 auto; padding:24px 24px 20px }
 .device-link[href]:focus-visible::after { outline:2px solid var(--blue); outline-offset:-3px }
 
 .device-nav { display:flex; align-items:center; gap:2px; margin-right:auto; padding:3px; border:1px solid var(--line); border-radius:9px; background:var(--panel) }
-.device-nav a { display:flex; align-items:center; justify-content:center; min-width:36px; min-height:32px; border-radius:5px; font-size:14px; color:var(--muted); text-decoration:none }
-.device-nav .all-devices { padding:0 10px; gap:5px; font-size:13px }
+.device-nav a { display:flex; align-items:center; justify-content:center; min-width:36px; min-height:32px; border-radius:5px; font-size:var(--text-base); color:var(--muted); text-decoration:none }
+.device-nav .all-devices { padding:0 10px; gap:5px; font-size:var(--text-row) }
 .device-nav a:hover { background:#242a30; color:var(--text) }
 .device-nav a[aria-current=page] { background:#39434e; color:var(--text); font-weight:600 }
 .device-nav a:focus-visible { outline:2px solid var(--blue); outline-offset:2px }
@@ -89,20 +96,38 @@ main { max-width:984px; margin:0 auto; padding:24px 24px 20px }
 body[data-device] .device-grid { display:contents }
 .detail-panel { min-width:0; display:flex; flex-direction:column; background:var(--panel); border:1px solid var(--line); border-radius:11px; padding:14px 18px 12px }
 .detail-header { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px }
-.detail-header h2 { font-size:16px; font-weight:550; line-height:1.4 }
-.detail-muted,.journal-status { font-size:12px; color:var(--muted); text-align:right }
+.detail-header h2 { font-size:var(--text-heading); font-weight:550; line-height:1.4 }
+.detail-muted,.journal-status { font-size:var(--text-meta); color:var(--muted); text-align:right }
 .detail-muted[data-stale=true] { color:var(--yellow) }
 .diagnostic-list { margin:0; display:grid; grid-template-rows:repeat(4,1fr); flex:1 }
 .diagnostic-list>div { display:flex; justify-content:space-between; align-items:center; gap:8px; min-height:32px; border-bottom:1px solid var(--line) }
 .diagnostic-list>div:last-child { border-bottom:0 }
-.diagnostic-list dt { min-width:0; color:var(--muted); font-size:13px }
-.diagnostic-list dd { margin:0; text-align:right; font-size:13px; overflow-wrap:anywhere }
-.empty-state { flex:1; display:grid; place-items:center; color:var(--muted); font-size:13px; min-height:72px }
+.diagnostic-list dt { min-width:0; color:var(--muted); font-size:var(--text-row) }
+.diagnostic-list dd { margin:0; text-align:right; font-size:var(--text-row); overflow-wrap:anywhere }
+.empty-state { flex:1; display:grid; place-items:center; color:var(--muted); font-size:var(--text-row); min-height:72px }
 .journal-list { list-style:none; margin:0; padding:0; min-height:0; overflow:auto; scrollbar-color:#586572 transparent; scrollbar-width:thin }
-.journal-list li { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:baseline; gap:10px; font-size:13px; padding:9px 0; border-bottom:1px solid var(--line) }
+.journal-list li { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:baseline; gap:10px; font-size:var(--text-row); padding:9px 0; border-bottom:1px solid var(--line) }
 .journal-list li:last-child { border-bottom:0 }
-.journal-list time { color:var(--muted); font-size:12px; white-space:nowrap }
-.journal-list li[data-level=warning] .event-message { color:var(--yellow) }
+.journal-list time { color:var(--muted); font-size:var(--text-meta); white-space:nowrap }
+.journal-list li[data-level=warning] .event-message,.journal-status[data-alert=true] { color:var(--yellow) }
+.journal-list li:is([data-level=error],[data-level=critical]) .event-message { color:var(--red) }
+.event-message { overflow-wrap:anywhere; white-space:pre-wrap }
+.journal-panel .detail-header h2 { margin-right:auto }
+.journal-panel .detail-header { flex:none }
+.journal-list:focus-visible { outline:2px solid var(--blue); outline-offset:2px }
+.journal-panel .empty-state { min-height:0 }
+.action-button { display:inline-flex; align-items:center; justify-content:center; min-height:30px; padding:4px 11px; border:1px solid #48515a; border-radius:7px; background:#242a30; font-size:var(--text-row); cursor:pointer }
+.action-button:enabled:hover { border-color:var(--blue) }
+.action-button:focus-visible,.limits-dialog input:focus-visible { outline:2px solid var(--blue); outline-offset:2px }
+.action-button:disabled { opacity:.55; cursor:default }
+.action-button.primary { background:var(--blue); color:var(--bg); font-weight:600 }
+.settings-dialog.limits-dialog { width:min(440px,calc(100% - 32px)) }
+#limits-fields { margin:10px 0; padding:0; border:0; min-width:0 }
+#limits-fields label { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:6px 0; border-bottom:1px solid var(--line) }
+#limits-fields input { width:92px; padding:6px 8px; border-radius:6px; border:1px solid #586572; background:var(--bg); text-align:right }
+#limits-feedback { font-size:var(--text-row); color:var(--yellow); overflow-wrap:anywhere }
+.limits-actions { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; margin-top:14px }
+.limits-actions .action-button { min-height:36px }
 @media (min-width:700px) {
   body[data-device] .monitor-layout { grid-auto-rows:1fr }
   .journal-list { contain:size; flex:1 }
@@ -114,9 +139,9 @@ body[data-device] .device-grid { display:contents }
 @media (min-width:700px) and (max-width:820px) {
   .instrument { gap:12px; grid-template-columns:min(45%,var(--dial-size)) minmax(0,1fr) }
   .device-header,.detail-panel { padding-inline:14px }
-  .device-title,.detail-header h2 { font-size:14px }
-  .device-status,.diagnostic-list dt,.diagnostic-list dd { font-size:12px }
-  .reading-note { font-size:11px }
+  .device-title,.detail-header h2 { font-size:var(--text-base) }
+  .device-status,.diagnostic-list dt,.diagnostic-list dd { font-size:var(--text-meta) }
+  .reading-note { font-size:var(--text-small) }
   .diagnostic-list>div { min-height:28px }
 }
 @media (max-width:699px) {
@@ -134,18 +159,18 @@ body[data-device] .device-grid { display:contents }
   .device-nav a { min-width:31px; min-height:34px }
   .device-nav .all-devices { padding:0 5px }
   .detail-panel { padding:12px 14px }
-  .device-title,.detail-header h2 { font-size:14px }
-  .device-status { font-size:12px }
+  .device-title,.detail-header h2 { font-size:var(--text-base) }
+  .device-status { font-size:var(--text-meta) }
 }
 @media (max-width:360px) {
   .overview { min-height:44px }
-  .overview h1 { font-size:18px }
-  .summary-label { font-size:11px }
-  .summary-time time { font-size:18px }
+  .overview h1 { font-size:var(--text-title-tight) }
+  .summary-label { font-size:var(--text-small) }
+  .summary-time time { font-size:var(--text-title-tight) }
   .device-nav .all-devices span { display:none }
   .device-header { gap:6px; padding-inline:10px }
-  .device-title { font-size:13px }
-  .device-status { font-size:11px; gap:4px }
+  .device-title { font-size:var(--text-row) }
+  .device-status { font-size:var(--text-small); gap:4px }
 }
 
 /* Scale the desktop layout without sacrificing compact-height or mobile layouts. */
@@ -159,7 +184,7 @@ html:has(body.has-background) {
 body.has-background { background:transparent }
 
 
-.settings-button { display:grid; place-items:center; border:1px solid var(--line); background:var(--panel); color:var(--muted); font:22px/1 system-ui,sans-serif; width:36px; height:36px; border-radius:8px; padding:0; cursor:pointer; flex:none }
+.settings-button { display:grid; place-items:center; border:1px solid var(--line); background:var(--panel); color:var(--muted); font:inherit; width:36px; height:36px; border-radius:8px; padding:0; cursor:pointer; flex:none }
 .settings-button:hover { color:var(--text); border-color:#586572; background:#242a30 }
 .settings-button:focus-visible { outline:2px solid var(--blue); outline-offset:2px }
 /* Device action: keep the dial and primary reading in their existing positions. */
@@ -183,14 +208,14 @@ body.has-background { background:transparent }
 .settings-dialog::backdrop { background:#080b0fbb }
 .settings-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 20px; border-bottom:1px solid var(--line) }
 .settings-heading > div { min-width:0; overflow-wrap:anywhere }
-.settings-heading h2 { font-size:20px; font-weight:550 }
-.settings-meta { color:var(--muted); font-size:12px }
+.settings-heading h2 { font-size:var(--text-subtitle); font-weight:550 }
+.settings-meta { color:var(--muted); font-size:var(--text-meta) }
 .settings-meta:empty { display:none }
 .settings-content-area { padding:16px 20px }
-.settings-message { color:var(--muted); font-size:13px }
+.settings-message { color:var(--muted); font-size:var(--text-row) }
 .settings-message:empty { display:none }
 .settings-group + .settings-group { margin-top:20px }
-.settings-group h3 { margin:0 0 8px; font-size:15px; font-weight:550 }
+.settings-group h3 { margin:0 0 8px; font-size:var(--text-group); font-weight:550 }
 .settings-group dl { margin:0 }
 .settings-row { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere }
 .settings-row dt { color:var(--muted) }
@@ -198,4 +223,44 @@ body.has-background { background:transparent }
 @media (max-width:380px) {
   .topbar-inner { gap:8px }
   .brand-logo { max-width:76px }
+}
+
+/* The four instruments and the overview journal share the available height.
+   Only the event list scrolls. Leave document overflow accessible on small screens. */
+body:not([data-device]) .journal-panel { margin-top:12px }
+@media (min-width:700px) {
+  body:not([data-device]) { display:flex; flex-direction:column; height:100dvh }
+  body:not([data-device]) .topbar { flex:none }
+  body:not([data-device]) main { width:100%; margin-block:0; display:flex; flex-direction:column; flex:1; min-height:0 }
+  body:not([data-device]) .monitor-layout { display:flex; flex-direction:column; flex:1; min-height:0 }
+  body:not([data-device]) .device-grid { flex:none }
+  body:not([data-device]) .journal-panel { flex:1; min-height:80px; max-height:260px; padding-block:8px }
+  body:not([data-device]) .journal-panel .detail-header { margin-bottom:2px }
+  body:not([data-device]) .journal-list li { padding:5px 0; gap:18px }
+}
+@media (min-width:1200px) and (min-height:820px) {
+  body:not([data-device]) { height:80dvh } /* 1 / body zoom */
+}
+@media (min-width:700px) and (max-height:680px),
+       (min-width:1200px) and (min-height:820px) and (max-height:959px) {
+  .topbar-inner { min-height:44px }
+  main { padding-block:10px 8px }
+  .overview { margin-bottom:8px }
+  .device-header { padding-top:8px }
+  .instrument { padding-block:5px 8px }
+  .detail-panel { padding-block:8px }
+  .detail-header { margin-bottom:4px }
+  .diagnostic-list>div { min-height:26px }
+  body:not([data-device]) .journal-panel { margin-top:8px; padding-block:6px }
+}
+@media (min-width:700px) and (max-height:680px) {
+  :root { --dial-size:clamp(108px,calc(50dvh - 175px),136px) }
+}
+@media (min-width:1200px) and (min-height:820px) and (max-height:879px) {
+  :root { --dial-size:136px }
+}
+@media (max-width:699px) {
+  .action-button,.limits-actions .action-button { min-height:44px }
+  #limits-fields input { min-height:44px; font-size:var(--text-heading) }
+  .journal-panel .detail-header { gap:6px }
 }

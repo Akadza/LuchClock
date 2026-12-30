@@ -209,6 +209,78 @@ console.log('PASS fake DOM: detail routing, selected device, diagnostics, stale 
   console.log('PASS dynamic settings schema and dialog reset on navigation');
   console.log('PASS navigation: same SSE, immediate sample, home and history');
   console.log('PASS fake DOM: per-device journal, revision-driven requests, link loss and refresh');
+  // Main journal and limits editor share the same persistent SSE connection.
+  const overviewCalls=[];
+  let config={version:1,limits:{server:100,'clock-1':100,'clock-2':100,'clock-3':100,'clock-4':100}};
+  let conflict=false;
+  const overviewDoc={...detailDoc,body:{dataset:{}}};
+  vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'../internal/httpapi/dashboard/app.js'),'utf8'),{
+    ...context,document:overviewDoc,AbortSignal,
+    fetch:async (url,options)=>{
+      overviewCalls.push([url,options]);
+      if (url==='/api/v1/server/events') {
+        return {ok:true,json:async()=>({revision:2,limit:config.limits.server,events:[
+          {source:'clock-3',code:'new_code',at:dataTime,level:'warning',message:'<b>Новый сигнал</b>'},
+          {source:'server',code:'server_started',at:dataTime,level:'info',message:'Сервер запущен'}
+        ]})};
+      }
+      assert.equal(url,'/api/v1/journals/limits');
+      if (options.method==='PUT') {
+        if (conflict) return {ok:false,status:409};
+        const body=JSON.parse(options.body);
+        assert.equal(body.version,config.version);
+        assert.equal(body.confirm_prune,true);
+        assert.equal(options.headers['X-LuchClock'],'dashboard');
+        config={version:2,limits:body.limits};
+      }
+      return {ok:true,json:async()=>config};
+    }
+  });
+  const control=id=>detailViews.get(id);
+  const homeFrame={devices:clocks,server_event_revision:2};
+  emit(homeFrame); await flush();
+  assert.equal(value('events-title'),'Журнал сервера');
+  assert.equal(overviewCalls[0][0],'/api/v1/server/events');
+  assert.equal(control('event-list').children[0].children[1].textContent,'Циферблат 3 · <b>Новый сигнал</b>');
+  assert.equal(control('event-list').children[0].dataset.level,'warning');
+  assert.equal(value('event-status'),'2 / 100');
+  emit({...homeFrame,journal_degraded:true}); await flush();
+  assert.equal(value('event-status'),'Ошибка записи');
+  emit(homeFrame); await flush();
+  assert.equal(overviewCalls.length,1,'no reload for unchanged server revision');
+  assert.equal(value('event-status'),'2 / 100');
+  assert.equal(control('limits-open').hidden,false);
+  control('limits-open').clickHandler(); await flush();
+  const inputs=()=>control('limits-fields').children.map(label=>label.children[0]);
+  const submit=()=>control('limits-form').submitHandler({preventDefault(){}});
+  assert.equal(inputs().length,5);
+  inputs()[0].value='0'; await submit();
+  assert.equal(overviewCalls.length,2,'invalid value stays local');
+  inputs()[0].value='50'; inputs()[2].value='250';
+  await submit();
+  assert.equal(overviewCalls.length,2,'lower limit needs confirmation');
+  assert.match(value('limits-feedback'),/удалены/);
+  control('limits-form').inputHandler();
+  await submit();
+  assert.equal(overviewCalls.length,2,'editing invalidates confirmation');
+  await submit(); await flush();
+  assert.equal(control('limits-dialog').open,false);
+  assert.equal(config.limits.server,50);
+  assert.equal(config.limits['clock-2'],250);
+  assert.equal(value('event-status'),'2 / 50');
+  control('limits-open').clickHandler(); await flush();
+  assert.equal(inputs()[0].value,'50');
+  conflict=true;
+  inputs()[0].value='200'; await submit();
+  assert.equal(control('limits-dialog').open,true);
+  assert.equal(control('limits-reload').hidden,false);
+  assert.equal(control('limits-save').disabled,true);
+  assert.match(value('limits-feedback'),/другом окне/);
+  control('limits-reload').clickHandler(); await flush();
+  assert.equal(inputs()[0].value,'50');
+  control('limits-close').clickHandler();
+  listeners.pagehide();
+  console.log('PASS overview, unknown event, limit validation, pruning confirmation, conflict and reload');
   require('./dashboard_layout_test.cjs');
 })().catch(err=>{console.error(err);process.exitCode=1});
 
