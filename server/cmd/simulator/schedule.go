@@ -33,6 +33,7 @@ type scheduleOptions struct {
 	scenario string
 	interval time.Duration
 	diagnostics bool
+ enrollmentDir string
 }
 
 func (o scheduleOptions) validate() error {

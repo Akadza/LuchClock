@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+ "crypto/tls"
 	"errors"
 	"flag"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/Akadza/LuchClock/server/internal/adminauth"
 	"github.com/Akadza/LuchClock/server/internal/devices"
+ "github.com/Akadza/LuchClock/server/internal/deviceauth"
 	"github.com/Akadza/LuchClock/server/internal/httpapi"
 	"github.com/Akadza/LuchClock/server/internal/journal"
 )
@@ -41,7 +43,10 @@ func main() {
 	lanAddr := flag.String("lan", "", "optional private IPv4 dashboard address, e.g. 192.168.1.10:80")
 	lanCIDR := flag.String("lan-cidr", "", "allowed private IPv4 client CIDRs, comma separated")
 	adminFile := flag.String("admin-file", os.Getenv("LUCHCLOCK_ADMINS"), "private administrator file")
-	flag.Parse()
+	deviceAddr:=flag.String("device-listen",os.Getenv("LUCHCLOCK_DEVICE_LISTEN"),"optional private HTTPS device listener")
+ deviceCIDR:=flag.String("device-cidr",os.Getenv("LUCHCLOCK_DEVICE_CIDR"),"allowed device IPv4 client CIDRs")
+ deviceDir:=flag.String("device-dir",os.Getenv("LUCHCLOCK_DEVICE_DIR"),"private device runtime directory")
+ flag.Parse()
 	if *limit < 1 || *limit > journal.MaxLimit || flag.NArg() != 0 || *path == ":memory:" {
 		log.Fatal("expected a file database and an initial event limit of 1–1000")
 	}
@@ -70,9 +75,11 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ingress,err:=loadDeviceIngress(*deviceAddr,*deviceCIDR,*deviceDir)
+ if err!=nil{log.Fatal(err)}
+ ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	if err := runWithLAN(ctx, "127.0.0.1:8080", *path, *limit, lan, manager); err != nil {
+	if err := runWithIngress(ctx, "127.0.0.1:8080", *path, *limit, lan, manager,ingress); err != nil {
 		log.Fatal(err)
 	}
 }
@@ -98,7 +105,26 @@ func loadLANAdmin(lan *httpapi.LANAccess, adminFile string) (*adminauth.Manager,
 	return adminauth.New(credentials), nil
 }
 
+type deviceIngress struct {
+ access httpapi.LANAccess
+ credentials *deviceauth.Credentials
+ tlsConfig *tls.Config
+}
+
+func loadDeviceIngress(address,cidr,dir string)(*deviceIngress,error){
+ if address==""&&cidr==""&&dir==""{return nil,nil}
+ if address==""||cidr==""||dir==""{return nil,errors.New("device listener requires address, CIDRs and runtime directory")}
+ if _,err:=deviceauth.PrivateAddress(address);err!=nil{return nil,err}
+ access,err:=httpapi.ParseLANAccess(address,cidr);if err!=nil{return nil,err}
+ credentials,err:=deviceauth.Load(filepath.Join(dir,"devices.json"));if err!=nil{return nil,err}
+ config,err:=deviceauth.TLSConfig(dir,address);if err!=nil{return nil,err}
+ return &deviceIngress{access:access,credentials:credentials,tlsConfig:config},nil
+}
+
 func runWithLAN(ctx context.Context, addr, path string, limit int, lan *httpapi.LANAccess, manager *adminauth.Manager) error {
+ return runWithIngress(ctx,addr,path,limit,lan,manager,nil)
+}
+func runWithIngress(ctx context.Context, addr, path string, limit int, lan *httpapi.LANAccess, manager *adminauth.Manager, ingress *deviceIngress) error {
 	if (lan == nil) != (manager == nil) {
 		return errors.New("LAN access and administrator credentials must be configured together")
 	}
@@ -116,7 +142,13 @@ func runWithLAN(ctx context.Context, addr, path string, limit int, lan *httpapi.
 		}
 		defer lanListener.Close()
 	}
-	store, err := journal.Open(path, devices.Defaults(limit))
+	var deviceListener net.Listener
+ if ingress!=nil{
+  deviceListener,err=net.Listen("tcp4",ingress.access.Address())
+  if err!=nil{return fmt.Errorf("device listener: %w",err)}
+  defer deviceListener.Close()
+ }
+ store, err := journal.Open(path, devices.Defaults(limit))
 	if err != nil {
 		return err
 	}
@@ -126,12 +158,22 @@ func runWithLAN(ctx context.Context, addr, path string, limit int, lan *httpapi.
 	if lan != nil {
 		localHandler = httpapi.ReadOnlyLocalHandler(registry)
 	}
-	srv := serverFor(addr, localHandler)
+	if ingress!=nil {localHandler=httpapi.DeviceReadOnlyLocalHandler(registry)}
+ srv := serverFor(addr, localHandler)
 	servers := []*http.Server{srv}
 	if lan != nil {
 		servers = append(servers, serverFor(lan.Address(), lan.AdminHandler(registry, manager)))
 	}
-	requests, stopRequests := context.WithCancel(context.Background())
+	var deviceServer *http.Server
+ if ingress!=nil {
+  deviceServer=serverFor(ingress.access.Address(),ingress.access.ControllerHandler(registry,ingress.credentials))
+  deviceServer.TLSConfig=ingress.tlsConfig
+  // ESP-IDF uses HTTP/1.1; do not negotiate HTTP/2 on this dedicated endpoint.
+  deviceServer.TLSNextProto=map[string]func(*http.Server,*tls.Conn,http.Handler){}
+  deviceServer.WriteTimeout=5*time.Second
+  servers=append(servers,deviceServer)
+ }
+ requests, stopRequests := context.WithCancel(context.Background())
 	defer stopRequests()
 	for _, server := range servers {
 		server.BaseContext = func(net.Listener) context.Context { return requests }
@@ -147,7 +189,11 @@ func runWithLAN(ctx context.Context, addr, path string, limit int, lan *httpapi.
 		log.Printf("LuchClock: HTTP dashboard on %s (administrator sign-in for writes; passwords and sessions are not encrypted in transit)", lanListener.Addr())
 		go func() { done <- servers[1].Serve(lanListener) }()
 	}
-	ticker := time.NewTicker(time.Second)
+	if ingress!=nil {
+  log.Printf("LuchClock: HTTPS device ingress on %s; local simulator writes disabled",deviceListener.Addr())
+  go func(){done<-deviceServer.ServeTLS(deviceListener,"","")}()
+ }
+ ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	for {
 		select {

@@ -27,6 +27,9 @@ func HandlerForRegistry(registry *devices.Registry) http.Handler {
 
 // Keep the simulator and health checks local while making administrative
 // writes impossible through the loopback dashboard when LAN administration is enabled.
+func DeviceReadOnlyLocalHandler(registry *devices.Registry) http.Handler {
+ return handlerForRegistry(registry,false,func(*http.Request)bool{return false},"readonly")
+}
 func ReadOnlyLocalHandler(registry *devices.Registry) http.Handler {
 	h := handlerForRegistry(registry, false, func(*http.Request) bool { return false }, "readonly")
 	simulator := http.NewServeMux()
@@ -53,6 +56,7 @@ func handlerForRegistry(registry *devices.Registry, simulator bool, allowedDashb
 	mux.Handle("GET /api/v1/devices/stream", newDeviceStream(registry))
 	registerJournals(mux, registry, allowedDashboard)
 	if simulator { registerSimulator(mux,registry) }
+ if mode=="admin" {registerCommands(mux,registry)}
 	return mux
 }
 

@@ -4,6 +4,8 @@ package main
 import (
 	"bytes"
 	"context"
+ "crypto/tls"
+ "crypto/x509"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -15,11 +17,13 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+ "path/filepath"
 	"sync"
 	"syscall"
 	"time"
 
 	"github.com/Akadza/LuchClock/server/internal/deviceproto"
+ "github.com/Akadza/LuchClock/server/internal/deviceauth"
 )
 
 const (
@@ -43,12 +47,16 @@ func newClient() *http.Client {
 	}
 }
 
-func post(ctx context.Context, client *http.Client, url string, input, output any) error {
+func post(ctx context.Context, client *http.Client,url string,input,output any) error {
+ return postWithToken(ctx,client,url,"",input,output)
+}
+func postWithToken(ctx context.Context, client *http.Client, url,token string, input, output any) error {
 	body, err := json.Marshal(input)
 	if err != nil { return err }
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
 	if err != nil { return err }
 	req.Header.Set("Content-Type", "application/json")
+ if token!="" {req.Header.Set("Authorization","Bearer "+token)}
 	resp, err := client.Do(req)
 	if err != nil { return err }
 	defer resp.Body.Close()
@@ -80,6 +88,8 @@ type controller struct {
 	acknowledged, skipped, failures uint64
 	eventSequence uint64
 	activeFault string
+ enrollment *deviceauth.Enrollment
+ roots *x509.CertPool
 }
 
 func newController(index int) (*controller,error) {
@@ -96,9 +106,14 @@ func (c *controller) cycle(ctx context.Context, client *http.Client, base string
 
 func (c *controller) exchange(ctx context.Context, client *http.Client, base string, observedAt time.Time, state sensorState, diagnostics *deviceproto.Diagnostics) error {
 	path := base+"/api/v1/simulator/"+c.id
+ token:=""
+ if c.enrollment!=nil{
+  path="https://"+c.enrollment.Address+"/api/v1/controllers/"+c.id
+  token=c.enrollment.Token
+ }
 	if c.sessionID == "" {
 		var hello deviceproto.HelloReply
-		if err := post(ctx,client,path+"/hello",deviceproto.Hello{Version:deviceproto.Version,BootID:c.bootID,Firmware:"simulator/1"},&hello); err != nil { return err }
+		if err := postWithToken(ctx,client,path+"/hello",token,deviceproto.Hello{Version:deviceproto.Version,BootID:c.bootID,Firmware:"simulator/1"},&hello); err != nil { return err }
 		if hello.Version != deviceproto.Version || !deviceproto.ValidID(hello.SessionID) { return errors.New("invalid hello reply") }
 		c.sessionID=hello.SessionID
 	}
@@ -112,12 +127,14 @@ func (c *controller) exchange(ctx context.Context, client *http.Client, base str
 	x:=deviceproto.Exchange{Version:deviceproto.Version,SessionID:c.sessionID,Sequence:c.sequence,UptimeMS:&uptime,
 		Telemetry:&deviceproto.Sample{RawAngle:angle,SensorOK:&state.sensorOK,MotorActive:&state.motorActive,Diagnostics:diagnostics},Events:batch,Result:c.result}
 	var reply deviceproto.Reply
-	if err:=post(ctx,client,path+"/exchange",x,&reply);err!=nil{
+	if err:=postWithToken(ctx,client,path+"/exchange",token,x,&reply);err!=nil{
 		var failure *protocolFailure
 		if errors.As(err,&failure) && failure.status==409 && failure.code=="session_required" {
 			c.sessionID=""
 			c.result=nil // a diagnostic command belongs to the old server session
-		}
+		} else if errors.As(err,&failure) && failure.status==409 && failure.code=="result_unknown" {
+   c.result=nil // bounded result history; never re-execute an old command
+  }
 		return err
 	}
 	maxAck:=c.eventAck
@@ -144,7 +161,10 @@ func (c *controller) exchange(ctx context.Context, client *http.Client, base str
 
 func (c *controller) run(ctx context.Context, base string, options scheduleOptions, report func(string)) {
 	client := newClient()
-	defer client.CloseIdleConnections()
+ if c.enrollment!=nil{
+  client.Transport.(*http.Transport).TLSClientConfig=&tls.Config{RootCAs:c.roots,MinVersion:tls.VersionTLS12,NextProtos:[]string{"http/1.1"}}
+ }
+ defer client.CloseIdleConnections()
 	delay := time.Second
 	failed := false
 	wasOffline := false
@@ -232,7 +252,14 @@ func runWithOptions(ctx context.Context, base string, options scheduleOptions, r
 		if err != nil {
 			return err
 		}
-		controllers[i] = c
+		if options.enrollmentDir!="" {
+   e,err:=deviceauth.LoadEnrollment(filepath.Join(options.enrollmentDir,c.id+".json"),c.id)
+   if err!=nil{return err}
+   roots:=x509.NewCertPool()
+   if !roots.AppendCertsFromPEM([]byte(e.CA)){return errors.New("invalid enrollment CA")}
+   c.enrollment=&e;c.roots=roots
+  }
+  controllers[i] = c
 	}
 	var wg sync.WaitGroup
 	for _, c := range controllers {
@@ -257,9 +284,10 @@ func main() {
 	mode := flag.String("mode", modeFixed, "exchange mode: fixed or adaptive")
 	scenario := flag.String("scenario", scenarioContinuous, "synthetic motion: continuous, step or faults")
 	diagnostics := flag.Bool("diagnostics", false, "send extended diagnostic snapshots (requires updated server; automatic for faults)")
-	duration := flag.Duration("duration", 0, "optional run duration, e.g. 30m (0 = until interrupted)")
+	enrollment:=flag.String("enrollment-dir","","optional four private enrollment JSON files for HTTPS device simulation")
+ duration := flag.Duration("duration", 0, "optional run duration, e.g. 30m (0 = until interrupted)")
 	flag.Parse()
-	options := scheduleOptions{mode:*mode, scenario:*scenario, interval:*interval, diagnostics:*diagnostics}
+	options := scheduleOptions{mode:*mode, scenario:*scenario, interval:*interval, diagnostics:*diagnostics,enrollmentDir:*enrollment}
 	if err := options.validate(); err != nil {
 		log.Fatal(err)
 	}
@@ -273,7 +301,9 @@ func main() {
 		ctx, cancel = context.WithTimeout(ctx, *duration)
 		defer cancel()
 	}
-	log.Printf("simulator: four independent synthetic clocks, target %s, mode=%s scenario=%s interval=%s", serverURL, *mode, *scenario, *interval)
+	target:=serverURL
+ if *enrollment!=""{target="configured HTTPS device listener"}
+ log.Printf("simulator: four independent synthetic clocks, target %s, mode=%s scenario=%s interval=%s",target,*mode,*scenario,*interval)
 	if err := runWithOptions(ctx, serverURL, options, func(s string) { log.Print(s) }, func(s string) { log.Print(s) }); err != nil {
 		log.Fatal(err)
 	}

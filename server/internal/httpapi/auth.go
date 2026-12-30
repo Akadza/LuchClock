@@ -8,6 +8,7 @@ import (
 	"mime"
 	"net/http"
 	"net/netip"
+ "strings"
 	"time"
 
 	"github.com/Akadza/LuchClock/server/internal/adminauth"
@@ -90,8 +91,9 @@ func adminDashboard(h http.Handler, manager *adminauth.Manager) http.Handler {
 			respondJSON(w,authStatus{})
 			return
 		}
-		if req.Method != http.MethodGet && req.Method != http.MethodHead {
-			if !sameOriginDashboard(req) { http.Error(w,"same-origin dashboard required",403); return }
+		commandRead:=req.Method==http.MethodGet && strings.HasPrefix(req.URL.Path,"/api/v1/devices/") && strings.HasSuffix(req.URL.Path,"/commands")
+  if commandRead || (req.Method != http.MethodGet && req.Method != http.MethodHead) {
+   if !commandRead && !sameOriginDashboard(req) { http.Error(w,"same-origin dashboard required",403); return }
 			user,ok:=manager.User(token(req))
 			if !ok {
 				w.Header().Set("Cache-Control","no-store")

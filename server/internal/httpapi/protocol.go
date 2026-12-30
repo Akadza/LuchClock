@@ -33,7 +33,11 @@ func protocolError(w http.ResponseWriter, status int, code string) {
 
 func readProtocol(w http.ResponseWriter, req *http.Request, dst any) bool {
 	if !protocolLocal(req) { protocolError(w, 403, "loopback_only"); return false }
-	media, _, err := mime.ParseMediaType(req.Header.Get("Content-Type"))
+ return readProtocolBody(w,req,dst)
+}
+
+func readProtocolBody(w http.ResponseWriter,req *http.Request,dst any) bool {
+ media, _, err := mime.ParseMediaType(req.Header.Get("Content-Type"))
 	if err != nil || media != "application/json" { protocolError(w, 415, "expected_json"); return false }
 	req.Body = http.MaxBytesReader(w, req.Body, deviceproto.MaxBody)
 	decoder := json.NewDecoder(req.Body)
@@ -51,7 +55,7 @@ func protocolReply(w http.ResponseWriter, reply any, err error) {
 	switch {
 	case errors.Is(err, devices.ErrUnknownDevice): protocolError(w, 404, err.Error())
 	case errors.Is(err, devices.ErrInvalidExchange): protocolError(w, 400, err.Error())
-	case errors.Is(err, devices.ErrSessionRequired), errors.Is(err, devices.ErrStaleSequence): protocolError(w, 409, err.Error())
+	case errors.Is(err, devices.ErrSessionRequired), errors.Is(err, devices.ErrStaleSequence), errors.Is(err,devices.ErrResultUnknown): protocolError(w, 409, err.Error())
 	case errors.Is(err, devices.ErrJournalUnavailable): protocolError(w, 503, err.Error())
 	case err != nil: protocolError(w, 500, "internal_error")
 	default:

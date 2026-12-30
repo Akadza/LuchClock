@@ -117,6 +117,10 @@ assert.match(value('diagnostics-freshness'),/последние данные/);
 emit({devices:extended({diagnostics:{...extStatus,detail:{mode:'idle',active_faults:null}}})});
 assert.equal(dc[0].querySelector('.clock-reading').textContent,'—','unknown logical position is not demo');
 assert.equal(value('diag-faults-empty'),'Нет данных');
+emit({devices:extended({diagnostics:{...extStatus,source:'controller',firmware_version:'esp32/1',detail:null},telemetry:{...extended()[2].telemetry,source:'controller',firmware_version:'esp32/1'}})});
+assert.equal(dc[0].querySelector('.clock-reading').textContent,'—','physical raw angle is not a logical time');
+assert.equal(value('sample-source'),'ESP32-S3');
+
 detailViews.get('diagnostics-close').clickHandler();
 assert.equal(detailViews.get('diagnostics-dialog').open,false);
 emit({devices:extended({diagnostics:{...extStatus,detail:{...extStatus.detail,position_seconds:43200}}})});

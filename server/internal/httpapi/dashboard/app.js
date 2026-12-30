@@ -102,7 +102,7 @@ function optionalInt(value, min, max) {
 }
 function validControllerStatus(status, sensorFault) {
   if (status == null) return true;
-  if (typeof status !== 'object' || status.source !== 'simulator' ||
+  if (typeof status !== 'object' || !['simulator','controller'].includes(status.source) ||
       typeof status.received_at !== 'string' || !Number.isFinite(Date.parse(status.received_at)) ||
       typeof status.firmware_version !== 'string' || status.firmware_version.length > 64 ||
       typeof status.boot_id !== 'string' || !/^[0-9a-f]{32}$/.test(status.boot_id) ||
@@ -144,7 +144,7 @@ function validSnapshot(data) {
     if (!validControllerStatus(d.diagnostics,d.sensor_fault)) return false;
     if (t == null) { if (d.online && d.sensor_fault !== true) return false; continue; }
     if (d.sensor_fault) return false;
-    if (!Number.isInteger(t.raw_angle) || t.raw_angle < 0 || t.raw_angle > 4095 || t.source !== 'simulator' || typeof t.received_at !== 'string' || !Number.isFinite(Date.parse(t.received_at))) return false;
+    if (!Number.isInteger(t.raw_angle) || t.raw_angle < 0 || t.raw_angle > 4095 || !['simulator','controller'].includes(t.source) || typeof t.received_at !== 'string' || !Number.isFinite(Date.parse(t.received_at))) return false;
   }
   return true;
 }
@@ -171,7 +171,9 @@ function draw(data, live) {
     view.card.dataset.state = state;
     view.status.textContent = {online:'На связи', offline:'Не на связи', unknown:'Связь неизвестна', waiting:'Ожидание'}[state];
     const extended = d?.diagnostics?.detail;
-    const pos = d?.sensor_fault ? null : extended ? controllerPosition(extended.position_seconds) : demoPosition(t);
+    const packet = d?.diagnostics || t;
+    const simulated = !packet || packet.source === 'simulator' || packet.firmware_version?.startsWith('simulator/');
+    const pos = d?.sensor_fault ? null : extended ? controllerPosition(extended.position_seconds) : simulated ? demoPosition(t) : null;
     const fault = !!d?.sensor_fault || !!extended?.active_faults?.length;
     view.card.dataset.position = pos ? 'known' : 'unknown';
     view.card.dataset.fault = String(state === 'online' && fault);
@@ -180,7 +182,7 @@ function draw(data, live) {
       view.minute.setAttribute('transform', 'rotate(' + pos.minute + ' 80 80)');
     }
     view.reading.textContent = pos?.text ?? '—';
-    view.note.textContent = d?.sensor_fault ? 'Нет данных энкодера' : extended ?
+    view.note.textContent = d?.sensor_fault ? 'Нет данных энкодера' : !simulated ? (state !== 'online' ? 'Последние данные' : fault ? 'Ошибка' : pos ? 'Положение контроллера' : 'Положение неизвестно') : extended ?
       (state !== 'online' ? 'Демо · последнее' : fault ? 'Ошибка · демо' : pos ? 'Демо' : 'Положение неизвестно') :
       !t ? 'Пример · нет данных' : state === 'online' ? 'Демо' : 'Демо · последнее';
   }
@@ -199,6 +201,9 @@ function setDiagnostic(id, value) {
   const element = document.getElementById(id);
   if (element.textContent !== value) element.textContent = value;
 }
+function diagnosticSource(packet) {
+  return packet.source === 'simulator' || packet.firmware_version?.startsWith('simulator/') ? 'Симулятор' : 'ESP32-S3';
+}
 function drawDiagnostics(device, live) {
   const t = device?.telemetry;
   const status = device?.diagnostics;
@@ -207,7 +212,7 @@ function drawDiagnostics(device, live) {
   const fresh = !!(packet && live && device.online);
   detail.raw.textContent = t ? t.raw_angle + ' / 4095' : '—';
   detail.angle.textContent = t ? (t.raw_angle * 360 / 4096).toFixed(1) + '°' : '—';
-  detail.source.textContent = packet ? 'Симулятор' : '—';
+  detail.source.textContent = packet ? diagnosticSource(packet) : '—';
   detail.status.textContent = !packet ? 'Нет данных' : !fresh ? 'Последние данные' : device?.sensor_fault ? 'Нет данных энкодера' : '';
   detail.status.dataset.stale = String(!!packet && !fresh);
   if (packet) {
@@ -241,7 +246,7 @@ function renderDiagnosticDialog(device, live) {
   const d = status?.detail;
   const fresh = !!(status && live && device.online);
   document.getElementById('diagnostics-title').textContent = 'Диагностика · Циферблат '+(ids.indexOf(selectedID)+1);
-  setDiagnostic('diagnostics-freshness',!status ? 'Нет диагностических данных' : fresh ? 'Симулятор · актуальные данные' : 'Симулятор · последние данные');
+  setDiagnostic('diagnostics-freshness',!status ? 'Нет диагностических данных' : diagnosticSource(status) + (fresh ? ' · актуальные данные' : ' · последние данные'));
   setDiagnostic('diag-position',diagnosticTime(d?.position_seconds));
   setDiagnostic('diag-target',diagnosticTime(d?.target_seconds));
   setDiagnostic('diag-error',d?.error_seconds == null ? '—' : (d.error_seconds > 0 ? '+' : '')+d.error_seconds+' с');

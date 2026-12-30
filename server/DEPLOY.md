@@ -108,3 +108,7 @@ sudo ip route flush cache
 ### Сравнение частоты обмена
 
 Новый симулятор поддерживает `-mode=fixed|adaptive`, `-scenario=continuous|step`, `-duration=30m`. См. [PROTOCOL.md](PROTOCOL.md). Для сравнения достаточно пересобрать только симулятор; API не изменён. Не останавливать работающий LuchClock, не запускать два симулятора одновременно.
+
+## HTTPS для ESP (отдельно от сайта)
+
+[DEVICE-ACCESS.md](DEVICE-ACCESS.md) — provisioning, включение отдельного устройства listener, тест и восстановление. Без этих переменных прежний HTTP стенд работает без изменений.
