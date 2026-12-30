@@ -1,0 +1,14 @@
+[Unit]
+Description=Refresh the signed LuchClock certificate revocation list
+ConditionPathExists=/etc/luchclock/ca-private/index.txt
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/local/libexec/luchclock-local-tls --refresh-crl
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/etc/luchclock/ca-private /etc/luchclock/tls

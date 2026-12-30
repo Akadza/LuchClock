@@ -74,22 +74,45 @@ func TestSecureViewerAndAdministrator(t *testing.T) {
 	if r.Code!=403 { t.Fatal("plaintext local write bypass",r.Code) }
 }
 
-func TestHTTPRedirect(t *testing.T) {
-	https,err:=ParseLANAccess("192.168.42.10:443","192.168.42.0/24")
-	if err!=nil { t.Fatal(err) }
-	httpAccess,err:=ParseLANAccess("192.168.42.10:80","192.168.42.0/24")
-	if err!=nil { t.Fatal(err) }
-	h:=httpAccess.RedirectHandler(https)
-	for _,tc:=range []struct{method, host, peer string; code int}{
-		{"GET","192.168.42.10","192.168.42.20:1234",307},
-		{"POST","192.168.42.10","192.168.42.20:1234",403},
-		{"GET","192.168.42.10","192.168.43.20:1234",403},
-		{"GET","evil.example","192.168.42.20:1234",421},
+func TestHTTPReadOnlyViewer(t *testing.T) {
+	access, err := ParseLANAccess("192.168.42.10:80", "192.168.42.0/24,10.22.0.0/24")
+	if err != nil { t.Fatal(err) }
+	reg := devices.NewRegistry()
+	defer reg.Journals().Close()
+	h := access.ViewerHandler(reg, "")
+	const host = "192.168.42.10"
+	for _, tc := range []struct {
+		method, path, host, peer string
+		code int
 	}{
-		req:=httptest.NewRequest(tc.method,"http://"+tc.host+"/devices/clock-1",nil)
-		req.RemoteAddr=tc.peer
-		rec:=httptest.NewRecorder();h.ServeHTTP(rec,req)
-		if rec.Code!=tc.code { t.Fatal(tc,rec.Code) }
-		if rec.Code==307 && rec.Header().Get("Location")!="https://192.168.42.10/devices/clock-1" { t.Fatal("redirect target",rec.Header()) }
+		{"GET", "/", host, "192.168.42.20:1234", 200},
+		{"GET", "/devices/clock-1", host, "10.22.0.5:1234", 200},
+		{"GET", "/api/v1/journals/limits", host, "10.22.0.5:1234", 200},
+		{"GET", "/api/v1/auth/session", host, "192.168.42.20:1234", 404},
+		{"POST", "/api/v1/auth/login", host, "192.168.42.20:1234", 403},
+		{"PUT", "/api/v1/journals/limits", host, "192.168.42.20:1234", 403},
+		{"POST", "/api/v1/simulator/clock-1/telemetry", host, "192.168.42.20:1234", 403},
+		{"GET", "/", host, "192.168.43.20:1234", 403},
+		{"GET", "/", "evil.example", "192.168.42.20:1234", 421},
+		{"GET", CRLEndpoint, host, "192.168.42.20:1234", 503},
+	} {
+		req := httptest.NewRequest(tc.method, "http://"+tc.host+tc.path, nil)
+		req.RemoteAddr = tc.peer
+		req.Header.Set("Origin", "http://"+host)
+		req.Header.Set("X-LuchClock", "dashboard")
+		req.AddCookie(&http.Cookie{Name: sessionCookie, Value: "pretend-admin"})
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != tc.code { t.Fatalf("%v got %d", tc, rec.Code) }
+		if rec.Header().Get("Set-Cookie") != "" || rec.Header().Get("Location") != "" {
+			t.Fatal("unexpected session or redirect", rec.Header())
+		}
+		if tc.path == "/" && rec.Code == 200 {
+			body := rec.Body.String()
+			if !strings.Contains(body, `data-auth="readonly"`) || strings.Contains(body, `id="auth-form"`) ||
+				!strings.Contains(body, `id="limits-open" hidden`) {
+				t.Fatal("plaintext page must not offer credentials or edits")
+			}
+		}
 	}
 }

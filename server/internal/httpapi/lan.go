@@ -90,14 +90,20 @@ func (a LANAccess) SecureHandler(registry *devices.Registry, manager *adminauth.
 	return a.restrict(adminDashboard(h, manager), true)
 }
 
-func (a LANAccess) RedirectHandler(target LANAccess) http.Handler {
+// ViewerHandler uses the same registry but never exposes an authenticated
+// session, a login form, the simulator, or any mutation on cleartext HTTP.
+func (a LANAccess) ViewerHandler(registry *devices.Registry, crlPath string) http.Handler {
+	h := handlerForRegistry(registry, false, func(*http.Request) bool { return false }, "readonly")
 	return a.restrict(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if req.Method != http.MethodGet && req.Method != http.MethodHead {
-			http.Error(w, "HTTPS required", http.StatusForbidden)
+			http.Error(w, "administration requires HTTPS", http.StatusForbidden)
 			return
 		}
-		w.Header().Set("Cache-Control", "no-store")
-		http.Redirect(w, req, target.URL(true)+req.URL.RequestURI(), http.StatusTemporaryRedirect)
+		if req.URL.Path == CRLEndpoint {
+			serveCRL(w, req, crlPath)
+			return
+		}
+		h.ServeHTTP(w, req)
 	}), false)
 }
 

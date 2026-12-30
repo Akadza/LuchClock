@@ -43,7 +43,7 @@ function renderRoute(id) {
   }
   document.getElementById('device-events').hidden = false;
   document.getElementById('events-title').textContent = id ? 'Журнал событий' : 'Журнал сервера';
-  document.getElementById('limits-open').hidden = !!id;
+  document.getElementById('limits-open').hidden = !!id || document.body.dataset.auth === 'readonly';
   detail.journalList.replaceChildren();
   detail.journalList.hidden = true;
   detail.journalEmpty.hidden = false;
@@ -506,7 +506,7 @@ limits.form.addEventListener('submit', async event => {
 
 function installAdminUI() {
   if (authMode !== 'admin') {
-    if (authMode === 'readonly') document.getElementById('limits-open').disabled = true;
+    if (authMode === 'readonly') document.getElementById('limits-open').hidden = true;
     return;
   }
   const button = document.getElementById('auth-button');

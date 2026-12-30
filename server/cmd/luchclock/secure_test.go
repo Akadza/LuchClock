@@ -88,7 +88,7 @@ func TestSecureListeners(t *testing.T) {
 	r,err:=client.Get("http://"+httpAddr+"/")
 	if err!=nil { t.Fatal(err) }
 	r.Body.Close()
-	if r.StatusCode!=307 || r.Header.Get("Location")!="https://"+httpsAddr+"/" { t.Fatal("incorrect redirect",r.Status,r.Header) }
+	if r.StatusCode!=200 || r.Header.Get("Location")!="" { t.Fatal("HTTP viewer did not load",r.Status,r.Header) }
 	req,err:=http.NewRequest("POST","https://"+httpsAddr+"/api/v1/auth/login",strings.NewReader(`{"username":"admin1","password":"test-secure-password"}`))
 	if err!=nil { t.Fatal(err) }
 	req.Header.Set("Content-Type","application/json")
@@ -98,6 +98,16 @@ func TestSecureListeners(t *testing.T) {
 	if err!=nil { t.Fatal(err) }
 	r.Body.Close()
 	if r.StatusCode!=200 || len(r.Cookies())!=1 || !r.Cookies()[0].Secure { t.Fatal("secure login",r.Status) }
+	req,err=http.NewRequest("PUT","http://"+httpAddr+"/api/v1/journals/limits",strings.NewReader(`{"version":1,"limits":{"server":120,"clock-1":100,"clock-2":100,"clock-3":100,"clock-4":100}}`))
+	if err!=nil { t.Fatal(err) }
+	req.Header.Set("Content-Type","application/json")
+	req.Header.Set("X-LuchClock","dashboard")
+	req.Header.Set("Origin","http://"+httpAddr)
+	r,err=client.Do(req)
+	if err!=nil { t.Fatal(err) }
+	r.Body.Close()
+	if r.StatusCode!=403 { t.Fatal("HTTP write accepted",r.Status) }
+
 	cancel()
 	select{
 	case err:=<-done:if err!=nil { t.Fatal(err) }

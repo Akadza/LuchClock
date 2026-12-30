@@ -44,7 +44,7 @@ func main() {
 	cert := flag.String("tls-cert", os.Getenv("LUCHCLOCK_TLS_CERT"), "LAN HTTPS certificate")
 	key := flag.String("tls-key", os.Getenv("LUCHCLOCK_TLS_KEY"), "LAN HTTPS private key")
 	adminFile := flag.String("admin-file", os.Getenv("LUCHCLOCK_ADMINS"), "private administrator file")
-	redirectAddr := flag.String("lan-http", os.Getenv("LUCHCLOCK_LAN_HTTP"), "optional LAN HTTP redirect address")
+	viewerAddr := flag.String("lan-http", os.Getenv("LUCHCLOCK_LAN_HTTP"), "optional read-only LAN HTTP address")
 	flag.Parse()
 	if *limit < 1 || *limit > journal.MaxLimit || flag.NArg() != 0 || *path == ":memory:" {
 		log.Fatal("expected a file database and an initial event limit of 1–1000")
@@ -64,7 +64,7 @@ func main() {
 		}
 		lan = &access
 	}
-	secure, err := loadSecureLAN(lan, *lanCIDR, *cert, *key, *adminFile, *redirectAddr)
+	secure, err := loadSecureLAN(lan, *lanCIDR, *cert, *key, *adminFile, *viewerAddr)
 	if err != nil { log.Fatal(err) }
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
@@ -84,11 +84,12 @@ func runWithLAN(ctx context.Context, addr, path string, limit int, lan *httpapi.
 type secureLAN struct {
 	tls *tls.Config
 	admin *adminauth.Manager
-	redirect *httpapi.LANAccess
+	viewer *httpapi.LANAccess
+	crlPath string
 }
 
-func loadSecureLAN(lan *httpapi.LANAccess, cidrs, certPath, keyPath, adminFile, redirectAddr string) (*secureLAN,error) {
-	if certPath=="" && keyPath=="" && adminFile=="" && redirectAddr=="" { return nil,nil }
+func loadSecureLAN(lan *httpapi.LANAccess, cidrs, certPath, keyPath, adminFile, viewerAddr string) (*secureLAN,error) {
+	if certPath=="" && keyPath=="" && adminFile=="" && viewerAddr=="" { return nil,nil }
 	if lan==nil || certPath=="" || keyPath=="" || adminFile=="" {
 		return nil,errors.New("HTTPS mode requires LAN address, certificate, key and admin file together")
 	}
@@ -102,13 +103,14 @@ func loadSecureLAN(lan *httpapi.LANAccess, cidrs, certPath, keyPath, adminFile, 
 	credentials,err:=adminauth.Load(adminFile)
 	if err!=nil { return nil,err }
 	secure:=&secureLAN{tls:&tls.Config{MinVersion:tls.VersionTLS12,Certificates:[]tls.Certificate{cert}},admin:adminauth.New(credentials)}
-	if redirectAddr!="" {
-		redirect,err:=httpapi.ParseLANAccess(redirectAddr,cidrs)
+	if viewerAddr!="" {
+		viewer,err:=httpapi.ParseLANAccess(viewerAddr,cidrs)
 		if err!=nil { return nil,err }
-		if redirect.IP()!=lan.IP() || redirect.Address()==lan.Address() {
-			return nil,errors.New("HTTP redirect must listen on the same LAN IP and another port")
+		if viewer.IP()!=lan.IP() || viewer.Address()==lan.Address() {
+			return nil,errors.New("HTTP viewer must listen on the same LAN IP and another port")
 		}
-		secure.redirect=&redirect
+		secure.viewer=&viewer
+		secure.crlPath=filepath.Join(filepath.Dir(certPath),"ca.crl")
 	}
 	return secure,nil
 }
@@ -128,11 +130,11 @@ func runWithOptions(ctx context.Context, addr, path string, limit int, lan *http
 		}
 		defer lanListener.Close()
 	}
-	var redirectListener net.Listener
-	if secure != nil && secure.redirect != nil {
-		redirectListener, err = net.Listen("tcp4", secure.redirect.Address())
-		if err != nil { return fmt.Errorf("HTTP redirect listener: %w",err) }
-		defer redirectListener.Close()
+	var viewerListener net.Listener
+	if secure != nil && secure.viewer != nil {
+		viewerListener, err = net.Listen("tcp4", secure.viewer.Address())
+		if err != nil { return fmt.Errorf("HTTP viewer listener: %w",err) }
+		defer viewerListener.Close()
 	}
 	store, err := journal.Open(path, devices.Defaults(limit))
 	if err != nil {
@@ -149,7 +151,7 @@ func runWithOptions(ctx context.Context, addr, path string, limit int, lan *http
 			tlsServer:=serverFor(lan.Address(),lan.SecureHandler(registry,secure.admin))
 			tlsServer.TLSConfig=secure.tls
 			servers=append(servers,tlsServer)
-			if secure.redirect!=nil { servers=append(servers,serverFor(secure.redirect.Address(),secure.redirect.RedirectHandler(*lan))) }
+			if secure.viewer!=nil { servers=append(servers,serverFor(secure.viewer.Address(),secure.viewer.ViewerHandler(registry, secure.crlPath))) }
 		} else {
 			servers=append(servers,serverFor(lan.Address(),lan.Handler(registry)))
 		}
@@ -170,9 +172,9 @@ func runWithOptions(ctx context.Context, addr, path string, limit int, lan *http
 		if secure != nil {
 			log.Printf("LuchClock: HTTPS dashboard on %s (administrator sign-in for writes)",lanListener.Addr())
 			go func(){ done <- servers[1].ServeTLS(lanListener,"","") }()
-			if redirectListener!=nil {
-				log.Printf("LuchClock: HTTP redirect on %s",redirectListener.Addr())
-				go func(){ done <- servers[2].Serve(redirectListener) }()
+			if viewerListener!=nil {
+				log.Printf("LuchClock: read-only HTTP dashboard and CRL on %s",viewerListener.Addr())
+				go func(){ done <- servers[2].Serve(viewerListener) }()
 			}
 		} else {
 			log.Printf("LuchClock: LAN dashboard listening on %s (client CIDRs restricted, no user authentication)", lanListener.Addr())

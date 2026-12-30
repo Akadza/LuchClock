@@ -51,6 +51,16 @@ func registerDashboardWithBrandMode(mux *http.ServeMux, dir, mode string) {
 	if mode == "admin" || mode == "readonly" {
 		page = bytes.Replace(page, []byte("<body"), []byte(`<body data-auth="`+mode+`"`), 1)
 	}
+	if mode == "readonly" {
+		start := bytes.Index(page, []byte(`<dialog id="auth-dialog"`))
+		if start >= 0 {
+			end := bytes.Index(page[start:], []byte("</dialog>"))
+			if end >= 0 {
+				page = bytes.Replace(page, page[start:start+end+len("</dialog>")], nil, 1)
+			}
+		}
+		page = bytes.Replace(page, []byte(`id="limits-open"`), []byte(`id="limits-open" hidden`), 1)
+	}
 	mux.HandleFunc("GET /{$}", staticAsset("text/html; charset=utf-8", page))
 	for _, id := range []string{"clock-1", "clock-2", "clock-3", "clock-4"} {
 		detailPage := bytes.Replace(page, []byte("<body"), []byte(`<body data-device="`+id+`"`), 1)
