@@ -37,12 +37,12 @@
         </dl>
       </section>
       <section id="device-status-panel" class="detail-panel" aria-labelledby="state-title" hidden>
-        <header class="detail-header"><h2 id="state-title">Состояние контроллера</h2></header>
+        <header class="detail-header"><h2 id="state-title">Состояние контроллера</h2><button id="diagnostics-open" class="diagnostic-more" type="button" aria-haspopup="dialog" aria-controls="diagnostics-dialog">Подробнее</button></header>
         <dl class="diagnostic-list state-list">
-          <div><dt>Режим работы</dt><dd>—</dd></div>
-          <div><dt>Двигатель</dt><dd>—</dd></div>
-          <div><dt>Синхронизация NTP</dt><dd>—</dd></div>
-          <div><dt>Магнитное поле</dt><dd>—</dd></div>
+          <div><dt>Режим работы</dt><dd id="controller-mode">—</dd></div>
+          <div><dt>Двигатель</dt><dd id="controller-motor">—</dd></div>
+          <div><dt>Синхронизация NTP</dt><dd id="controller-sync">—</dd></div>
+          <div><dt>Магнитное поле</dt><dd id="controller-magnet">—</dd></div>
         </dl>
       </section>
       <section id="device-events" class="detail-panel journal-panel" aria-labelledby="events-title">
@@ -125,6 +125,31 @@
     </template>
     <noscript>Для мониторинга необходим JavaScript.</noscript>
   </main>
+  <dialog id="diagnostics-dialog" class="settings-dialog" aria-labelledby="diagnostics-title">
+    <div class="settings-heading">
+      <div><h2 id="diagnostics-title">Диагностика</h2><p id="diagnostics-freshness" class="settings-meta"></p></div>
+      <button id="diagnostics-close" class="settings-button" type="button" aria-label="Закрыть диагностику" autofocus>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>
+      </button>
+    </div>
+    <div class="settings-content-area">
+      <section class="settings-group"><h3>Механизм и время</h3><dl>
+        <div class="settings-row"><dt>Положение стрелок</dt><dd id="diag-position">—</dd></div>
+        <div class="settings-row"><dt>Расчётное положение</dt><dd id="diag-target">—</dd></div>
+        <div class="settings-row"><dt>Отклонение</dt><dd id="diag-error">—</dd></div>
+        <div class="settings-row"><dt>Движение</dt><dd id="diag-motion">—</dd></div>
+        <div class="settings-row"><dt>I2C</dt><dd id="diag-i2c">—</dd></div>
+      </dl></section>
+      <section class="settings-group"><h3>Контроллер</h3><dl>
+        <div class="settings-row"><dt>Версия прошивки</dt><dd id="diag-firmware">—</dd></div>
+        <div class="settings-row"><dt>Время работы</dt><dd id="diag-uptime">—</dd></div>
+        <div class="settings-row"><dt>RSSI Wi-Fi</dt><dd id="diag-rssi">—</dd></div>
+        <div class="settings-row"><dt>Свободная внутренняя RAM</dt><dd id="diag-heap">—</dd></div>
+        <div class="settings-row"><dt>Свободная PSRAM</dt><dd id="diag-psram">—</dd></div>
+      </dl></section>
+      <section class="settings-group"><h3>Активные ошибки</h3><p id="diag-faults-empty" class="settings-message">Нет данных</p><ul id="diag-faults" class="diagnostic-fault-list" hidden></ul></section>
+    </div>
+  </dialog>
   <dialog id="auth-dialog" class="settings-dialog auth-dialog" aria-labelledby="auth-title">
     <div class="settings-heading">
       <h2 id="auth-title">Вход администратора</h2>

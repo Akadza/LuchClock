@@ -10,6 +10,7 @@ const (
 	modeAdaptive = "adaptive"
 	scenarioContinuous = "continuous"
 	scenarioStep = "step"
+	scenarioFaults = "faults"
 
 	heartbeatInterval = time.Second
 	stepCycle = 20 * time.Second
@@ -22,19 +23,23 @@ type sensorState struct {
 	rawAngle int
 	sensorOK bool
 	motorActive bool
+	targetAngle int
+	fault string
+	offline bool
 }
 
 type scheduleOptions struct {
 	mode string
 	scenario string
 	interval time.Duration
+	diagnostics bool
 }
 
 func (o scheduleOptions) validate() error {
 	if (o.mode != modeFixed && o.mode != modeAdaptive) ||
-		(o.scenario != scenarioContinuous && o.scenario != scenarioStep) ||
+		(o.scenario != scenarioContinuous && o.scenario != scenarioStep && o.scenario != scenarioFaults) ||
 		o.interval < defaultInterval || o.interval > maxInterval {
-		return fmt.Errorf("expected -mode fixed|adaptive, -scenario continuous|step and -interval 200ms..1000ms")
+		return fmt.Errorf("expected -mode fixed|adaptive, -scenario continuous|step|faults and -interval 200ms..1000ms")
 	}
 	return nil
 }
@@ -53,7 +58,28 @@ func simulatedState(elapsed time.Duration, offset int, scenario string) sensorSt
 		motor = phase < stepMovement
 	}
 	angle := int((uint64(offset) + uint64(movingTime.Milliseconds())*16/1000) % 4096)
-	return sensorState{rawAngle: angle, sensorOK: true, motorActive: motor}
+	state := sensorState{rawAngle: angle, targetAngle: angle, sensorOK: true, motorActive: motor}
+	if scenario == scenarioFaults {
+		state.motorActive = true
+		switch offset / 1024 {
+		case 1:
+			if elapsed >= 5*time.Second && elapsed < 15*time.Second {
+				state.sensorOK, state.motorActive, state.fault = false, false, "magnet_missing"
+			} else if elapsed >= 15*time.Second && elapsed < 25*time.Second {
+				state.sensorOK, state.motorActive, state.fault = false, false, "i2c_fault"
+			}
+		case 2:
+			state.offline = elapsed >= 5*time.Second && elapsed < 22*time.Second
+		case 3:
+			if elapsed >= 5*time.Second && elapsed < 22*time.Second {
+				state.rawAngle = (offset + 5*16) % 4096
+				state.fault = "motor_stalled"
+			} else if elapsed >= 28*time.Second && elapsed < 40*time.Second {
+				state.fault = "time_unsynced"
+			}
+		}
+	}
+	return state
 }
 
 // Send complete snapshots, not deltas. Only an acknowledged observation

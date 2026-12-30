@@ -26,3 +26,15 @@ editable schema including range/step or enum choices, confirmation of applied
 revision, permissions, and authoritative mode/motor interlocks at the firmware.
 The server must never implicitly apply a setting based on a client-supplied label
 or silently apply a schema belonging to a different firmware version.
+
+## Согласование на этапе стенда (2026-12-30)
+
+Не фиксировать окончательный набор групп/параметров до получения ESP32-S3
+и согласования структуры прошивки. В будущем блоки интерфейса можно
+организовать по стабильным договорённым группам, а значения, пределы и
+возможность изменения получать от контроллера. Предпочтение — чтение при
+открытии диалога, а не постоянная отправка всех настроек с телеметрией.
+Существующий браузер уже делает отдельный GET только при открытии;
+получение актуальных значений от физического устройства, write/ACK,
+конкретные группы и редактирование остаются будущим этапом. Настройки
+SQLite-журналов — отдельная серверная функция.

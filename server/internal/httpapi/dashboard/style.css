@@ -289,3 +289,15 @@ body:not([data-device]) .journal-panel { margin-top:12px }
   body[data-auth=admin] .topbar-actions { gap:6px }
   body[data-auth=admin] .connection { max-width:8em }
 }
+
+/* Diagnostics remain in the existing panels; additional detail is in a
+   read-only dialog, so the four-card overview geometry is unchanged. */
+.device[data-position=unknown] .hands { visibility:hidden }
+.device[data-fault=true] .reading-note { color:var(--red) }
+.diagnostic-more { color:var(--blue); background:none; border:0; padding:2px; cursor:pointer; font-size:var(--text-meta); white-space:nowrap; flex:none }
+.diagnostic-more:hover { color:var(--text) }
+.diagnostic-more:focus-visible { outline:2px solid var(--blue); outline-offset:2px }
+.diagnostic-fault-list { list-style:none; margin:0; padding:0 }
+.diagnostic-fault-list li { padding:8px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; color:var(--yellow) }
+.diagnostic-fault-list li:is([data-level=error],[data-level=critical]) { color:var(--red) }
+@media (max-width:699px) { .diagnostic-more { min-height:44px } }

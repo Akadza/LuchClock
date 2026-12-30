@@ -25,6 +25,7 @@ const detail = {
 };
 function renderRoute(id) {
   closeSettings();
+  closeDiagnostics();
   closeLimits();
   invalidateJournal();
   selectedID = id;
@@ -86,6 +87,46 @@ window.addEventListener('popstate', () => {
   const id = routeID(window.location.pathname);
   if (id !== undefined && id !== selectedID) renderRoute(id);
 });
+const diagnosticLabels = {
+  mode: {idle:'Ожидание',tracking:'Слежение',correcting:'Коррекция',maintenance:'Обслуживание',fault:'Ошибка',unknown:'Неизвестно'},
+  magnet: {ok:'Норма',missing:'Нет магнита',weak:'Слабое',strong:'Сильное',unknown:'Неизвестно'},
+  motion: {idle:'Остановлен',moving:'Движется',stalled:'Заклинивание',unknown:'Неизвестно'},
+  time_sync: {synced:'Синхронизирован',holdover:'Удержание',unsynced:'Нет синхронизации',unknown:'Неизвестно'}
+};
+function diagnosticLabel(group, value) {
+  if (value == null || value === '') return '—';
+  return Object.hasOwn(diagnosticLabels[group], value) ? diagnosticLabels[group][value] : value;
+}
+function optionalInt(value, min, max) {
+  return value == null || (Number.isInteger(value) && value >= min && value <= max);
+}
+function validControllerStatus(status, sensorFault) {
+  if (status == null) return true;
+  if (typeof status !== 'object' || status.source !== 'simulator' ||
+      typeof status.received_at !== 'string' || !Number.isFinite(Date.parse(status.received_at)) ||
+      typeof status.firmware_version !== 'string' || status.firmware_version.length > 64 ||
+      typeof status.boot_id !== 'string' || !/^[0-9a-f]{32}$/.test(status.boot_id) ||
+      !Number.isInteger(status.sample_sequence) || status.sample_sequence < 1 ||
+      !Number.isInteger(status.uptime_ms) || status.uptime_ms < 0 ||
+      typeof status.sensor_ok !== 'boolean' || status.sensor_ok === !!sensorFault ||
+      typeof status.motor_active !== 'boolean') return false;
+  const d = status.detail;
+  if (d == null) return true;
+  if (typeof d !== 'object' || Array.isArray(d) ||
+      (d.mode != null && (typeof d.mode !== 'string' || !/^[a-z0-9_.-]{0,32}$/.test(d.mode))) ||
+      (d.i2c_ok != null && typeof d.i2c_ok !== 'boolean') ||
+      !optionalInt(d.position_seconds,0,43199) || !optionalInt(d.target_seconds,0,43199) ||
+      !optionalInt(d.error_seconds,-21600,21600) || !optionalInt(d.rssi_dbm,-127,0) ||
+      !optionalInt(d.free_internal_heap_bytes,0,4294967295) || !optionalInt(d.free_psram_bytes,0,4294967295) ||
+      (!status.sensor_ok && d.position_seconds != null) ||
+      (d.error_seconds != null && (d.position_seconds == null || d.target_seconds == null))) return false;
+  for (const key of ['magnet','motion','time_sync']) {
+    if (d[key] != null && !Object.hasOwn(diagnosticLabels[key],d[key])) return false;
+  }
+  return d.active_faults == null || (Array.isArray(d.active_faults) && d.active_faults.length <= 8 &&
+    d.active_faults.every(f => f && typeof f.code === 'string' && f.code.length > 0 && f.code.length <= 96 &&
+      ['warning','error','critical'].includes(f.level) && typeof f.message === 'string' && f.message.length <= 512));
+}
 function validSnapshot(data) {
   if (!data || !Array.isArray(data.devices) || data.devices.length !== ids.length ||
       typeof data.server_time !== 'string' || !Number.isFinite(Date.parse(data.server_time)) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(data.server_time)) return false;
@@ -100,6 +141,7 @@ function validSnapshot(data) {
     if (d.event_revision !== undefined && (!Number.isSafeInteger(d.event_revision) || d.event_revision < 0)) return false;
     const t = d.telemetry;
     if (d.sensor_fault !== undefined && typeof d.sensor_fault !== "boolean") return false;
+    if (!validControllerStatus(d.diagnostics,d.sensor_fault)) return false;
     if (t == null) { if (d.online && d.sensor_fault !== true) return false; continue; }
     if (d.sensor_fault) return false;
     if (!Number.isInteger(t.raw_angle) || t.raw_angle < 0 || t.raw_angle > 4095 || t.source !== 'simulator' || typeof t.received_at !== 'string' || !Number.isFinite(Date.parse(t.received_at))) return false;
@@ -114,6 +156,12 @@ function demoPosition(sample) {
   const pad = n => String(n).padStart(2, '0');
   return {text: pad(hour || 12) + ':' + pad(minute), hour: total * 0.5, minute: minute * 6};
 }
+function controllerPosition(seconds) {
+  if (!Number.isInteger(seconds)) return null;
+  const hour = Math.floor(seconds/3600)%12, minute = Math.floor(seconds/60)%60;
+  const pad = n => String(n).padStart(2,'0');
+  return {text:pad(hour||12)+':'+pad(minute),hour:seconds/120,minute:(seconds%3600)/10};
+}
 function draw(data, live) {
   const states = new Map((data?.devices ?? []).map(d => [d.id,d]));
   for (const [id, view] of cards) {
@@ -122,11 +170,19 @@ function draw(data, live) {
     const state = live ? (d?.online ? 'online' : 'offline') : (connection.dataset.state === 'lost' ? 'unknown' : 'waiting');
     view.card.dataset.state = state;
     view.status.textContent = {online:'На связи', offline:'Не на связи', unknown:'Связь неизвестна', waiting:'Ожидание'}[state];
-    const pos = demoPosition(t);
-    view.hour.setAttribute('transform', 'rotate(' + pos.hour + ' 80 80)');
-    view.minute.setAttribute('transform', 'rotate(' + pos.minute + ' 80 80)');
-    view.reading.textContent = d?.sensor_fault ? '—' : pos.text;
-    view.note.textContent = d?.sensor_fault ? 'Нет данных энкодера' : !t ? 'Пример · нет данных' : state === 'online' ? 'Демо' : 'Демо · последнее';
+    const extended = d?.diagnostics?.detail;
+    const pos = d?.sensor_fault ? null : extended ? controllerPosition(extended.position_seconds) : demoPosition(t);
+    const fault = !!d?.sensor_fault || !!extended?.active_faults?.length;
+    view.card.dataset.position = pos ? 'known' : 'unknown';
+    view.card.dataset.fault = String(state === 'online' && fault);
+    if (pos) {
+      view.hour.setAttribute('transform', 'rotate(' + pos.hour + ' 80 80)');
+      view.minute.setAttribute('transform', 'rotate(' + pos.minute + ' 80 80)');
+    }
+    view.reading.textContent = pos?.text ?? '—';
+    view.note.textContent = d?.sensor_fault ? 'Нет данных энкодера' : extended ?
+      (state !== 'online' ? 'Демо · последнее' : fault ? 'Ошибка · демо' : pos ? 'Демо' : 'Положение неизвестно') :
+      !t ? 'Пример · нет данных' : state === 'online' ? 'Демо' : 'Демо · последнее';
   }
   if (selectedID) {
     const device = states.get(selectedID);
@@ -139,23 +195,88 @@ function draw(data, live) {
   serverTime.textContent = live ? data.server_time.slice(11,19) : '—';
   if (live) serverTime.dateTime = data.server_time; else serverTime.removeAttribute('datetime');
 }
+function setDiagnostic(id, value) {
+  const element = document.getElementById(id);
+  if (element.textContent !== value) element.textContent = value;
+}
 function drawDiagnostics(device, live) {
   const t = device?.telemetry;
-  const fresh = !!(t && live && device.online);
+  const status = device?.diagnostics;
+  const d = status?.detail;
+  const packet = status || t;
+  const fresh = !!(packet && live && device.online);
   detail.raw.textContent = t ? t.raw_angle + ' / 4095' : '—';
   detail.angle.textContent = t ? (t.raw_angle * 360 / 4096).toFixed(1) + '°' : '—';
-  detail.source.textContent = t ? 'Симулятор' : '—';
-  detail.status.textContent = device?.sensor_fault ? 'Нет данных энкодера' : !t ? 'Нет данных' : fresh ? '' : 'Последние данные';
-  detail.status.dataset.stale = String(!!t && !fresh);
-  if (t) {
-    const date = t.received_at.slice(0,10).split('-').reverse().join('.');
-    detail.time.textContent = date + ' ' + t.received_at.slice(11,19);
-    detail.time.dateTime = t.received_at;
+  detail.source.textContent = packet ? 'Симулятор' : '—';
+  detail.status.textContent = !packet ? 'Нет данных' : !fresh ? 'Последние данные' : device?.sensor_fault ? 'Нет данных энкодера' : '';
+  detail.status.dataset.stale = String(!!packet && !fresh);
+  if (packet) {
+    const date = packet.received_at.slice(0,10).split('-').reverse().join('.');
+    detail.time.textContent = date + ' ' + packet.received_at.slice(11,19);
+    detail.time.dateTime = packet.received_at;
   } else {
     detail.time.textContent = '—';
     detail.time.removeAttribute('datetime');
   }
+  // Unknown is not false. Stale values are deliberately not shown as current.
+  setDiagnostic('controller-mode', fresh ? diagnosticLabel('mode',d?.mode) : '—');
+  const motor = status?.motor_active ?? t?.motor_active;
+  setDiagnostic('controller-motor', fresh && typeof motor === 'boolean' ? (motor ? 'Включён' : 'Выключен') : '—');
+  setDiagnostic('controller-sync', fresh ? diagnosticLabel('time_sync',d?.time_sync) : '—');
+  setDiagnostic('controller-magnet', fresh ? diagnosticLabel('magnet',d?.magnet) : '—');
+  if (diagnosticDialog.open) renderDiagnosticDialog(device,live);
 }
+const diagnosticDialog = document.getElementById('diagnostics-dialog');
+const diagnosticButton = document.getElementById('diagnostics-open');
+function closeDiagnostics() {
+  if (diagnosticDialog.open) diagnosticDialog.close();
+}
+function diagnosticTime(seconds) {
+  if (!Number.isInteger(seconds)) return '—';
+  const p = controllerPosition(seconds);
+  return p.text+':'+String(seconds%60).padStart(2,'0');
+}
+function renderDiagnosticDialog(device, live) {
+  const status = device?.diagnostics;
+  const d = status?.detail;
+  const fresh = !!(status && live && device.online);
+  document.getElementById('diagnostics-title').textContent = 'Диагностика · Циферблат '+(ids.indexOf(selectedID)+1);
+  setDiagnostic('diagnostics-freshness',!status ? 'Нет диагностических данных' : fresh ? 'Симулятор · актуальные данные' : 'Симулятор · последние данные');
+  setDiagnostic('diag-position',diagnosticTime(d?.position_seconds));
+  setDiagnostic('diag-target',diagnosticTime(d?.target_seconds));
+  setDiagnostic('diag-error',d?.error_seconds == null ? '—' : (d.error_seconds > 0 ? '+' : '')+d.error_seconds+' с');
+  setDiagnostic('diag-motion',diagnosticLabel('motion',d?.motion));
+  setDiagnostic('diag-i2c',d?.i2c_ok == null ? '—' : d.i2c_ok ? 'На связи' : 'Нет связи');
+  setDiagnostic('diag-firmware',status?.firmware_version ?? '—');
+  setDiagnostic('diag-uptime',status?.uptime_ms == null ? '—' : Math.floor(status.uptime_ms/1000)+' с');
+  setDiagnostic('diag-rssi',d?.rssi_dbm == null ? '—' : d.rssi_dbm+' дБм');
+  setDiagnostic('diag-heap',d?.free_internal_heap_bytes == null ? '—' : (d.free_internal_heap_bytes/1024).toFixed(1)+' КБ');
+  setDiagnostic('diag-psram',d?.free_psram_bytes == null ? '—' : (d.free_psram_bytes/1048576).toFixed(1)+' МБ');
+  const faults = d?.active_faults;
+  const list = document.getElementById('diag-faults');
+  const empty = document.getElementById('diag-faults-empty');
+  const signature = JSON.stringify(faults ?? null);
+  if (list.dataset.signature !== signature) {
+    list.dataset.signature = signature;
+    list.replaceChildren(...(faults ?? []).map(f => {
+      const row = document.createElement('li');
+      row.dataset.level = f.level;
+      row.textContent = f.message || f.code;
+      return row;
+    }));
+  }
+  list.hidden = !faults?.length;
+  empty.hidden = !!faults?.length;
+  empty.textContent = faults == null ? 'Нет данных' : fresh ? 'Ошибок нет' : 'На момент последнего пакета ошибок не было';
+}
+diagnosticButton.addEventListener('click', () => {
+  if (!selectedID || diagnosticDialog.open) return;
+  renderDiagnosticDialog(latest?.devices?.find(d => d.id===selectedID),connection.dataset.state==='live');
+  diagnosticDialog.showModal();
+});
+document.getElementById('diagnostics-close').addEventListener('click',closeDiagnostics);
+bindDismiss(diagnosticDialog,closeDiagnostics);
+
 const eventLabels = {
   link_online: ['Связь установлена', 'info'],
   link_offline: ['Нет телеметрии более 10 с', 'warning']
@@ -644,7 +765,7 @@ function connect() {
   current.onerror = () => { if (source === current) markLost(); };
   armWatchdog();
 }
-window.addEventListener('pagehide', () => { clearTimeout(watchdog); source?.close(); source = null; closeSettings(); invalidateJournal(); });
+window.addEventListener('pagehide', () => { clearTimeout(watchdog); source?.close(); source = null; closeSettings(); closeDiagnostics(); invalidateJournal(); });
 window.addEventListener('pageshow', event => { if (event.persisted && !source) { markLost(); connect(); } });
 renderRoute(selectedID);
 installAdminUI();

@@ -60,7 +60,7 @@ function measure() {
     }
     const journalAfter = rect(journal);
     const listHeight = list.clientHeight, listScroll = list.scrollHeight;
-    let closeButton = null, closeIcon = null;
+    let closeButton = null, closeIcon = null, diagnosticsRect = null;
     let limitsHeight = null, numberField = null;
     if (!doc.body.dataset.device) {
       const limits = doc.getElementById('limits-dialog');
@@ -91,6 +91,10 @@ function measure() {
       closeButton = rect(close);
       closeIcon = rect(close.querySelector('svg'));
       dialog.close();
+      const diagnosis = doc.getElementById('diagnostics-dialog');
+      diagnosis.showModal();
+      diagnosticsRect = rect(diagnosis);
+      diagnosis.close();
     }
     const root = doc.documentElement;
     const background = doc.defaultView.getComputedStyle(root);
@@ -101,7 +105,7 @@ function measure() {
       viewportWidth:root.clientWidth
     };
     return {before,after:cards(),overflow:root.scrollWidth-root.clientWidth,
-      closeButton, closeIcon, journalBefore, journalAfter, listHeight, listScroll, limitsHeight, numberField, photo,
+      closeButton, closeIcon, diagnosticsRect, journalBefore, journalAfter, listHeight, listScroll, limitsHeight, numberField, photo,
       limitsHidden:doc.getElementById('limits-open').hidden,
       height:root.scrollHeight, dial:rect(doc.querySelector('.dial')),
       reading:rect(doc.querySelector('.clock-reading')), gear, gearCount:buttons.length,
@@ -151,6 +155,9 @@ try {
       }
     }
     assert.equal(detail.limitsHidden,true);
+    assert.ok(detail.diagnosticsRect[0]>=0 && detail.diagnosticsRect[1]>=0 &&
+       detail.diagnosticsRect[0]+detail.diagnosticsRect[2]<=w+0.1 &&
+       detail.diagnosticsRect[1]+detail.diagnosticsRect[3]<=h+0.1,'diagnostics dialog fits '+w+'x'+h);
     assert.equal(detail.gearCount,1);
     assert.equal(detail.gearInCard,true);
     assert.equal(detail.gearName,'Настройки контроллера');

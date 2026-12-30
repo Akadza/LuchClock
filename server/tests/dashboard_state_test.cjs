@@ -84,6 +84,43 @@ assert.equal(value('raw-code'),'—');
 assert.equal(value('sample-status'),'Нет данных');
 emit({devices:[clocks[0],clocks[0],clocks[2],clocks[3]]});
 assert.equal(dc[0].dataset.state,'unknown');
+// Controller-reported logical position differs from the raw demo angle.
+const extStatus={received_at:clocks[2].telemetry.received_at,source:'simulator',firmware_version:'sim/1',
+  boot_id:'0123456789abcdef0123456789abcdef',sample_sequence:7,uptime_ms:0,sensor_ok:true,motor_active:false,
+  detail:{mode:'idle',magnet:'ok',i2c_ok:true,motion:'idle',time_sync:'synced',position_seconds:9*3600+15*60,
+    target_seconds:9*3600+15*60,error_seconds:0,rssi_dbm:-55,free_internal_heap_bytes:0,active_faults:[]}};
+const extended=(device)=>clocks.map((d,i)=>i===2?{...d,...device}:d);
+emit({devices:extended({diagnostics:extStatus})});
+assert.equal(dc[0].querySelector('.clock-reading').textContent,'09:15','render firmware position, not encoder demo');
+assert.equal(value('controller-motor'),'Выключен');
+assert.equal(value('controller-sync'),'Синхронизирован');
+detailViews.get('diagnostics-open').clickHandler();
+assert.equal(detailViews.get('diagnostics-dialog').open,true);
+assert.equal(value('diag-heap'),'0.0 КБ','zero is not absent');
+assert.equal(value('diag-uptime'),'0 с');
+assert.equal(value('diag-error'),'0 с');
+assert.equal(value('diag-position'),'09:15:00');
+assert.equal(value('diag-faults-empty'),'Ошибок нет');
+const brokenStatus={...extStatus,sensor_ok:false,detail:{mode:'fault',i2c_ok:true,magnet:'missing',motion:'idle',
+  active_faults:[{code:'magnet_missing',level:'error',message:'Нет магнита'}]}};
+emit({devices:extended({diagnostics:brokenStatus,sensor_fault:true,telemetry:null})});
+assert.equal(dc[0].dataset.state,'online','sensor fault is not link loss');
+assert.equal(dc[0].dataset.position,'unknown');
+assert.equal(dc[0].querySelector('.clock-reading').textContent,'—');
+assert.equal(value('sample-source'),'Симулятор');
+assert.equal(value('sample-status'),'Нет данных энкодера');
+assert.equal(value('controller-magnet'),'Нет магнита');
+assert.equal(detailViews.get('diag-faults').children[0].textContent,'Нет магнита');
+emit({devices:extended({diagnostics:brokenStatus,sensor_fault:true,telemetry:null,online:false})});
+assert.equal(value('controller-magnet'),'—','offline state is not current');
+assert.match(value('diagnostics-freshness'),/последние данные/);
+emit({devices:extended({diagnostics:{...extStatus,detail:{mode:'idle',active_faults:null}}})});
+assert.equal(dc[0].querySelector('.clock-reading').textContent,'—','unknown logical position is not demo');
+assert.equal(value('diag-faults-empty'),'Нет данных');
+detailViews.get('diagnostics-close').clickHandler();
+assert.equal(detailViews.get('diagnostics-dialog').open,false);
+emit({devices:extended({diagnostics:{...extStatus,detail:{...extStatus.detail,position_seconds:43200}}})});
+assert.equal(dc[0].dataset.state,'unknown','malformed logical position rejected');
 listeners.pagehide();
 console.log('PASS fake DOM: detail routing, selected device, diagnostics, stale samples, missing samples, malformed frame');
 

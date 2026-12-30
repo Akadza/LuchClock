@@ -31,6 +31,7 @@ type Sample struct {
 	RawAngle *int `json:"raw_angle"`
 	SensorOK *bool `json:"sensor_ok"`
 	MotorActive *bool `json:"motor_active"`
+	Diagnostics *Diagnostics `json:"diagnostics,omitempty"`
 }
 
 type Event struct {
@@ -96,6 +97,7 @@ func (x Exchange) Validate() error {
 	} else if t.RawAngle != nil {
 		return errors.New("sensor failure requires a null raw angle")
 	}
+	if err := t.Diagnostics.Validate(*t.SensorOK); err != nil { return err }
 	if len(x.Events) > MaxEvents { return errors.New("too many events") }
 	var previous uint64
 	for _, e := range x.Events {

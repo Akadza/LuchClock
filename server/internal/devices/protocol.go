@@ -49,6 +49,12 @@ func (r *Registry) HelloSimulated(id string, hello deviceproto.Hello) (devicepro
 	if err != nil { return deviceproto.HelloReply{}, err }
 	pingID, err := deviceproto.NewID()
 	if err != nil { return deviceproto.HelloReply{}, err }
+	// A new boot is evidence that the old position/diagnostics are no longer
+	// current. Wait for the first observation instead of displaying stale
+	// values from the previous boot as live.
+	r.mu.Lock()
+	r.entries[i] = entry{id: id}
+	r.mu.Unlock()
 	s.id, s.bootID, s.firmware, s.pingID = sessionID, hello.BootID, hello.Firmware, pingID
 	s.sequence, s.uptime, s.eventAck, s.pingDone = 0, 0, ack, false
 	return deviceproto.HelloReply{Version: deviceproto.Version, SessionID: s.id}, nil
@@ -81,7 +87,7 @@ func (r *Registry) ExchangeSimulated(id string, x deviceproto.Exchange) (devicep
 	sample := Telemetry{Source: "simulator", Firmware: s.firmware, BootID: s.bootID,
 		Sequence: x.Sequence, UptimeMS: *x.UptimeMS, MotorActive: *x.Telemetry.MotorActive}
 	if x.Telemetry.RawAngle != nil { sample.RawAngle = uint16(*x.Telemetry.RawAngle) }
-	r.recordSample(i, sample, !*x.Telemetry.SensorOK)
+	r.recordSample(i, sample, !*x.Telemetry.SensorOK, x.Telemetry.Diagnostics)
 	s.sequence, s.uptime = x.Sequence, *x.UptimeMS
 	if len(records) != 0 {
 		ack, err := r.store.AppendSequenced(id, s.bootID, records)

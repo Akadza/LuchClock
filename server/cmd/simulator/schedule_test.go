@@ -99,7 +99,7 @@ func TestAdaptiveIdleStillExchangesWithServer(t *testing.T) {
 	c.start = time.Now().Add(-10*time.Second)
 	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
 	defer cancel()
-	c.run(ctx, srv.URL, scheduleOptions{modeAdaptive, scenarioStep, 200*time.Millisecond}, func(message string) {
+	c.run(ctx, srv.URL, scheduleOptions{mode:modeAdaptive, scenario:scenarioStep, interval:200*time.Millisecond}, func(message string) {
 		t.Error(message)
 	})
 	// Initial boot + ping result, then a heartbeat. Allow one extra exchange

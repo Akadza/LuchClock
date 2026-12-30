@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Akadza/LuchClock/server/internal/journal"
+	"github.com/Akadza/LuchClock/server/internal/deviceproto"
 )
 
 const (
@@ -81,11 +82,26 @@ type Telemetry struct {
 	ReceivedAt time.Time `json:"received_at"`
 }
 
+// ControllerStatus survives loss of a raw sensor reading. The last received
+// sample remains distinct from link freshness (Device.Online).
+type ControllerStatus struct {
+	ReceivedAt time.Time `json:"received_at"`
+	Source string `json:"source"`
+	Firmware string `json:"firmware_version"`
+	BootID string `json:"boot_id"`
+	Sequence uint64 `json:"sample_sequence"`
+	UptimeMS uint64 `json:"uptime_ms"`
+	SensorOK bool `json:"sensor_ok"`
+	MotorActive bool `json:"motor_active"`
+	Detail *deviceproto.Diagnostics `json:"detail,omitempty"`
+}
+
 type Device struct {
 	ID            string     `json:"id"`
 	Online        bool       `json:"online"`
 	SensorFault bool `json:"sensor_fault,omitempty"`
 	Telemetry     *Telemetry `json:"telemetry,omitempty"`
+	Diagnostics *ControllerStatus `json:"diagnostics,omitempty"`
 	EventRevision uint64     `json:"event_revision"`
 }
 
@@ -94,6 +110,7 @@ type entry struct {
 	last   Telemetry
 	online bool
 	sensorFault bool
+	diagnostics *deviceproto.Diagnostics
 }
 
 type Registry struct {
@@ -150,11 +167,11 @@ func (r *Registry) RecordSimulated(id string, rawAngle uint16) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.id != "" { return false } // legacy input cannot replace a v1 session
-	r.recordSample(i, Telemetry{RawAngle: rawAngle, Source: "simulator"}, false)
+	r.recordSample(i, Telemetry{RawAngle: rawAngle, Source: "simulator"}, false, nil)
 	return true
 }
 
-func (r *Registry) recordSample(i int, sample Telemetry, fault bool) {
+func (r *Registry) recordSample(i int, sample Telemetry, fault bool, diagnostics *deviceproto.Diagnostics) {
 	r.mu.Lock()
 	e := &r.entries[i]
 	now := time.Now()
@@ -174,6 +191,7 @@ func (r *Registry) recordSample(i int, sample Telemetry, fault bool) {
 	sample.ReceivedAt = now
 	e.last = sample
 	e.sensorFault = fault
+	e.diagnostics = diagnostics.Clone()
 	r.mu.Unlock()
 	if changed {
 		r.Flush()
@@ -216,6 +234,13 @@ func (r *Registry) Snapshot() [4]Device {
 		result[i].ID = e.id
 		result[i].Online = e.online
 		result[i].SensorFault = e.sensorFault
+		if e.last.BootID != "" && !e.last.ReceivedAt.IsZero() {
+			result[i].Diagnostics = &ControllerStatus{
+				ReceivedAt:e.last.ReceivedAt, Source:e.last.Source, Firmware:e.last.Firmware,
+				BootID:e.last.BootID, Sequence:e.last.Sequence, UptimeMS:e.last.UptimeMS,
+				SensorOK:!e.sensorFault, MotorActive:e.last.MotorActive, Detail:e.diagnostics.Clone(),
+			}
+		}
 		if !e.sensorFault && !e.last.ReceivedAt.IsZero() {
 			sample := e.last
 			result[i].Telemetry = &sample

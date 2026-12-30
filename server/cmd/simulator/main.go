@@ -78,21 +78,23 @@ type controller struct {
 	confirmed sensorState
 	confirmedAt time.Time
 	acknowledged, skipped, failures uint64
+	eventSequence uint64
+	activeFault string
 }
 
 func newController(index int) (*controller,error) {
 	boot, err := deviceproto.NewID()
 	if err != nil { return nil,err }
 	return &controller{id: fmt.Sprintf("clock-%d",index+1), bootID: boot, offset:index*1024,
-		start:time.Now(), events:[]deviceproto.Event{{Sequence:1, Code:"sim.boot", Level:"info", Message:"Запущен симулятор контроллера"}}},nil
+		start:time.Now(), eventSequence:1, events:[]deviceproto.Event{{Sequence:1, Code:"sim.boot", Level:"info", Message:"Запущен симулятор контроллера"}}},nil
 }
 
 func (c *controller) cycle(ctx context.Context, client *http.Client, base string) error {
 	now := time.Now()
-	return c.exchange(ctx, client, base, now, simulatedState(now.Sub(c.start), c.offset, scenarioContinuous))
+	return c.exchange(ctx, client, base, now, simulatedState(now.Sub(c.start), c.offset, scenarioContinuous), nil)
 }
 
-func (c *controller) exchange(ctx context.Context, client *http.Client, base string, observedAt time.Time, state sensorState) error {
+func (c *controller) exchange(ctx context.Context, client *http.Client, base string, observedAt time.Time, state sensorState, diagnostics *deviceproto.Diagnostics) error {
 	path := base+"/api/v1/simulator/"+c.id
 	if c.sessionID == "" {
 		var hello deviceproto.HelloReply
@@ -106,8 +108,9 @@ func (c *controller) exchange(ctx context.Context, client *http.Client, base str
 		angle = &state.rawAngle
 	}
 	c.sequence++
+	batch := c.events[:min(len(c.events),deviceproto.MaxEvents)]
 	x:=deviceproto.Exchange{Version:deviceproto.Version,SessionID:c.sessionID,Sequence:c.sequence,UptimeMS:&uptime,
-		Telemetry:&deviceproto.Sample{RawAngle:angle,SensorOK:&state.sensorOK,MotorActive:&state.motorActive},Events:c.events,Result:c.result}
+		Telemetry:&deviceproto.Sample{RawAngle:angle,SensorOK:&state.sensorOK,MotorActive:&state.motorActive,Diagnostics:diagnostics},Events:batch,Result:c.result}
 	var reply deviceproto.Reply
 	if err:=post(ctx,client,path+"/exchange",x,&reply);err!=nil{
 		var failure *protocolFailure
@@ -118,7 +121,7 @@ func (c *controller) exchange(ctx context.Context, client *http.Client, base str
 		return err
 	}
 	maxAck:=c.eventAck
-	if len(c.events)>0 { maxAck=c.events[len(c.events)-1].Sequence }
+	if len(batch)>0 { maxAck=batch[len(batch)-1].Sequence }
 	if reply.Version!=deviceproto.Version || reply.AckSequence!=c.sequence || reply.EventAck<c.eventAck ||
 		reply.EventAck>maxAck || len(reply.Commands)>1 ||
 		(c.result!=nil && reply.ResultAck!=c.result.CommandID) || (c.result==nil && reply.ResultAck!="") {
@@ -144,13 +147,41 @@ func (c *controller) run(ctx context.Context, base string, options scheduleOptio
 	defer client.CloseIdleConnections()
 	delay := time.Second
 	failed := false
+	wasOffline := false
 	for ctx.Err() == nil {
 		start := time.Now()
 		state := simulatedState(start.Sub(c.start), c.offset, options.scenario)
-		pending := failed || c.sessionID == "" || len(c.events) > 0 || c.result != nil
+		extended := options.diagnostics || options.scenario == scenarioFaults
+		if extended && options.scenario == scenarioContinuous {
+			state.motorActive = true
+		}
+		c.observeFault(state.fault)
+		if state.offline {
+			if !wasOffline {
+				client.CloseIdleConnections()
+				report(c.id + ": simulated network outage")
+			}
+			wasOffline = true
+			c.skipped++
+			timer := time.NewTimer(options.interval)
+			select {
+			case <-ctx.Done(): timer.Stop(); return
+			case <-timer.C:
+			}
+			continue
+		}
+		pending := wasOffline || failed || c.sessionID == "" || len(c.events) > 0 || c.result != nil
+		if wasOffline {
+			report(c.id + ": simulated network restored")
+			wasOffline = false
+		}
 		wait := options.interval
 		if shouldExchange(options.mode, start, c.confirmedAt, state, c.confirmed, pending) {
-			err := c.exchange(ctx, client, base, start, state)
+			var diagnostics *deviceproto.Diagnostics
+			if extended {
+				diagnostics = simulatedDiagnostics(state)
+			}
+			err := c.exchange(ctx, client, base, start, state, diagnostics)
 			if ctx.Err() != nil {
 				return
 			}
@@ -188,7 +219,7 @@ func (c *controller) run(ctx context.Context, base string, options scheduleOptio
 
 // Fixed continuous mode preserves the baseline from the v1 rollout.
 func run(ctx context.Context, base string, interval time.Duration, report func(string)) error {
-	return runWithOptions(ctx, base, scheduleOptions{modeFixed, scenarioContinuous, interval}, report, nil)
+	return runWithOptions(ctx, base, scheduleOptions{mode:modeFixed, scenario:scenarioContinuous, interval:interval}, report, nil)
 }
 
 func runWithOptions(ctx context.Context, base string, options scheduleOptions, report, summary func(string)) error {
@@ -224,10 +255,11 @@ func runWithOptions(ctx context.Context, base string, options scheduleOptions, r
 func main() {
 	interval := flag.Duration("interval", defaultInterval, "fast interval (200ms–1000ms)")
 	mode := flag.String("mode", modeFixed, "exchange mode: fixed or adaptive")
-	scenario := flag.String("scenario", scenarioContinuous, "synthetic motion: continuous or step (4s moving / 16s idle)")
+	scenario := flag.String("scenario", scenarioContinuous, "synthetic motion: continuous, step or faults")
+	diagnostics := flag.Bool("diagnostics", false, "send extended diagnostic snapshots (requires updated server; automatic for faults)")
 	duration := flag.Duration("duration", 0, "optional run duration, e.g. 30m (0 = until interrupted)")
 	flag.Parse()
-	options := scheduleOptions{*mode, *scenario, *interval}
+	options := scheduleOptions{mode:*mode, scenario:*scenario, interval:*interval, diagnostics:*diagnostics}
 	if err := options.validate(); err != nil {
 		log.Fatal(err)
 	}
