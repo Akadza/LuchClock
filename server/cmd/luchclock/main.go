@@ -37,6 +37,8 @@ func serverFor(addr string, handler http.Handler) *http.Server {
 func main() {
 	limit := flag.Int("event-limit", journal.DefaultLimit, "initial per-device limit for new journals (1–1000)")
 	path := flag.String("db", "", "local journal database (default ~/.local/share/luchclock/journals.sqlite3)")
+	lanAddr := flag.String("lan", "", "optional private IPv4 dashboard address, e.g. 192.168.1.10:80")
+	lanCIDR := flag.String("lan-cidr", "", "allowed private IPv4 subnet for LAN dashboard")
 	flag.Parse()
 	if *limit < 1 || *limit > journal.MaxLimit || flag.NArg() != 0 || *path == ":memory:" {
 		log.Fatal("expected a file database and an initial event limit of 1–1000")
@@ -48,20 +50,40 @@ func main() {
 		}
 		*path = filepath.Join(home, ".local", "share", "luchclock", "journals.sqlite3")
 	}
+	var lan *httpapi.LANAccess
+	if *lanAddr != "" || *lanCIDR != "" {
+		access, err := httpapi.ParseLANAccess(*lanAddr, *lanCIDR)
+		if err != nil {
+			log.Fatal(err)
+		}
+		lan = &access
+	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	if err := run(ctx, "127.0.0.1:8080", *path, *limit); err != nil {
+	if err := runWithLAN(ctx, "127.0.0.1:8080", *path, *limit, lan); err != nil {
 		log.Fatal(err)
 	}
 }
 
 func run(ctx context.Context, addr, path string, limit int) error {
+	return runWithLAN(ctx, addr, path, limit, nil)
+}
+
+func runWithLAN(ctx context.Context, addr, path string, limit int, lan *httpapi.LANAccess) error {
 	// Bind first: a second invocation must not record a false startup.
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return err
 	}
 	defer ln.Close()
+	var lanListener net.Listener
+	if lan != nil {
+		lanListener, err = net.Listen("tcp4", lan.Address())
+		if err != nil {
+			return fmt.Errorf("LAN listener: %w", err)
+		}
+		defer lanListener.Close()
+	}
 	store, err := journal.Open(path, devices.Defaults(limit))
 	if err != nil {
 		return err
@@ -69,15 +91,26 @@ func run(ctx context.Context, addr, path string, limit int) error {
 	defer store.Close()
 	registry := devices.NewRegistryWithStore(store)
 	srv := serverFor(addr, httpapi.HandlerForRegistry(registry))
+	servers := []*http.Server{srv}
+	if lan != nil {
+		servers = append(servers, serverFor(lan.Address(), lan.Handler(registry)))
+	}
 	requests, stopRequests := context.WithCancel(context.Background())
 	defer stopRequests()
-	srv.BaseContext = func(net.Listener) context.Context { return requests }
+	for _, server := range servers {
+		server.BaseContext = func(net.Listener) context.Context { return requests }
+		defer server.Close()
+	}
 	if err := store.Append(devices.ServerRecord("server_started", "Сервер запущен")); err != nil {
 		return fmt.Errorf("record startup: %w", err)
 	}
 	log.Printf("LuchClock: listening on %s, journals %s", ln.Addr(), path)
-	done := make(chan error, 1)
+	done := make(chan error, len(servers))
 	go func() { done <- srv.Serve(ln) }()
+	if lan != nil {
+		log.Printf("LuchClock: LAN dashboard listening on %s (subnet restricted, no user authentication)", lanListener.Addr())
+		go func() { done <- servers[1].Serve(lanListener) }()
+	}
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	for {
@@ -90,12 +123,17 @@ func run(ctx context.Context, addr, path string, limit int) error {
 			stopRequests() // release SSE readers before draining the HTTP server
 			shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			if err := srv.Shutdown(shutdown); err != nil {
-				_ = srv.Close()
-				return err
+			var shutdownErr error
+			for _, server := range servers {
+				shutdownErr = errors.Join(shutdownErr, server.Shutdown(shutdown))
 			}
-			if err := <-done; !errors.Is(err, http.ErrServerClosed) {
-				return err
+			for range servers {
+				if err := <-done; !errors.Is(err, http.ErrServerClosed) {
+					shutdownErr = errors.Join(shutdownErr, err)
+				}
+			}
+			if shutdownErr != nil {
+				return shutdownErr
 			}
 			registry.Tick()
 			if bad, lost := registry.JournalStatus(); bad || lost != 0 {

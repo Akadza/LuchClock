@@ -77,6 +77,8 @@ function measure() {
       numberField = {
         width:parseFloat(inputStyle.width),
         textAlign:inputStyle.textAlign,
+        appearance:inputStyle.appearance,
+        paddingLeft:inputStyle.paddingLeft, paddingRight:inputStyle.paddingRight,
         fontSize:parseFloat(inputStyle.fontSize),
         type:input.type
       };
@@ -131,7 +133,9 @@ try {
     assert.equal(home.limitsHidden,false);
     assert.equal(home.numberField.type,'number','native number control');
     assert.equal(home.numberField.textAlign,'center','digits separated from native arrows');
-    assert.ok(home.numberField.width>=100,'room for four digits and arrows');
+    assert.equal(home.numberField.width,72,'compact field');
+    assert.equal(home.numberField.appearance,'textfield','no native spinner taking up the text area');
+    assert.equal(home.numberField.paddingLeft,home.numberField.paddingRight,'symmetric digit padding');
     for (const view of [home,detail]) {
       const photoWidth = Number(view.photo.size.match(/^([\d.]+)px auto$/)?.[1]);
       const shift = Number(view.photo.position.match(/^calc\(50% - ([\d.]+)px\)$/)?.[1]);

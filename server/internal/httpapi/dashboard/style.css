@@ -124,7 +124,10 @@ body[data-device] .device-grid { display:contents }
 .settings-dialog.limits-dialog { width:min(440px,calc(100% - 32px)) }
 #limits-fields { margin:10px 0; padding:0; border:0; min-width:0 }
 #limits-fields label { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:6px 0; border-bottom:1px solid var(--line) }
-#limits-fields input { width:100px; padding:6px 8px; border-radius:6px; border:1px solid #586572; background:var(--bg); text-align:center }
+/* The native spinner reserves space even when hidden, shifting the digits.
+   Keep the numeric input and its keyboard stepping with symmetrical padding. */
+#limits-fields input { width:72px; padding:6px 8px; border-radius:6px; border:1px solid #586572; background:var(--bg); text-align:center; appearance:textfield }
+#limits-fields input::-webkit-inner-spin-button,#limits-fields input::-webkit-outer-spin-button { appearance:none; margin:0 }
 #limits-feedback { font-size:var(--text-row); color:var(--yellow); overflow-wrap:anywhere }
 .limits-actions { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; margin-top:14px }
 .limits-actions .action-button { min-height:36px }

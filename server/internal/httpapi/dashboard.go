@@ -18,6 +18,9 @@ var dashboardCSS []byte
 //go:embed dashboard/app.js
 var dashboardJS []byte
 
+//go:embed dashboard/favicon.svg
+var dashboardFavicon []byte
+
 func registerDashboard(mux *http.ServeMux) {
 	registerDashboardWithBrand(mux, "brand")
 }

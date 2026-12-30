@@ -103,3 +103,21 @@ func TestDashboardOptionalBackground(t *testing.T) {
 		})
 	}
 }
+
+func TestDashboardFavicon(t *testing.T) {
+	mux := http.NewServeMux()
+	registerDashboardWithBrand(mux, t.TempDir())
+	for _, route := range []string{"/", "/devices/clock-1"} {
+		res := httptest.NewRecorder()
+		mux.ServeHTTP(res, httptest.NewRequest(http.MethodGet, route, nil))
+		if !strings.Contains(res.Body.String(), `rel="icon" type="image/svg+xml" href="/assets/favicon.svg"`) {
+			t.Fatal("favicon link missing on", route)
+		}
+	}
+	res := httptest.NewRecorder()
+	mux.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/assets/favicon.svg", nil))
+	if res.Code != http.StatusOK || res.Header().Get("Content-Type") != "image/svg+xml" ||
+		!bytes.Equal(res.Body.Bytes(), dashboardFavicon) || !bytes.Contains(res.Body.Bytes(), []byte("<svg ")) {
+		t.Fatal("invalid favicon response")
+	}
+}

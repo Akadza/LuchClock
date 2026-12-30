@@ -19,7 +19,7 @@ func respondJSON(w http.ResponseWriter, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-func registerJournals(mux *http.ServeMux, registry *devices.Registry) {
+func registerJournals(mux *http.ServeMux, registry *devices.Registry, allowedDashboard func(*http.Request) bool) {
 	store := registry.Journals()
 	read := func(w http.ResponseWriter, name string) {
 		page, err := store.Read(name)
@@ -44,30 +44,36 @@ func registerJournals(mux *http.ServeMux, registry *devices.Registry) {
 		respondJSON(w, store.Config())
 	})
 	mux.HandleFunc("PUT /api/v1/journals/limits", func(w http.ResponseWriter, req *http.Request) {
-		saveLimits(w, req, store)
+		saveLimits(w, req, store, allowedDashboard)
 	})
 }
 
-// This prototype is bound to loopback and accessed through an SSH forward.
-// Reject cross-origin writes and DNS rebinding. This is not authentication.
+// Loopback through SSH remains available, independently of the LAN listener.
 func localDashboard(req *http.Request) bool {
+	if !sameOriginDashboard(req) {
+		return false
+	}
+	origin, _ := url.Parse(req.Header.Get("Origin"))
+	host := origin.Hostname()
+	return host == "localhost" || net.ParseIP(host).IsLoopback()
+}
+
+// Reject cross-origin writes. This is not authentication. The LAN listener also
+// validates the configured Host and actual TCP peer before reaching this check.
+func sameOriginDashboard(req *http.Request) bool {
 	origin, err := url.Parse(req.Header.Get("Origin"))
 	if err != nil || origin.Scheme != "http" || origin.Host != req.Host || origin.User != nil ||
 		origin.Path != "" || origin.RawQuery != "" || origin.Fragment != "" {
-		return false
-	}
-	host := origin.Hostname()
-	if host != "localhost" && !net.ParseIP(host).IsLoopback() {
 		return false
 	}
 	site := req.Header.Get("Sec-Fetch-Site")
 	return (site == "" || site == "same-origin") && req.Header.Get("X-LuchClock") == "dashboard"
 }
 
-func saveLimits(w http.ResponseWriter, req *http.Request, store *journal.Store) {
+func saveLimits(w http.ResponseWriter, req *http.Request, store *journal.Store, allowedDashboard func(*http.Request) bool) {
 	w.Header().Set("Cache-Control", "no-store")
-	if !localDashboard(req) {
-		http.Error(w, "local dashboard required", http.StatusForbidden)
+	if !allowedDashboard(req) {
+		http.Error(w, "same-origin dashboard required", http.StatusForbidden)
 		return
 	}
 	media, _, err := mime.ParseMediaType(req.Header.Get("Content-Type"))
