@@ -1,0 +1,1537 @@
+{
+  "zabbix_export": {
+    "version": "5.4",
+    "date": "2026-12-30T00:00:00Z",
+    "groups": [
+      {
+        "uuid": "798798b083154491a10f0699e66961cf",
+        "name": "Templates/LuchClock"
+      }
+    ],
+    "templates": [
+      {
+        "uuid": "b3b29e020398432a85690ccb6eaa9ed3",
+        "template": "LuchClock by HTTP",
+        "name": "LuchClock by HTTP",
+        "description": "Read-only LuchClock monitoring. ESP alerts off until commissioning.",
+        "groups": [
+          {
+            "name": "Templates/LuchClock"
+          }
+        ],
+        "items": [
+          {
+            "uuid": "03e0616f3d6a45fb979ef91b65c71b30",
+            "name": "LuchClock: telemetry snapshot",
+            "key": "luchclock.snapshot",
+            "type": "HTTP_AGENT",
+            "value_type": "TEXT",
+            "url": "http://{HOST.CONN}:{$LUCHCLOCK.HTTP.PORT}/api/v1/devices",
+            "delay": "{$LUCHCLOCK.INTERVAL}",
+            "timeout": "3s",
+            "history": "0",
+            "trends": "0",
+            "status_codes": "200",
+            "follow_redirects": "NO",
+            "preprocessing": [
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "// Zabbix 5.4 preprocessing (ES5 / Duktape). Input: GET /api/v1/devices.\n// Consume the existing public, read-only snapshot; never derive logical time.\nfunction flag(v) {\n    return v === true ? 1 : v === false ? 0 : -1;\n}\nfunction integer(v, lo, hi) {\n    return typeof v === 'number' && isFinite(v) && Math.floor(v) === v &&\n        v >= lo && v <= hi ? v : null;\n}\nfunction category(v, allowed) {\n    return allowed.indexOf(v) >= 0 ? v : 'unknown';\n}\nfunction label(v) {\n    return typeof v === 'string' && v.length ? v : 'unknown';\n}\nvar payload = JSON.parse(value);\nif (!payload || !Array.isArray(payload.devices) || payload.devices.length !== 4 ||\n    typeof payload.journal_degraded !== 'boolean' ||\n    integer(payload.journal_dropped, 0, 9007199254740991) === null) {\n    throw 'Invalid LuchClock snapshot';\n}\nvar output = {\n    api_ok: 1,\n    journal_degraded: flag(payload.journal_degraded),\n    journal_dropped: payload.journal_dropped,\n    online_count: 0,\n    devices: {}\n};\nfor (var i = 0; i < payload.devices.length; i++) {\n    var d = payload.devices[i];\n    if (!d || typeof d.id !== 'string' || !/^clock-[1-4]$/.test(d.id) ||\n        Object.prototype.hasOwnProperty.call(output.devices, d.id) ||\n        typeof d.online !== 'boolean') {\n        throw 'Invalid or duplicate controller';\n    }\n    // Offline snapshots can retain the previous packet. Do not report it as live.\n    var status = d.online && d.diagnostics ? d.diagnostics : {};\n    var detail = status.detail || {};\n    var packet = d.online ? (d.diagnostics || d.telemetry || {}) : {};\n    var faults = Array.isArray(detail.active_faults) ? detail.active_faults.length : -1;\n    if (faults > 8) faults = -1;\n    output.online_count += d.online ? 1 : 0;\n    output.devices[d.id] = {\n        online: flag(d.online),\n        source: label(packet.source),\n        firmware: label(packet.firmware_version),\n        sensor_ok: flag(status.sensor_ok),\n        motor_active: flag(status.motor_active),\n        i2c_ok: flag(detail.i2c_ok),\n        magnet: category(detail.magnet, ['ok', 'missing', 'weak', 'strong']),\n        motion: category(detail.motion, ['idle', 'moving', 'stalled']),\n        time_sync: category(detail.time_sync, ['synced', 'holdover', 'unsynced']),\n        active_faults: faults,\n        error_seconds: integer(detail.error_seconds, -21600, 21600),\n        rssi_dbm: integer(detail.rssi_dbm, -127, 0),\n        free_internal_heap_bytes: integer(detail.free_internal_heap_bytes, 0, 4294967295),\n        free_psram_bytes: integer(detail.free_psram_bytes, 0, 4294967295)\n    };\n}\nreturn JSON.stringify(output);\n"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "b6565d97792c4dc4a1833402642601c3",
+            "name": "LuchClock: valid API reply",
+            "key": "luchclock.api_ok",
+            "type": "DEPENDENT",
+            "value_type": "UNSIGNED",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.api_ok"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "4820ff9010ed4339a4a3539867e8a44c",
+            "name": "LuchClock: journal degraded",
+            "key": "luchclock.journal_degraded",
+            "type": "DEPENDENT",
+            "value_type": "UNSIGNED",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.journal_degraded"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "b7a7628e584b43cfa04c329a4c58215d",
+            "name": "LuchClock: dropped journal events since process start",
+            "key": "luchclock.journal_dropped",
+            "type": "DEPENDENT",
+            "value_type": "UNSIGNED",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.journal_dropped"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "a8f1291b91204a818245c663f82377bd",
+            "name": "LuchClock: controllers online",
+            "key": "luchclock.online_count",
+            "type": "DEPENDENT",
+            "value_type": "UNSIGNED",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.online_count"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "c0dd047d1fdd4c1b859a21f696f0679e",
+            "name": "clock-1: Online",
+            "key": "luchclock.online[clock-1]",
+            "type": "DEPENDENT",
+            "value_type": "UNSIGNED",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-1\"].online"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "3f18d7bb86ab4676b6d02d0dbde132a2",
+            "name": "clock-1: Source",
+            "key": "luchclock.source[clock-1]",
+            "type": "DEPENDENT",
+            "value_type": "CHAR",
+            "delay": "0",
+            "history": "7d",
+            "trends": "0",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-1\"].source"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "9931339e98784afa95363b3e215f3dbc",
+            "name": "clock-1: Firmware version",
+            "key": "luchclock.firmware[clock-1]",
+            "type": "DEPENDENT",
+            "value_type": "CHAR",
+            "delay": "0",
+            "history": "7d",
+            "trends": "0",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-1\"].firmware"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "b6e70477a749477393b60f0c36f71b0b",
+            "name": "clock-1: Encoder valid (-1 unknown)",
+            "key": "luchclock.sensor_ok[clock-1]",
+            "type": "DEPENDENT",
+            "value_type": "FLOAT",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-1\"].sensor_ok"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "df5f05c3c509435babd02cf44b66bf80",
+            "name": "clock-1: Motor active (-1 unknown)",
+            "key": "luchclock.motor_active[clock-1]",
+            "type": "DEPENDENT",
+            "value_type": "FLOAT",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-1\"].motor_active"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "d23080f897fc430287c82a954f74060f",
+            "name": "clock-1: I2C OK (-1 unknown)",
+            "key": "luchclock.i2c_ok[clock-1]",
+            "type": "DEPENDENT",
+            "value_type": "FLOAT",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-1\"].i2c_ok"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "f77d7be4d11945f8a8fa4f49797f2e23",
+            "name": "clock-1: Magnet",
+            "key": "luchclock.magnet[clock-1]",
+            "type": "DEPENDENT",
+            "value_type": "CHAR",
+            "delay": "0",
+            "history": "7d",
+            "trends": "0",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-1\"].magnet"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "c1be4007538141f3b6a595e1f71864e7",
+            "name": "clock-1: Motion",
+            "key": "luchclock.motion[clock-1]",
+            "type": "DEPENDENT",
+            "value_type": "CHAR",
+            "delay": "0",
+            "history": "7d",
+            "trends": "0",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-1\"].motion"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "537d53db76c447baa7d2556608412977",
+            "name": "clock-1: Time synchronization",
+            "key": "luchclock.time_sync[clock-1]",
+            "type": "DEPENDENT",
+            "value_type": "CHAR",
+            "delay": "0",
+            "history": "7d",
+            "trends": "0",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-1\"].time_sync"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "db5febb3f0c24ceb80f7673dd8a39e64",
+            "name": "clock-1: Active faults (-1 unknown)",
+            "key": "luchclock.active_faults[clock-1]",
+            "type": "DEPENDENT",
+            "value_type": "FLOAT",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-1\"].active_faults"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "7c24bcf8d4824694b78a7197cf618a5d",
+            "name": "clock-1: Reported clock error",
+            "key": "luchclock.error_seconds[clock-1]",
+            "type": "DEPENDENT",
+            "value_type": "FLOAT",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "units": "s",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-1\"].error_seconds"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              }
+            ]
+          },
+          {
+            "uuid": "851bcd2549bb40388b0d4d64fd2ba5c6",
+            "name": "clock-1: Wi-Fi RSSI",
+            "key": "luchclock.rssi_dbm[clock-1]",
+            "type": "DEPENDENT",
+            "value_type": "FLOAT",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "units": "dBm",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-1\"].rssi_dbm"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              }
+            ]
+          },
+          {
+            "uuid": "b64375faa8db4fcfad71807118c6c172",
+            "name": "clock-1: Free internal heap",
+            "key": "luchclock.free_internal_heap_bytes[clock-1]",
+            "type": "DEPENDENT",
+            "value_type": "UNSIGNED",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "units": "B",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-1\"].free_internal_heap_bytes"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              }
+            ]
+          },
+          {
+            "uuid": "80f099e22cc6414e86a2f16ca5bdbfa5",
+            "name": "clock-1: Free PSRAM",
+            "key": "luchclock.free_psram_bytes[clock-1]",
+            "type": "DEPENDENT",
+            "value_type": "UNSIGNED",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "units": "B",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-1\"].free_psram_bytes"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              }
+            ]
+          },
+          {
+            "uuid": "388a97960a65465d941abea86c70ab75",
+            "name": "clock-2: Online",
+            "key": "luchclock.online[clock-2]",
+            "type": "DEPENDENT",
+            "value_type": "UNSIGNED",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-2\"].online"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "5593a75a11fc41ec8c7e10c5932d4a94",
+            "name": "clock-2: Source",
+            "key": "luchclock.source[clock-2]",
+            "type": "DEPENDENT",
+            "value_type": "CHAR",
+            "delay": "0",
+            "history": "7d",
+            "trends": "0",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-2\"].source"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "6ef719b45c9f45f1b6403460f8383635",
+            "name": "clock-2: Firmware version",
+            "key": "luchclock.firmware[clock-2]",
+            "type": "DEPENDENT",
+            "value_type": "CHAR",
+            "delay": "0",
+            "history": "7d",
+            "trends": "0",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-2\"].firmware"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "846c70577d954ce499dd88a28c61feb9",
+            "name": "clock-2: Encoder valid (-1 unknown)",
+            "key": "luchclock.sensor_ok[clock-2]",
+            "type": "DEPENDENT",
+            "value_type": "FLOAT",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-2\"].sensor_ok"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "dbfd5152650b403987c34f19f871d097",
+            "name": "clock-2: Motor active (-1 unknown)",
+            "key": "luchclock.motor_active[clock-2]",
+            "type": "DEPENDENT",
+            "value_type": "FLOAT",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-2\"].motor_active"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "98c7772f1fdc4ccdbbe3aa5ee082a613",
+            "name": "clock-2: I2C OK (-1 unknown)",
+            "key": "luchclock.i2c_ok[clock-2]",
+            "type": "DEPENDENT",
+            "value_type": "FLOAT",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-2\"].i2c_ok"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "9ed0b56b434648df81dedca9714e4773",
+            "name": "clock-2: Magnet",
+            "key": "luchclock.magnet[clock-2]",
+            "type": "DEPENDENT",
+            "value_type": "CHAR",
+            "delay": "0",
+            "history": "7d",
+            "trends": "0",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-2\"].magnet"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "491be171820c4a09a3cdf71c2f4c3404",
+            "name": "clock-2: Motion",
+            "key": "luchclock.motion[clock-2]",
+            "type": "DEPENDENT",
+            "value_type": "CHAR",
+            "delay": "0",
+            "history": "7d",
+            "trends": "0",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-2\"].motion"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "9bd74b5d5a8b4041a771b937bb053f14",
+            "name": "clock-2: Time synchronization",
+            "key": "luchclock.time_sync[clock-2]",
+            "type": "DEPENDENT",
+            "value_type": "CHAR",
+            "delay": "0",
+            "history": "7d",
+            "trends": "0",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-2\"].time_sync"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "835e846a54104d1b9ac84ce2bdef7cb1",
+            "name": "clock-2: Active faults (-1 unknown)",
+            "key": "luchclock.active_faults[clock-2]",
+            "type": "DEPENDENT",
+            "value_type": "FLOAT",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-2\"].active_faults"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "29bc39bd1ace4818a6f26c8b7af228d2",
+            "name": "clock-2: Reported clock error",
+            "key": "luchclock.error_seconds[clock-2]",
+            "type": "DEPENDENT",
+            "value_type": "FLOAT",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "units": "s",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-2\"].error_seconds"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              }
+            ]
+          },
+          {
+            "uuid": "9121b996222a483bbc894cb17c39d6a4",
+            "name": "clock-2: Wi-Fi RSSI",
+            "key": "luchclock.rssi_dbm[clock-2]",
+            "type": "DEPENDENT",
+            "value_type": "FLOAT",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "units": "dBm",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-2\"].rssi_dbm"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              }
+            ]
+          },
+          {
+            "uuid": "f39bcdf1f9ec466ab44eb341197ffddc",
+            "name": "clock-2: Free internal heap",
+            "key": "luchclock.free_internal_heap_bytes[clock-2]",
+            "type": "DEPENDENT",
+            "value_type": "UNSIGNED",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "units": "B",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-2\"].free_internal_heap_bytes"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              }
+            ]
+          },
+          {
+            "uuid": "62c95dd98b6d499fa5232529338d217b",
+            "name": "clock-2: Free PSRAM",
+            "key": "luchclock.free_psram_bytes[clock-2]",
+            "type": "DEPENDENT",
+            "value_type": "UNSIGNED",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "units": "B",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-2\"].free_psram_bytes"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              }
+            ]
+          },
+          {
+            "uuid": "4c8bf3b556eb4b44ab93bba75939d7e0",
+            "name": "clock-3: Online",
+            "key": "luchclock.online[clock-3]",
+            "type": "DEPENDENT",
+            "value_type": "UNSIGNED",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-3\"].online"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "0acf527c0b21483eaddb043ac6e0ad79",
+            "name": "clock-3: Source",
+            "key": "luchclock.source[clock-3]",
+            "type": "DEPENDENT",
+            "value_type": "CHAR",
+            "delay": "0",
+            "history": "7d",
+            "trends": "0",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-3\"].source"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "0944a888d24a4fcab2d595e9805604c7",
+            "name": "clock-3: Firmware version",
+            "key": "luchclock.firmware[clock-3]",
+            "type": "DEPENDENT",
+            "value_type": "CHAR",
+            "delay": "0",
+            "history": "7d",
+            "trends": "0",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-3\"].firmware"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "3bafad0289fa483b817ec566f17209e6",
+            "name": "clock-3: Encoder valid (-1 unknown)",
+            "key": "luchclock.sensor_ok[clock-3]",
+            "type": "DEPENDENT",
+            "value_type": "FLOAT",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-3\"].sensor_ok"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "e18eb5289d1542ec8752e1604afd81b5",
+            "name": "clock-3: Motor active (-1 unknown)",
+            "key": "luchclock.motor_active[clock-3]",
+            "type": "DEPENDENT",
+            "value_type": "FLOAT",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-3\"].motor_active"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "268e7d3aa3aa44308b6ea026fd80599b",
+            "name": "clock-3: I2C OK (-1 unknown)",
+            "key": "luchclock.i2c_ok[clock-3]",
+            "type": "DEPENDENT",
+            "value_type": "FLOAT",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-3\"].i2c_ok"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "b0bc0f3119454d1dad055fbbae816243",
+            "name": "clock-3: Magnet",
+            "key": "luchclock.magnet[clock-3]",
+            "type": "DEPENDENT",
+            "value_type": "CHAR",
+            "delay": "0",
+            "history": "7d",
+            "trends": "0",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-3\"].magnet"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "f9510acae82f4819a68072f1b82f08a0",
+            "name": "clock-3: Motion",
+            "key": "luchclock.motion[clock-3]",
+            "type": "DEPENDENT",
+            "value_type": "CHAR",
+            "delay": "0",
+            "history": "7d",
+            "trends": "0",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-3\"].motion"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "739c1ade1d0549db872ff35c2bbd6875",
+            "name": "clock-3: Time synchronization",
+            "key": "luchclock.time_sync[clock-3]",
+            "type": "DEPENDENT",
+            "value_type": "CHAR",
+            "delay": "0",
+            "history": "7d",
+            "trends": "0",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-3\"].time_sync"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "4f3c2e95ab2f4f2fbb33877f1f34a3da",
+            "name": "clock-3: Active faults (-1 unknown)",
+            "key": "luchclock.active_faults[clock-3]",
+            "type": "DEPENDENT",
+            "value_type": "FLOAT",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-3\"].active_faults"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "0ea7d957bab84a72bb4b803c3b05a6df",
+            "name": "clock-3: Reported clock error",
+            "key": "luchclock.error_seconds[clock-3]",
+            "type": "DEPENDENT",
+            "value_type": "FLOAT",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "units": "s",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-3\"].error_seconds"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              }
+            ]
+          },
+          {
+            "uuid": "16211974f58f40969ff4088cbc8efaa0",
+            "name": "clock-3: Wi-Fi RSSI",
+            "key": "luchclock.rssi_dbm[clock-3]",
+            "type": "DEPENDENT",
+            "value_type": "FLOAT",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "units": "dBm",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-3\"].rssi_dbm"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              }
+            ]
+          },
+          {
+            "uuid": "023a78d899e84d7f9fc81a8c715af796",
+            "name": "clock-3: Free internal heap",
+            "key": "luchclock.free_internal_heap_bytes[clock-3]",
+            "type": "DEPENDENT",
+            "value_type": "UNSIGNED",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "units": "B",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-3\"].free_internal_heap_bytes"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              }
+            ]
+          },
+          {
+            "uuid": "f0242b2c7f604156a5e5258869a88ec4",
+            "name": "clock-3: Free PSRAM",
+            "key": "luchclock.free_psram_bytes[clock-3]",
+            "type": "DEPENDENT",
+            "value_type": "UNSIGNED",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "units": "B",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-3\"].free_psram_bytes"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              }
+            ]
+          },
+          {
+            "uuid": "c9cfcc689a7e4d3e83c8c02adc98dfd4",
+            "name": "clock-4: Online",
+            "key": "luchclock.online[clock-4]",
+            "type": "DEPENDENT",
+            "value_type": "UNSIGNED",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-4\"].online"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "1dc23694a1694078b55f9cdd5aa692b4",
+            "name": "clock-4: Source",
+            "key": "luchclock.source[clock-4]",
+            "type": "DEPENDENT",
+            "value_type": "CHAR",
+            "delay": "0",
+            "history": "7d",
+            "trends": "0",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-4\"].source"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "c724607af10747b995e895d263667d5c",
+            "name": "clock-4: Firmware version",
+            "key": "luchclock.firmware[clock-4]",
+            "type": "DEPENDENT",
+            "value_type": "CHAR",
+            "delay": "0",
+            "history": "7d",
+            "trends": "0",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-4\"].firmware"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "a6b9f4ac9d584dd28324c86ed19d8631",
+            "name": "clock-4: Encoder valid (-1 unknown)",
+            "key": "luchclock.sensor_ok[clock-4]",
+            "type": "DEPENDENT",
+            "value_type": "FLOAT",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-4\"].sensor_ok"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "d6b8af3af0d846b9891c46aa26c71ec3",
+            "name": "clock-4: Motor active (-1 unknown)",
+            "key": "luchclock.motor_active[clock-4]",
+            "type": "DEPENDENT",
+            "value_type": "FLOAT",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-4\"].motor_active"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "7705ec3d2e1848e58663d48116eb3d24",
+            "name": "clock-4: I2C OK (-1 unknown)",
+            "key": "luchclock.i2c_ok[clock-4]",
+            "type": "DEPENDENT",
+            "value_type": "FLOAT",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-4\"].i2c_ok"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "3643f752fa244144bf853c4ced190280",
+            "name": "clock-4: Magnet",
+            "key": "luchclock.magnet[clock-4]",
+            "type": "DEPENDENT",
+            "value_type": "CHAR",
+            "delay": "0",
+            "history": "7d",
+            "trends": "0",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-4\"].magnet"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "73a5c49863ce4819809237af6df63fcd",
+            "name": "clock-4: Motion",
+            "key": "luchclock.motion[clock-4]",
+            "type": "DEPENDENT",
+            "value_type": "CHAR",
+            "delay": "0",
+            "history": "7d",
+            "trends": "0",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-4\"].motion"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "3cae6c3c4e99435b912e20fa5aa1dbf7",
+            "name": "clock-4: Time synchronization",
+            "key": "luchclock.time_sync[clock-4]",
+            "type": "DEPENDENT",
+            "value_type": "CHAR",
+            "delay": "0",
+            "history": "7d",
+            "trends": "0",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-4\"].time_sync"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "156eaefafced492f8d38c45c4889baea",
+            "name": "clock-4: Active faults (-1 unknown)",
+            "key": "luchclock.active_faults[clock-4]",
+            "type": "DEPENDENT",
+            "value_type": "FLOAT",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-4\"].active_faults"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "40e373f9628a42408a7185951cf62d89",
+            "name": "clock-4: Reported clock error",
+            "key": "luchclock.error_seconds[clock-4]",
+            "type": "DEPENDENT",
+            "value_type": "FLOAT",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "units": "s",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-4\"].error_seconds"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              }
+            ]
+          },
+          {
+            "uuid": "105ce9d1e5ca4a5cab209ca035ed2b66",
+            "name": "clock-4: Wi-Fi RSSI",
+            "key": "luchclock.rssi_dbm[clock-4]",
+            "type": "DEPENDENT",
+            "value_type": "FLOAT",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "units": "dBm",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-4\"].rssi_dbm"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              }
+            ]
+          },
+          {
+            "uuid": "5bd95a8f166d4192b4796266b4aafe1e",
+            "name": "clock-4: Free internal heap",
+            "key": "luchclock.free_internal_heap_bytes[clock-4]",
+            "type": "DEPENDENT",
+            "value_type": "UNSIGNED",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "units": "B",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-4\"].free_internal_heap_bytes"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              }
+            ]
+          },
+          {
+            "uuid": "148db620e9b34f53a4c7e173ebcd69dd",
+            "name": "clock-4: Free PSRAM",
+            "key": "luchclock.free_psram_bytes[clock-4]",
+            "type": "DEPENDENT",
+            "value_type": "UNSIGNED",
+            "delay": "0",
+            "history": "7d",
+            "trends": "30d",
+            "units": "B",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices[\"clock-4\"].free_psram_bytes"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              }
+            ]
+          }
+        ],
+        "macros": [
+          {
+            "macro": "{$LUCHCLOCK.HTTP.PORT}",
+            "value": "80"
+          },
+          {
+            "macro": "{$LUCHCLOCK.INTERVAL}",
+            "value": "30s",
+            "description": "Recommended 10-30s; API nodata trigger is fixed at 2m."
+          },
+          {
+            "macro": "{$LUCHCLOCK.ESP.ALERTS}",
+            "value": "0",
+            "description": "Set to 1 after all four physical controllers are commissioned; leave 0 on simulator."
+          }
+        ]
+      }
+    ],
+    "triggers": [
+      {
+        "uuid": "abc3b4946f934d15a97f9efd49e9af6e",
+        "name": "LuchClock: no valid API response for 2 minutes",
+        "expression": "nodata(/LuchClock by HTTP/luchclock.api_ok,2m)=1",
+        "priority": "HIGH"
+      },
+      {
+        "uuid": "53a5fc3b73ea4ab79d0f33cb1d2a0e58",
+        "name": "LuchClock: journal write degraded",
+        "expression": "last(/LuchClock by HTTP/luchclock.journal_degraded)=1 and nodata(/LuchClock by HTTP/luchclock.api_ok,2m)=0",
+        "priority": "HIGH"
+      },
+      {
+        "uuid": "beee278471d54343975d5254bb037993",
+        "name": "LuchClock: journal events dropped since process start",
+        "expression": "last(/LuchClock by HTTP/luchclock.journal_dropped)>0 and nodata(/LuchClock by HTTP/luchclock.api_ok,2m)=0",
+        "priority": "WARNING"
+      },
+      {
+        "uuid": "ed6690d7c4214c77ac752f6403cce184",
+        "name": "clock-1: offline for 3 consecutive polls",
+        "expression": "max(/LuchClock by HTTP/luchclock.online[clock-1],#3)=0 and count(/LuchClock by HTTP/luchclock.online[clock-1],#3)>=3 and nodata(/LuchClock by HTTP/luchclock.api_ok,2m)=0 and {$LUCHCLOCK.ESP.ALERTS}=1",
+        "priority": "HIGH"
+      },
+      {
+        "uuid": "069a44b4012b4faea5c93f2e2968310a",
+        "name": "clock-1: controller reports active faults",
+        "expression": "last(/LuchClock by HTTP/luchclock.active_faults[clock-1])>0 and last(/LuchClock by HTTP/luchclock.online[clock-1])=1 and nodata(/LuchClock by HTTP/luchclock.api_ok,2m)=0 and {$LUCHCLOCK.ESP.ALERTS}=1",
+        "priority": "WARNING"
+      },
+      {
+        "uuid": "baba9611578048ab82127d0b9994d809",
+        "name": "clock-2: offline for 3 consecutive polls",
+        "expression": "max(/LuchClock by HTTP/luchclock.online[clock-2],#3)=0 and count(/LuchClock by HTTP/luchclock.online[clock-2],#3)>=3 and nodata(/LuchClock by HTTP/luchclock.api_ok,2m)=0 and {$LUCHCLOCK.ESP.ALERTS}=1",
+        "priority": "HIGH"
+      },
+      {
+        "uuid": "eb2903cc3da24c60879697e525582201",
+        "name": "clock-2: controller reports active faults",
+        "expression": "last(/LuchClock by HTTP/luchclock.active_faults[clock-2])>0 and last(/LuchClock by HTTP/luchclock.online[clock-2])=1 and nodata(/LuchClock by HTTP/luchclock.api_ok,2m)=0 and {$LUCHCLOCK.ESP.ALERTS}=1",
+        "priority": "WARNING"
+      },
+      {
+        "uuid": "cbb32ff5ab52423d885f6c094ce8cb5b",
+        "name": "clock-3: offline for 3 consecutive polls",
+        "expression": "max(/LuchClock by HTTP/luchclock.online[clock-3],#3)=0 and count(/LuchClock by HTTP/luchclock.online[clock-3],#3)>=3 and nodata(/LuchClock by HTTP/luchclock.api_ok,2m)=0 and {$LUCHCLOCK.ESP.ALERTS}=1",
+        "priority": "HIGH"
+      },
+      {
+        "uuid": "4c6bf73692854798b6b0a3f3822462a5",
+        "name": "clock-3: controller reports active faults",
+        "expression": "last(/LuchClock by HTTP/luchclock.active_faults[clock-3])>0 and last(/LuchClock by HTTP/luchclock.online[clock-3])=1 and nodata(/LuchClock by HTTP/luchclock.api_ok,2m)=0 and {$LUCHCLOCK.ESP.ALERTS}=1",
+        "priority": "WARNING"
+      },
+      {
+        "uuid": "96d920e5267448fc859bb24d6dd1c8db",
+        "name": "clock-4: offline for 3 consecutive polls",
+        "expression": "max(/LuchClock by HTTP/luchclock.online[clock-4],#3)=0 and count(/LuchClock by HTTP/luchclock.online[clock-4],#3)>=3 and nodata(/LuchClock by HTTP/luchclock.api_ok,2m)=0 and {$LUCHCLOCK.ESP.ALERTS}=1",
+        "priority": "HIGH"
+      },
+      {
+        "uuid": "e955ae7770a64dd38b66ce55599e410c",
+        "name": "clock-4: controller reports active faults",
+        "expression": "last(/LuchClock by HTTP/luchclock.active_faults[clock-4])>0 and last(/LuchClock by HTTP/luchclock.online[clock-4])=1 and nodata(/LuchClock by HTTP/luchclock.api_ok,2m)=0 and {$LUCHCLOCK.ESP.ALERTS}=1",
+        "priority": "WARNING"
+      }
+    ]
+  }
+}

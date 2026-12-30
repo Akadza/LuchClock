@@ -112,3 +112,8 @@ sudo ip route flush cache
 ## HTTPS для ESP (отдельно от сайта)
 
 [DEVICE-ACCESS.md](DEVICE-ACCESS.md) — provisioning, включение отдельного устройства listener, тест и восстановление. Без этих переменных прежний HTTP стенд работает без изменений.
+
+## Интеграция с Zabbix
+
+См. [ZABBIX.md](ZABBIX.md): HTTP-мониторинг существующего API без агента
+на towerclock для действующего Zabbix 5.4.
