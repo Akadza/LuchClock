@@ -21,7 +21,15 @@ func TestParseLANAccess(t *testing.T) {
 		{"203.0.113.1:80", "203.0.113.0/24", false},
 		{"192.168.42.10:0", "192.168.42.0/24", false},
 		{"192.168.42.10", "192.168.42.0/24", false},
-		{"192.168.42.10:80", "192.168.43.0/24", false},
+		{"192.168.42.10:80", "192.168.43.0/24", true},
+		{"192.168.42.10:80", "192.168.43.15/32", true},
+		{"192.168.42.10:80", "192.168.42.0/24,192.168.43.15/32, 10.1.2.0/24", true},
+		{"192.168.42.10:80", "192.168.42.0/24,203.0.113.1/32", false},
+		{"192.168.42.10:80", "192.168.42.0/24,0.0.0.0/0", false},
+		{"192.168.42.10:80", "192.168.42.0/24,192.168.43.1/24", false},
+		{"192.168.42.10:80", "192.168.42.0/24,", false},
+		{"192.168.42.10:80", ",192.168.42.0/24", false},
+		{"192.168.42.10:80", "192.168.42.0/24,fd00::/64", false},
 		{"192.168.42.10:80", "192.168.42.1/24", false},
 		{"192.168.42.10:80", "0.0.0.0/0", false},
 		{"[fd00::1]:80", "fd00::/64", false},
@@ -36,7 +44,7 @@ func TestParseLANAccess(t *testing.T) {
 }
 
 func TestLANAccessAndLimits(t *testing.T) {
-	access, err := ParseLANAccess("192.168.42.10:80", "192.168.42.0/24")
+	access, err := ParseLANAccess("192.168.42.10:80", "192.168.42.0/24,192.168.43.15/32")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,6 +78,9 @@ func TestLANAccessAndLimits(t *testing.T) {
 		{"GET", "/devices/clock-1", host + ":80", peer, "", "", "", "", 200},
 		{"GET", "/assets/favicon.svg", host, peer, "", "", "", "", 200},
 		{"GET", path, host, "192.168.43.2:40000", "", "", "", "", 403},
+		{"GET", "/healthz", host, "192.168.43.15:40000", "", "", "", "", 200},
+		{"GET", "/", host, "192.168.43.15:40000", "", "", "", "", 200},
+		{"GET", "/", host, "192.168.43.16:40000", "", "", "", "", 403},
 		{"GET", "/", host, "127.0.0.1:40000", "", "", "", "", 403},
 		{"GET", "/", "other.example", peer, "", "", "", "", 421},
 		{"GET", "/", host + ":8080", peer, "", "", "", "", 421},
@@ -77,7 +88,8 @@ func TestLANAccessAndLimits(t *testing.T) {
 		{"PUT", path, host, peer, "http://other.example", "cross-site", "dashboard", valid, 403},
 		{"PUT", path, host, peer, origin, "same-origin", "", valid, 403},
 		{"PUT", path, host, peer, origin, "cross-site", "dashboard", valid, 403},
-		{"PUT", path, host, peer, origin, "same-origin", "dashboard", valid, 200},
+		{"PUT", path, host, "192.168.43.16:40000", origin, "same-origin", "dashboard", valid, 403},
+		{"PUT", path, host, "192.168.43.15:40000", origin, "same-origin", "dashboard", valid, 200},
 	} {
 		if got := request(tc.method, tc.path, tc.host, tc.peer, tc.origin, tc.site, tc.header, tc.body); got != tc.status {
 			t.Fatalf("%s %s: got %d want %d", tc.method, tc.path, got, tc.status)

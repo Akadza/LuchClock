@@ -38,7 +38,7 @@ func main() {
 	limit := flag.Int("event-limit", journal.DefaultLimit, "initial per-device limit for new journals (1–1000)")
 	path := flag.String("db", "", "local journal database (default ~/.local/share/luchclock/journals.sqlite3)")
 	lanAddr := flag.String("lan", "", "optional private IPv4 dashboard address, e.g. 192.168.1.10:80")
-	lanCIDR := flag.String("lan-cidr", "", "allowed private IPv4 subnet for LAN dashboard")
+	lanCIDR := flag.String("lan-cidr", "", "allowed private IPv4 client CIDRs, comma separated")
 	flag.Parse()
 	if *limit < 1 || *limit > journal.MaxLimit || flag.NArg() != 0 || *path == ":memory:" {
 		log.Fatal("expected a file database and an initial event limit of 1–1000")
@@ -108,7 +108,7 @@ func runWithLAN(ctx context.Context, addr, path string, limit int, lan *httpapi.
 	done := make(chan error, len(servers))
 	go func() { done <- srv.Serve(ln) }()
 	if lan != nil {
-		log.Printf("LuchClock: LAN dashboard listening on %s (subnet restricted, no user authentication)", lanListener.Addr())
+		log.Printf("LuchClock: LAN dashboard listening on %s (client CIDRs restricted, no user authentication)", lanListener.Addr())
 		go func() { done <- servers[1].Serve(lanListener) }()
 	}
 	ticker := time.NewTicker(time.Second)
