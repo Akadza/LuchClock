@@ -104,3 +104,7 @@ sudo ip route flush cache
 ## Симулятор четырёх контроллеров
 
 См. [PROTOCOL.md](PROTOCOL.md). Из server/: `go build -o build/simulator ./cmd/simulator`, затем `./build/simulator -interval=200ms`. Сервис LuchClock уже работает под systemd; остановка симулятора не останавливает сайт. При ручном тестировании не запускать два симулятора одновременно.
+
+### Сравнение частоты обмена
+
+Новый симулятор поддерживает `-mode=fixed|adaptive`, `-scenario=continuous|step`, `-duration=30m`. См. [PROTOCOL.md](PROTOCOL.md). Для сравнения достаточно пересобрать только симулятор; API не изменён. Не останавливать работающий LuchClock, не запускать два симулятора одновременно.

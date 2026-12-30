@@ -56,7 +56,7 @@ type Exchange struct {
 	Sequence uint64 `json:"sequence"`
 	UptimeMS *uint64 `json:"uptime_ms"`
 	Telemetry *Sample `json:"telemetry"`
-	Events []Event `json:"events"`
+	Events []Event `json:"events,omitempty"`
 	Result *Result `json:"result,omitempty"`
 }
 

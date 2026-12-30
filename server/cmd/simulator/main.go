@@ -75,6 +75,9 @@ type controller struct {
 	sequence, eventAck uint64
 	events []deviceproto.Event
 	result *deviceproto.Result
+	confirmed sensorState
+	confirmedAt time.Time
+	acknowledged, skipped, failures uint64
 }
 
 func newController(index int) (*controller,error) {
@@ -85,6 +88,11 @@ func newController(index int) (*controller,error) {
 }
 
 func (c *controller) cycle(ctx context.Context, client *http.Client, base string) error {
+	now := time.Now()
+	return c.exchange(ctx, client, base, now, simulatedState(now.Sub(c.start), c.offset, scenarioContinuous))
+}
+
+func (c *controller) exchange(ctx context.Context, client *http.Client, base string, observedAt time.Time, state sensorState) error {
 	path := base+"/api/v1/simulator/"+c.id
 	if c.sessionID == "" {
 		var hello deviceproto.HelloReply
@@ -92,12 +100,14 @@ func (c *controller) cycle(ctx context.Context, client *http.Client, base string
 		if hello.Version != deviceproto.Version || !deviceproto.ValidID(hello.SessionID) { return errors.New("invalid hello reply") }
 		c.sessionID=hello.SessionID
 	}
-	uptime:=uint64(time.Since(c.start).Milliseconds())
-	angle:=int((uint64(c.offset)+uptime*16/1000)%4096)
-	ok, motor := true,false
+	uptime := uint64(observedAt.Sub(c.start).Milliseconds())
+	var angle *int
+	if state.sensorOK {
+		angle = &state.rawAngle
+	}
 	c.sequence++
 	x:=deviceproto.Exchange{Version:deviceproto.Version,SessionID:c.sessionID,Sequence:c.sequence,UptimeMS:&uptime,
-		Telemetry:&deviceproto.Sample{RawAngle:&angle,SensorOK:&ok,MotorActive:&motor},Events:c.events,Result:c.result}
+		Telemetry:&deviceproto.Sample{RawAngle:angle,SensorOK:&state.sensorOK,MotorActive:&state.motorActive},Events:c.events,Result:c.result}
 	var reply deviceproto.Reply
 	if err:=post(ctx,client,path+"/exchange",x,&reply);err!=nil{
 		var failure *protocolFailure
@@ -124,61 +134,115 @@ func (c *controller) cycle(ctx context.Context, client *http.Client, base string
 	c.eventAck=reply.EventAck
 	for len(c.events)>0 && c.events[0].Sequence<=c.eventAck { c.events=c.events[1:] }
 	c.result=next
+	c.confirmed, c.confirmedAt = state, observedAt
+	c.acknowledged++
 	return nil
 }
 
-func (c *controller) run(ctx context.Context, base string, interval time.Duration, report func(string)) {
-	client:=newClient()
+func (c *controller) run(ctx context.Context, base string, options scheduleOptions, report func(string)) {
+	client := newClient()
 	defer client.CloseIdleConnections()
-	delay:=time.Second
-	failed:=false
-	for ctx.Err()==nil {
-		start:=time.Now()
-		err:=c.cycle(ctx,client,base)
-		if ctx.Err()!=nil { return }
-		wait:=max(time.Duration(0),interval-time.Since(start))
-		if err!=nil {
-			if !failed { report(fmt.Sprintf("%s: %v; reconnecting",c.id,err)) }
-			failed=true
-			wait=delay+time.Duration(rand.IntN(250))*time.Millisecond
-			delay=min(8*time.Second,delay*2)
+	delay := time.Second
+	failed := false
+	for ctx.Err() == nil {
+		start := time.Now()
+		state := simulatedState(start.Sub(c.start), c.offset, options.scenario)
+		pending := failed || c.sessionID == "" || len(c.events) > 0 || c.result != nil
+		wait := options.interval
+		if shouldExchange(options.mode, start, c.confirmedAt, state, c.confirmed, pending) {
+			err := c.exchange(ctx, client, base, start, state)
+			if ctx.Err() != nil {
+				return
+			}
+			wait = max(time.Duration(0), options.interval-time.Since(start))
+			if err != nil {
+				c.failures++
+				if !failed {
+					report(fmt.Sprintf("%s: %v; reconnecting", c.id, err))
+				}
+				failed = true
+				wait = delay + time.Duration(rand.IntN(250))*time.Millisecond
+				delay = min(8*time.Second, delay*2)
+			} else {
+				if failed {
+					report(c.id + ": recovered")
+				}
+				failed = false
+				delay = time.Second
+			}
 		} else {
-			if failed { report(c.id+": recovered") }
-			failed=false
-			delay=time.Second
+			c.skipped++
 		}
-		timer:=time.NewTimer(wait)
+		if !failed {
+			wait = nextPoll(options.mode, time.Now(), c.confirmedAt, wait)
+		}
+		timer := time.NewTimer(wait)
 		select {
-		case <-ctx.Done(): timer.Stop(); return
+		case <-ctx.Done():
+			timer.Stop()
+			return
 		case <-timer.C:
 		}
 	}
 }
 
+// Fixed continuous mode preserves the baseline from the v1 rollout.
 func run(ctx context.Context, base string, interval time.Duration, report func(string)) error {
+	return runWithOptions(ctx, base, scheduleOptions{modeFixed, scenarioContinuous, interval}, report, nil)
+}
+
+func runWithOptions(ctx context.Context, base string, options scheduleOptions, report, summary func(string)) error {
+	if err := options.validate(); err != nil {
+		return err
+	}
 	var controllers [4]*controller
-	for i:=range controllers {
-		c,err:=newController(i)
-		if err!=nil { return err }
-		controllers[i]=c
+	for i := range controllers {
+		c, err := newController(i)
+		if err != nil {
+			return err
+		}
+		controllers[i] = c
 	}
 	var wg sync.WaitGroup
-	for _,c:=range controllers {
+	for _, c := range controllers {
 		wg.Add(1)
-		go func(){defer wg.Done();c.run(ctx,base,interval,report)}()
+		go func() {
+			defer wg.Done()
+			c.run(ctx, base, options, report)
+		}()
 	}
 	wg.Wait()
+	if summary != nil {
+		for _, c := range controllers {
+			summary(fmt.Sprintf("%s: exchange_attempts=%d acknowledged=%d skipped_polls=%d failures=%d",
+				c.id, c.sequence, c.acknowledged, c.skipped, c.failures))
+		}
+	}
 	return nil
 }
 
 func main() {
-	interval:=flag.Duration("interval",defaultInterval,"sample interval (200ms–1000ms)")
+	interval := flag.Duration("interval", defaultInterval, "fast interval (200ms–1000ms)")
+	mode := flag.String("mode", modeFixed, "exchange mode: fixed or adaptive")
+	scenario := flag.String("scenario", scenarioContinuous, "synthetic motion: continuous or step (4s moving / 16s idle)")
+	duration := flag.Duration("duration", 0, "optional run duration, e.g. 30m (0 = until interrupted)")
 	flag.Parse()
-	if *interval<defaultInterval || *interval>maxInterval || flag.NArg()!=0 {
-		log.Fatal("expected -interval between 200ms and 1000ms and no positional arguments")
+	options := scheduleOptions{*mode, *scenario, *interval}
+	if err := options.validate(); err != nil {
+		log.Fatal(err)
 	}
-	ctx,stop:=signal.NotifyContext(context.Background(),os.Interrupt,syscall.SIGTERM)
+	if flag.NArg() != 0 || *duration < 0 {
+		log.Fatal("expected no positional arguments and a nonnegative -duration")
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	log.Printf("simulator: four independent synthetic clocks, target %s, interval %s",serverURL,*interval)
-	if err:=run(ctx,serverURL,*interval,func(s string){log.Print(s)}); err!=nil { log.Fatal(err) }
+	if *duration > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, *duration)
+		defer cancel()
+	}
+	log.Printf("simulator: four independent synthetic clocks, target %s, mode=%s scenario=%s interval=%s", serverURL, *mode, *scenario, *interval)
+	if err := runWithOptions(ctx, serverURL, options, func(s string) { log.Print(s) }, func(s string) { log.Print(s) }); err != nil {
+		log.Fatal(err)
+	}
 }
