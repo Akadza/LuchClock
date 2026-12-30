@@ -9,6 +9,7 @@
   --text-title-small:21px; --text-title-tight:18px;
   --text-clock:25px; --text-clock-small:22px; --text-reading:clamp(32px,4vw,43px);
   --dial-size:160px;
+  --dashboard-zoom:1;
 }
 * { box-sizing:border-box }
 button,input { font:inherit; color:inherit; font-variant-numeric:inherit }
@@ -178,7 +179,8 @@ body[data-device] .device-grid { display:contents }
 
 /* Scale the desktop layout without sacrificing compact-height or mobile layouts. */
 @media (min-width:1200px) and (min-height:820px) {
-  body { zoom:1.25 }
+  :root { --dashboard-zoom:1.25 }
+  body { zoom:var(--dashboard-zoom) }
 }
 /* The optional photo belongs to the canvas, independently of dashboard scale. */
 html:has(body.has-background) {
@@ -212,7 +214,7 @@ body.has-background { background:transparent }
 @media (max-width:380px) {
   .device-settings { position:static; margin:0 14px 12px auto }
 }
-.settings-dialog { width:min(640px,calc(100% - 32px)); max-height:85dvh; padding:0; border:1px solid var(--line); border-radius:11px; background:var(--panel); color:var(--text); overflow:auto; box-shadow:0 12px 40px #0006 }
+.settings-dialog { width:min(640px,calc(100% - 32px)); max-height:calc(85dvh / var(--dashboard-zoom)); padding:0; border:1px solid var(--line); border-radius:11px; background:var(--panel); color:var(--text); overflow:auto; box-shadow:0 12px 40px #0006 }
 .settings-dialog::backdrop { background:#080b0fbb }
 .settings-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 20px; border-bottom:1px solid var(--line) }
 .settings-heading > div { min-width:0; overflow-wrap:anywhere }
@@ -247,7 +249,7 @@ body:not([data-device]) .journal-panel { margin-top:12px }
   body:not([data-device]) .journal-list li { padding:5px 0; gap:18px }
 }
 @media (min-width:1200px) and (min-height:820px) {
-  body:not([data-device]) { height:80dvh } /* 1 / body zoom */
+  body:not([data-device]) { height:calc(100dvh / var(--dashboard-zoom)) } /* compensate body zoom */
 }
 @media (min-width:700px) and (max-height:680px),
        (min-width:1200px) and (min-height:820px) and (max-height:959px) {

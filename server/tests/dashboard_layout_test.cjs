@@ -131,7 +131,7 @@ try {
   const result = JSON.parse(run.stdout.match(/<pre id="result">([^<]+)<\/pre>/)[1]);
   sizes.forEach(([w,h],i) => {
     const home = result[i*2], detail = result[i*2+1];
-    console.log(w,h, JSON.stringify({home:home.before,detail:detail.after,homeHeight:home.height,detailHeight:detail.height,journal:home.journalAfter,list:home.listHeight,limits:home.limitsHeight,photo:home.photo,numberField:home.numberField}));
+    console.log(w,h, JSON.stringify({home:home.before,detail:detail.after,homeHeight:home.height,detailHeight:detail.height,journal:home.journalAfter,list:home.listHeight,limits:home.limitsHeight,diagnostics:detail.diagnosticsRect,photo:home.photo,numberField:home.numberField}));
     assert.equal(home.before.length,4);
     assert.equal(home.gearCount,0,'no controller settings on the overview');
     assert.equal(home.limitsHidden,false);
