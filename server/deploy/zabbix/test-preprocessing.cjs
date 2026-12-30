@@ -78,27 +78,51 @@ for (const invalid of [null, {}, {...base(), devices: []}, {...base(), journal_d
 }
 assert.throws(() => normalize('<html>error</html>'));
 
-// Check the actual generated item paths and the optional number handling.
+// Zabbix 5.4.0 rejects JavaScript custom error handlers. All optional
+// numbers now use a single script returning native null for no observation.
+for (const i of items) {
+    for (const step of i.preprocessing) {
+        assert(!Object.hasOwn(step, 'error_handler'), i.key + ': unexpected custom handler');
+    }
+}
+const optionalMetrics = new Set(['error_seconds', 'rssi_dbm', 'free_internal_heap_bytes', 'free_psram_bytes']);
+let optionalCount = 0;
 for (const i of items.filter(i => i.type === 'DEPENDENT')) {
     assert.equal(i.master_item.key, master.key);
-    const parts = i.preprocessing[0].parameters[0].slice(2)
-        .replace(/\["([^"]+)"\]/g, '.$1').split('.');
-    for (const snapshot of [live, cold]) {
-        let v = snapshot;
-        for (const part of parts) {
-            assert(Object.hasOwn(v, part), i.key + ': missing field ' + part);
-            v = v[part];
+    assert.equal(i.preprocessing.length, 1);
+    const step = i.preprocessing[0];
+    const match = /^luchclock\.([a-z_]+)\[(clock-[1-4])\]$/.exec(i.key);
+    const optional = match && optionalMetrics.has(match[1]);
+    if (optional) {
+        optionalCount++;
+        assert.equal(step.type, 'JAVASCRIPT');
+        const extract = new Function('value', step.parameters[0]);
+        for (const snapshot of [live, cold]) {
+            const expected = snapshot.devices[match[2]][match[1]];
+            assert.equal(extract(JSON.stringify(snapshot)), expected, i.key);
         }
-        if (i.preprocessing.length === 2) {
-            const optional = new Function('value', i.preprocessing[1].parameters[0]);
-            assert.equal(i.preprocessing[1].error_handler, 'DISCARD_VALUE');
-            if (v === null) assert.throws(() => optional('null'));
-            else assert.equal(optional(String(v)), String(v));
-        } else {
+        // Zero and negative numbers have to remain distinct from unknown.
+        for (const val of [0, -1, 123, null, '', '12', false, undefined]) {
+            const specimen = JSON.parse(JSON.stringify(cold));
+            specimen.devices[match[2]][match[1]] = val;
+            assert.equal(extract(JSON.stringify(specimen)),
+                typeof val === 'number' ? val : null, i.key);
+        }
+    } else {
+        assert.equal(step.type, 'JSONPATH');
+        const parts = step.parameters[0].slice(2)
+            .replace(/\["([^"]+)"\]/g, '.$1').split('.');
+        for (const snapshot of [live, cold]) {
+            let v = snapshot;
+            for (const part of parts) {
+                assert(Object.hasOwn(v, part), i.key + ': missing field ' + part);
+                v = v[part];
+            }
             assert.notEqual(v, null);
         }
     }
 }
+assert.equal(optionalCount, 16);
 const snapshotFile = process.argv[2];
 if (snapshotFile) {
     const actual = JSON.parse(normalize(fs.readFileSync(snapshotFile, 'utf8')));

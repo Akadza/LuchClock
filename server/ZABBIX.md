@@ -115,6 +115,19 @@ trends — 30 дней. Всего 61 элемент, до 60 записывае
 Zabbix 5.4](https://www.zabbix.com/documentation/5.4/en/manual/xml_export_import/templates).
 Файл JSON не редактировать вручную.
 
+Совместимость с 5.4.0: пользовательский `error_handler=DISCARD_VALUE`
+на JavaScript не принимается при импорте. Для 16 необязательных
+численных элементов используется один JavaScript-шаг с прямым
+извлечением поля из нормализованного JSON; отсутствие значения
+возвращает настоящий `null`, который Zabbix отбрасывает согласно
+[документации JavaScript preprocessing](https://www.zabbix.com/documentation/5.4/en/manual/config/items/preprocessing/javascript).
+Нулевые и знаковые показания сохраняются как есть. Никаких custom
+error handlers в экспортированном шаблоне. Если первый импорт уже
+отклонён, скачайте исправленный JSON, повторите импорт, отметив
+создание новых объектов (без обновления и удаления существующих).
+Если Zabbix успел создать шаблон, обновляйте именно его; UUID и ключи
+остаются прежними.
+
 ```sh
 cd server
 python3 deploy/zabbix/generate-template.py

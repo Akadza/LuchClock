@@ -23,10 +23,13 @@ def dependent(key, name, path, value_type="UNSIGNED", units="", optional=False):
     # are discarded when absent; -1/unknown are explicit for status items.
     steps = [{"type": "JSONPATH", "parameters": [path]}]
     if optional:
-        steps.append({"type": "JAVASCRIPT",
-                      "parameters": ["if (value === 'null' || value === '') throw 'No observation';\nreturn value;"],
-                      "error_handler": "DISCARD_VALUE"})
-        steps[0]["error_handler"] = "DISCARD_VALUE"
+        # Zabbix 5.4.0 rejects a custom error_handler on JavaScript.
+        # Extract from the normalized object directly: native JS null discards
+        # the observation without falsely reporting zero or an unsupported item.
+        # Paths are generated above/below, not received from an external source.
+        script = ("var observation = JSON.parse(value)." + path[2:] + ";\n"
+                  "return typeof observation === 'number' && isFinite(observation) ? observation : null;")
+        steps = [{"type": "JAVASCRIPT", "parameters": [script]}]
     return item(key, name, type="DEPENDENT", value_type=value_type, delay="0",
                 history="7d", trends="0" if value_type == "CHAR" else "30d",
                 **({"units": units} if units else {}),

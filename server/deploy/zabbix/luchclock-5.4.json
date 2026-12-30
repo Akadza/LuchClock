@@ -351,18 +351,10 @@
             },
             "preprocessing": [
               {
-                "type": "JSONPATH",
-                "parameters": [
-                  "$.devices[\"clock-1\"].error_seconds"
-                ],
-                "error_handler": "DISCARD_VALUE"
-              },
-              {
                 "type": "JAVASCRIPT",
                 "parameters": [
-                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
-                ],
-                "error_handler": "DISCARD_VALUE"
+                  "var observation = JSON.parse(value).devices[\"clock-1\"].error_seconds;\nreturn typeof observation === 'number' && isFinite(observation) ? observation : null;"
+                ]
               }
             ]
           },
@@ -381,18 +373,10 @@
             },
             "preprocessing": [
               {
-                "type": "JSONPATH",
-                "parameters": [
-                  "$.devices[\"clock-1\"].rssi_dbm"
-                ],
-                "error_handler": "DISCARD_VALUE"
-              },
-              {
                 "type": "JAVASCRIPT",
                 "parameters": [
-                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
-                ],
-                "error_handler": "DISCARD_VALUE"
+                  "var observation = JSON.parse(value).devices[\"clock-1\"].rssi_dbm;\nreturn typeof observation === 'number' && isFinite(observation) ? observation : null;"
+                ]
               }
             ]
           },
@@ -411,18 +395,10 @@
             },
             "preprocessing": [
               {
-                "type": "JSONPATH",
-                "parameters": [
-                  "$.devices[\"clock-1\"].free_internal_heap_bytes"
-                ],
-                "error_handler": "DISCARD_VALUE"
-              },
-              {
                 "type": "JAVASCRIPT",
                 "parameters": [
-                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
-                ],
-                "error_handler": "DISCARD_VALUE"
+                  "var observation = JSON.parse(value).devices[\"clock-1\"].free_internal_heap_bytes;\nreturn typeof observation === 'number' && isFinite(observation) ? observation : null;"
+                ]
               }
             ]
           },
@@ -441,18 +417,10 @@
             },
             "preprocessing": [
               {
-                "type": "JSONPATH",
-                "parameters": [
-                  "$.devices[\"clock-1\"].free_psram_bytes"
-                ],
-                "error_handler": "DISCARD_VALUE"
-              },
-              {
                 "type": "JAVASCRIPT",
                 "parameters": [
-                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
-                ],
-                "error_handler": "DISCARD_VALUE"
+                  "var observation = JSON.parse(value).devices[\"clock-1\"].free_psram_bytes;\nreturn typeof observation === 'number' && isFinite(observation) ? observation : null;"
+                ]
               }
             ]
           },
@@ -681,18 +649,10 @@
             },
             "preprocessing": [
               {
-                "type": "JSONPATH",
-                "parameters": [
-                  "$.devices[\"clock-2\"].error_seconds"
-                ],
-                "error_handler": "DISCARD_VALUE"
-              },
-              {
                 "type": "JAVASCRIPT",
                 "parameters": [
-                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
-                ],
-                "error_handler": "DISCARD_VALUE"
+                  "var observation = JSON.parse(value).devices[\"clock-2\"].error_seconds;\nreturn typeof observation === 'number' && isFinite(observation) ? observation : null;"
+                ]
               }
             ]
           },
@@ -711,18 +671,10 @@
             },
             "preprocessing": [
               {
-                "type": "JSONPATH",
-                "parameters": [
-                  "$.devices[\"clock-2\"].rssi_dbm"
-                ],
-                "error_handler": "DISCARD_VALUE"
-              },
-              {
                 "type": "JAVASCRIPT",
                 "parameters": [
-                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
-                ],
-                "error_handler": "DISCARD_VALUE"
+                  "var observation = JSON.parse(value).devices[\"clock-2\"].rssi_dbm;\nreturn typeof observation === 'number' && isFinite(observation) ? observation : null;"
+                ]
               }
             ]
           },
@@ -741,18 +693,10 @@
             },
             "preprocessing": [
               {
-                "type": "JSONPATH",
-                "parameters": [
-                  "$.devices[\"clock-2\"].free_internal_heap_bytes"
-                ],
-                "error_handler": "DISCARD_VALUE"
-              },
-              {
                 "type": "JAVASCRIPT",
                 "parameters": [
-                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
-                ],
-                "error_handler": "DISCARD_VALUE"
+                  "var observation = JSON.parse(value).devices[\"clock-2\"].free_internal_heap_bytes;\nreturn typeof observation === 'number' && isFinite(observation) ? observation : null;"
+                ]
               }
             ]
           },
@@ -771,18 +715,10 @@
             },
             "preprocessing": [
               {
-                "type": "JSONPATH",
-                "parameters": [
-                  "$.devices[\"clock-2\"].free_psram_bytes"
-                ],
-                "error_handler": "DISCARD_VALUE"
-              },
-              {
                 "type": "JAVASCRIPT",
                 "parameters": [
-                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
-                ],
-                "error_handler": "DISCARD_VALUE"
+                  "var observation = JSON.parse(value).devices[\"clock-2\"].free_psram_bytes;\nreturn typeof observation === 'number' && isFinite(observation) ? observation : null;"
+                ]
               }
             ]
           },
@@ -1011,18 +947,10 @@
             },
             "preprocessing": [
               {
-                "type": "JSONPATH",
-                "parameters": [
-                  "$.devices[\"clock-3\"].error_seconds"
-                ],
-                "error_handler": "DISCARD_VALUE"
-              },
-              {
                 "type": "JAVASCRIPT",
                 "parameters": [
-                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
-                ],
-                "error_handler": "DISCARD_VALUE"
+                  "var observation = JSON.parse(value).devices[\"clock-3\"].error_seconds;\nreturn typeof observation === 'number' && isFinite(observation) ? observation : null;"
+                ]
               }
             ]
           },
@@ -1041,18 +969,10 @@
             },
             "preprocessing": [
               {
-                "type": "JSONPATH",
-                "parameters": [
-                  "$.devices[\"clock-3\"].rssi_dbm"
-                ],
-                "error_handler": "DISCARD_VALUE"
-              },
-              {
                 "type": "JAVASCRIPT",
                 "parameters": [
-                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
-                ],
-                "error_handler": "DISCARD_VALUE"
+                  "var observation = JSON.parse(value).devices[\"clock-3\"].rssi_dbm;\nreturn typeof observation === 'number' && isFinite(observation) ? observation : null;"
+                ]
               }
             ]
           },
@@ -1071,18 +991,10 @@
             },
             "preprocessing": [
               {
-                "type": "JSONPATH",
-                "parameters": [
-                  "$.devices[\"clock-3\"].free_internal_heap_bytes"
-                ],
-                "error_handler": "DISCARD_VALUE"
-              },
-              {
                 "type": "JAVASCRIPT",
                 "parameters": [
-                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
-                ],
-                "error_handler": "DISCARD_VALUE"
+                  "var observation = JSON.parse(value).devices[\"clock-3\"].free_internal_heap_bytes;\nreturn typeof observation === 'number' && isFinite(observation) ? observation : null;"
+                ]
               }
             ]
           },
@@ -1101,18 +1013,10 @@
             },
             "preprocessing": [
               {
-                "type": "JSONPATH",
-                "parameters": [
-                  "$.devices[\"clock-3\"].free_psram_bytes"
-                ],
-                "error_handler": "DISCARD_VALUE"
-              },
-              {
                 "type": "JAVASCRIPT",
                 "parameters": [
-                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
-                ],
-                "error_handler": "DISCARD_VALUE"
+                  "var observation = JSON.parse(value).devices[\"clock-3\"].free_psram_bytes;\nreturn typeof observation === 'number' && isFinite(observation) ? observation : null;"
+                ]
               }
             ]
           },
@@ -1341,18 +1245,10 @@
             },
             "preprocessing": [
               {
-                "type": "JSONPATH",
-                "parameters": [
-                  "$.devices[\"clock-4\"].error_seconds"
-                ],
-                "error_handler": "DISCARD_VALUE"
-              },
-              {
                 "type": "JAVASCRIPT",
                 "parameters": [
-                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
-                ],
-                "error_handler": "DISCARD_VALUE"
+                  "var observation = JSON.parse(value).devices[\"clock-4\"].error_seconds;\nreturn typeof observation === 'number' && isFinite(observation) ? observation : null;"
+                ]
               }
             ]
           },
@@ -1371,18 +1267,10 @@
             },
             "preprocessing": [
               {
-                "type": "JSONPATH",
-                "parameters": [
-                  "$.devices[\"clock-4\"].rssi_dbm"
-                ],
-                "error_handler": "DISCARD_VALUE"
-              },
-              {
                 "type": "JAVASCRIPT",
                 "parameters": [
-                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
-                ],
-                "error_handler": "DISCARD_VALUE"
+                  "var observation = JSON.parse(value).devices[\"clock-4\"].rssi_dbm;\nreturn typeof observation === 'number' && isFinite(observation) ? observation : null;"
+                ]
               }
             ]
           },
@@ -1401,18 +1289,10 @@
             },
             "preprocessing": [
               {
-                "type": "JSONPATH",
-                "parameters": [
-                  "$.devices[\"clock-4\"].free_internal_heap_bytes"
-                ],
-                "error_handler": "DISCARD_VALUE"
-              },
-              {
                 "type": "JAVASCRIPT",
                 "parameters": [
-                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
-                ],
-                "error_handler": "DISCARD_VALUE"
+                  "var observation = JSON.parse(value).devices[\"clock-4\"].free_internal_heap_bytes;\nreturn typeof observation === 'number' && isFinite(observation) ? observation : null;"
+                ]
               }
             ]
           },
@@ -1431,18 +1311,10 @@
             },
             "preprocessing": [
               {
-                "type": "JSONPATH",
-                "parameters": [
-                  "$.devices[\"clock-4\"].free_psram_bytes"
-                ],
-                "error_handler": "DISCARD_VALUE"
-              },
-              {
                 "type": "JAVASCRIPT",
                 "parameters": [
-                  "if (value === 'null' || value === '') throw 'No observation';\nreturn value;"
-                ],
-                "error_handler": "DISCARD_VALUE"
+                  "var observation = JSON.parse(value).devices[\"clock-4\"].free_psram_bytes;\nreturn typeof observation === 'number' && isFinite(observation) ? observation : null;"
+                ]
               }
             ]
           }
