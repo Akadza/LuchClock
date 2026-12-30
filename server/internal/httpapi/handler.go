@@ -26,7 +26,7 @@ func HandlerForRegistry(registry *devices.Registry) http.Handler {
 }
 
 // Keep the simulator and health checks local while making administrative
-// writes impossible through the plaintext loopback dashboard in secure mode.
+// writes impossible through the loopback dashboard when LAN administration is enabled.
 func ReadOnlyLocalHandler(registry *devices.Registry) http.Handler {
 	h := handlerForRegistry(registry, false, func(*http.Request) bool { return false }, "readonly")
 	simulator := http.NewServeMux()
@@ -34,7 +34,7 @@ func ReadOnlyLocalHandler(registry *devices.Registry) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter,req *http.Request){
 		if req.Method==http.MethodGet || req.Method==http.MethodHead { h.ServeHTTP(w,req);return }
 		if req.Method==http.MethodPost { simulator.ServeHTTP(w,req);return }
-		http.Error(w,"administration requires HTTPS",http.StatusForbidden)
+		http.Error(w,"administration requires LAN sign-in",http.StatusForbidden)
 	})
 }
 

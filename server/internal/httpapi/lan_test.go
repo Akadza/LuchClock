@@ -2,9 +2,11 @@ package httpapi
 
 import (
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/Akadza/LuchClock/server/internal/adminauth"
 	"github.com/Akadza/LuchClock/server/internal/devices"
 )
 
@@ -50,7 +52,15 @@ func TestLANAccessAndLimits(t *testing.T) {
 	}
 	registry := devices.NewRegistry()
 	defer registry.Journals().Close()
-	h := access.Handler(registry)
+	adminFile := filepath.Join(t.TempDir(), "admins.json")
+	if err := adminauth.SetPassword(adminFile, "admin", "test-lan-password"); err != nil {
+		t.Fatal(err)
+	}
+	creds, err := adminauth.Load(adminFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := access.AdminHandler(registry, adminauth.New(creds))
 	const valid = `{"version":1,"limits":{"clock-1":100,"clock-2":100,"clock-3":100,"clock-4":100,"server":120}}`
 	request := func(method, path, host, peer, origin, site, header, body string) int {
 		t.Helper()
@@ -84,26 +94,42 @@ func TestLANAccessAndLimits(t *testing.T) {
 		{"GET", "/", host, "127.0.0.1:40000", "", "", "", "", 403},
 		{"GET", "/", "other.example", peer, "", "", "", "", 421},
 		{"GET", "/", host + ":8080", peer, "", "", "", "", 421},
-		{"POST", "/api/v1/simulator/clock-1/telemetry", host, peer, origin, "same-origin", "", `{"raw_angle":123}`, 404},
+		{"POST", "/api/v1/simulator/clock-1/telemetry", host, peer, origin, "same-origin", "", `{"raw_angle":123}`, 403},
 		{"PUT", path, host, peer, "http://other.example", "cross-site", "dashboard", valid, 403},
 		{"PUT", path, host, peer, origin, "same-origin", "", valid, 403},
 		{"PUT", path, host, peer, origin, "cross-site", "dashboard", valid, 403},
 		{"PUT", path, host, "192.168.43.16:40000", origin, "same-origin", "dashboard", valid, 403},
-		{"PUT", path, host, "192.168.43.15:40000", origin, "same-origin", "dashboard", valid, 200},
+		{"PUT", path, host, "192.168.43.15:40000", origin, "same-origin", "dashboard", valid, 401},
 	} {
 		if got := request(tc.method, tc.path, tc.host, tc.peer, tc.origin, tc.site, tc.header, tc.body); got != tc.status {
 			t.Fatalf("%s %s: got %d want %d", tc.method, tc.path, got, tc.status)
 		}
 	}
-	if got := registry.Journals().Config().Limits["server"]; got != 120 {
-		t.Fatal("LAN update did not reach shared journal", got)
+	if got := registry.Journals().Config().Limits["server"]; got != 100 {
+		t.Fatal("anonymous LAN request changed journal", got)
 	}
 	// The separate loopback handler retains simulator ingestion.
 	req := httptest.NewRequest("POST", "/api/v1/simulator/clock-1/telemetry", strings.NewReader(`{"raw_angle":123}`))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
-	HandlerForRegistry(registry).ServeHTTP(rec, req)
+	ReadOnlyLocalHandler(registry).ServeHTTP(rec, req)
 	if rec.Code != 204 {
 		t.Fatal("loopback simulator", rec.Code)
+	}
+}
+
+func TestLANRequiresAdminManager(t *testing.T) {
+	access, err := ParseLANAccess("192.168.42.10:80", "192.168.42.0/24")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg := devices.NewRegistry()
+	defer reg.Journals().Close()
+	req := httptest.NewRequest("GET", "http://192.168.42.10/healthz", nil)
+	req.RemoteAddr = "192.168.42.20:1234"
+	rec := httptest.NewRecorder()
+	access.AdminHandler(reg, nil).ServeHTTP(rec, req)
+	if rec.Code != 503 {
+		t.Fatal("missing admin manager must fail closed", rec.Code)
 	}
 }

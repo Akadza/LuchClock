@@ -7,13 +7,11 @@ import (
 	"strings"
 
 	"github.com/Akadza/LuchClock/server/internal/adminauth"
-
 	"github.com/Akadza/LuchClock/server/internal/devices"
 )
 
-// LANAccess explicitly enables a temporary HTTP dashboard on one private IPv4
-// address and an explicit RFC1918 client allowlist. This is a network boundary,
-// not user authentication.
+// LANAccess binds the authenticated dashboard to a private IPv4 address
+// and an explicit RFC1918 client allowlist. Authentication is a separate layer.
 type LANAccess struct {
 	addr    netip.AddrPort
 	subnets []netip.Prefix
@@ -60,61 +58,25 @@ func (a LANAccess) allowedPeer(peer netip.Addr) bool {
 	return false
 }
 
-func (a LANAccess) allowedHost(host string, secure bool) bool {
-	port := uint16(80)
-	if secure { port = 443 }
-	return host == a.Address() || (a.addr.Port() == port && host == a.addr.Addr().String())
+func (a LANAccess) allowedHost(host string) bool {
+	return host == a.Address() || (a.addr.Port() == 80 && host == a.addr.Addr().String())
 }
 
-func (a LANAccess) IP() netip.Addr { return a.addr.Addr() }
-
-// URL returns a canonical externally visible origin, explicitly formed from
-// the configured address, never from untrusted headers.
-func (a LANAccess) URL(secure bool) string {
-	if secure {
-		if a.addr.Port() == 443 { return "https://"+a.IP().String() }
-		return "https://"+a.Address()
-	}
-	if a.addr.Port() == 80 { return "http://"+a.IP().String() }
-	return "http://"+a.Address()
-}
-
-// The LAN router has no simulator ingestion route. Never trust a forwarded
-// address or host header in this direct HTTP deployment.
-func (a LANAccess) Handler(registry *devices.Registry) http.Handler {
-	return a.restrict(handlerForRegistry(registry, false, sameOriginDashboard, ""), false)
-}
-
-func (a LANAccess) SecureHandler(registry *devices.Registry, manager *adminauth.Manager) http.Handler {
+// AdminHandler exposes reads and authenticated writes on the same HTTP origin.
+// The simulator is never routed here; forwarded addresses and hosts are ignored.
+func (a LANAccess) AdminHandler(registry *devices.Registry, manager *adminauth.Manager) http.Handler {
 	h := handlerForRegistry(registry, false, sameOriginDashboard, "admin")
-	return a.restrict(adminDashboard(h, manager), true)
+	return a.restrict(adminDashboard(h, manager))
 }
 
-// ViewerHandler uses the same registry but never exposes an authenticated
-// session, a login form, the simulator, or any mutation on cleartext HTTP.
-func (a LANAccess) ViewerHandler(registry *devices.Registry, crlPath string) http.Handler {
-	h := handlerForRegistry(registry, false, func(*http.Request) bool { return false }, "readonly")
-	return a.restrict(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		if req.Method != http.MethodGet && req.Method != http.MethodHead {
-			http.Error(w, "administration requires HTTPS", http.StatusForbidden)
-			return
-		}
-		if req.URL.Path == CRLEndpoint {
-			serveCRL(w, req, crlPath)
-			return
-		}
-		h.ServeHTTP(w, req)
-	}), false)
-}
-
-func (a LANAccess) restrict(h http.Handler, secure bool) http.Handler {
+func (a LANAccess) restrict(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		peer, err := netip.ParseAddrPort(req.RemoteAddr)
 		if err != nil || !a.allowedPeer(peer.Addr()) {
 			http.Error(w, "LAN access denied", http.StatusForbidden)
 			return
 		}
-		if !a.allowedHost(req.Host, secure) || (req.TLS != nil) != secure {
+		if !a.allowedHost(req.Host) || req.TLS != nil {
 			http.Error(w, "unexpected host or protocol", http.StatusMisdirectedRequest)
 			return
 		}

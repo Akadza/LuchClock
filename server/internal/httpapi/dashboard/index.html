@@ -135,6 +135,7 @@
     <form id="auth-form" method="post" action="/api/v1/auth/login" autocomplete="on" class="settings-content-area">
       <label class="auth-field">Имя пользователя<input id="auth-user" type="text" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="32" required></label>
       <label class="auth-field">Пароль<input id="auth-password" type="password" name="password" autocomplete="current-password" maxlength="256" required></label>
+      <p class="settings-message">HTTP: пароль и сеанс передаются без шифрования.</p>
       <p class="settings-message" id="auth-feedback" role="status" aria-live="polite"></p>
       <div class="limits-actions"><button class="action-button primary" id="auth-submit" type="submit">Войти</button></div>
     </form>

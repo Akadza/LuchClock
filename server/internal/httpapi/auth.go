@@ -13,7 +13,7 @@ import (
 	"github.com/Akadza/LuchClock/server/internal/adminauth"
 )
 
-const sessionCookie = "__Host-luchclock_session"
+const sessionCookie = "luchclock_http_session"
 
 type adminContextKey struct{}
 
@@ -33,18 +33,18 @@ type authStatus struct {
 
 func setSession(w http.ResponseWriter, value string, maxAge int) {
 	http.SetCookie(w, &http.Cookie{
-		Name:sessionCookie, Value:value, Path:"/", HttpOnly:true, Secure:true,
+		Name:sessionCookie, Value:value, Path:"/", HttpOnly:true,
 		SameSite:http.SameSiteStrictMode, MaxAge:maxAge,
 	})
 }
 
-// Secure viewer mode permits reads from the LAN allowlist. All mutating
-// dashboard methods, including future ones, require an authenticated admin.
-// Login/logout are handled here; no credential endpoint exists on HTTP.
+// LAN viewers can read without signing in. Mutations require an administrator.
+// HTTP does not protect the password or session cookie in transit; HttpOnly and
+// SameSite protect against other classes of browser attacks, not interception.
 func adminDashboard(h http.Handler, manager *adminauth.Manager) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		if req.TLS == nil {
-			http.Error(w,"HTTPS required",http.StatusForbidden)
+		if manager == nil {
+			http.Error(w, "administrator credentials unavailable", http.StatusServiceUnavailable)
 			return
 		}
 		switch req.URL.Path {

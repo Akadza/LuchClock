@@ -61,10 +61,8 @@ func localDashboard(req *http.Request) bool {
 // Reject cross-origin writes. This is not authentication. The LAN listener also
 // validates the configured Host and actual TCP peer before reaching this check.
 func sameOriginDashboard(req *http.Request) bool {
-	scheme := "http"
-	if req.TLS != nil { scheme = "https" }
 	origin, err := url.Parse(req.Header.Get("Origin"))
-	if err != nil || origin.Scheme != scheme || origin.Host != req.Host || origin.User != nil ||
+	if err != nil || origin.Scheme != "http" || req.TLS != nil || origin.Host != req.Host || origin.User != nil ||
 		origin.Path != "" || origin.RawQuery != "" || origin.Fragment != "" {
 		return false
 	}

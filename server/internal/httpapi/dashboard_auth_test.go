@@ -3,8 +3,6 @@ package httpapi
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
 	"os/exec"
@@ -31,7 +29,7 @@ func TestBrowserAdminLoginAndSave(t *testing.T) {
 	defer reg.Journals().Close()
 	h:=adminDashboard(handlerForRegistry(reg,false,sameOriginDashboard,"admin"),manager)
 	result:=make(chan string,1)
-	srv:=httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
+	srv:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
 		switch r.URL.Path {
 		case "/":
 			page:=httptest.NewRecorder()
@@ -54,19 +52,16 @@ func TestBrowserAdminLoginAndSave(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	// Pin only this ephemeral test certificate; no global certificate bypass.
-	pin:=sha256.Sum256(srv.Certificate().RawSubjectPublicKeyInfo)
 	ctx,cancel:=context.WithTimeout(context.Background(),30*time.Second)
 	defer cancel()
-	cmd:=browserCommand(t,ctx,chrome,
-		"--ignore-certificate-errors-spki-list="+base64.StdEncoding.EncodeToString(pin[:]),srv.URL)
+	cmd:=browserCommand(t,ctx,chrome,srv.URL)
 	if err:=cmd.Start();err!=nil { t.Fatal(err) }
 	exit:=make(chan error,1)
 	go func(){exit<-cmd.Wait()}()
 	select{
 	case status:=<-result:
 		cancel();<-exit
-		if status!="ok" { t.Fatalf("secure browser: %s",status) }
+		if status!="ok" { t.Fatalf("HTTP browser: %s",status) }
 	case err:=<-exit: t.Fatalf("Chrome exited: %v",err)
 	}
 	srv.CloseClientConnections()

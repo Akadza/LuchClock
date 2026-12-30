@@ -71,7 +71,7 @@ func registerDashboardWithBrandMode(mux *http.ServeMux, dir, mode string) {
 	mux.HandleFunc("GET /assets/favicon.svg", staticAsset("image/svg+xml", dashboardFavicon))
 }
 
-// On a fresh HTTPS sign-in navigation, the actual password form is visible
+// On a fresh HTTP sign-in navigation, the actual password form is visible
 // from the initial HTML. Password managers can recognize and fill it as a
 // normal login page; JS upgrades it to the existing modal immediately.
 func dashboardPage(page []byte, mode string) http.HandlerFunc {
