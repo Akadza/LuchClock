@@ -57,6 +57,7 @@ func handlerForRegistry(registry *devices.Registry, simulator bool, allowedDashb
 }
 
 func registerSimulator(mux *http.ServeMux, registry *devices.Registry) {
+	registerProtocol(mux, registry)
 	mux.HandleFunc("POST /api/v1/simulator/{id}/telemetry", func(w http.ResponseWriter, req *http.Request) {
 		receiveSimulatedSample(w, req, registry)
 	})

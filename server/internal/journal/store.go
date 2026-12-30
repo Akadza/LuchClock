@@ -21,6 +21,9 @@ import (
 //go:embed schema.sql
 var schema string
 
+//go:embed receipts.sql
+var receiptsSchema string
+
 const (
 	DefaultLimit = 100
 	MaxLimit     = 1000
@@ -127,7 +130,7 @@ func (s *Store) initialize(defaults map[string]int, memory bool) error {
 		return err
 	}
 	fresh := app == 0 && version == 0 && count == 0
-	if !fresh && (app != appID || version != 1) {
+	if !fresh && (app != appID || (version != 1 && version != 2)) {
 		return fmt.Errorf("unexpected database application=%d schema=%d", app, version)
 	}
 	var mode, check string
@@ -157,6 +160,9 @@ func (s *Store) initialize(defaults map[string]int, memory bool) error {
 			if _, err := tx.Exec(schema); err != nil {
 				return err
 			}
+		}
+		if fresh || version == 1 {
+			if _, err := tx.Exec(receiptsSchema); err != nil { return err }
 		}
 		var broken int
 		if err := tx.QueryRow("SELECT count(*) FROM pragma_foreign_key_check").Scan(&broken); err != nil {

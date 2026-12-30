@@ -99,7 +99,9 @@ function validSnapshot(data) {
     seen.add(d.id);
     if (d.event_revision !== undefined && (!Number.isSafeInteger(d.event_revision) || d.event_revision < 0)) return false;
     const t = d.telemetry;
-    if (t == null) { if (d.online) return false; continue; }
+    if (d.sensor_fault !== undefined && typeof d.sensor_fault !== "boolean") return false;
+    if (t == null) { if (d.online && d.sensor_fault !== true) return false; continue; }
+    if (d.sensor_fault) return false;
     if (!Number.isInteger(t.raw_angle) || t.raw_angle < 0 || t.raw_angle > 4095 || t.source !== 'simulator' || typeof t.received_at !== 'string' || !Number.isFinite(Date.parse(t.received_at))) return false;
   }
   return true;
@@ -123,8 +125,8 @@ function draw(data, live) {
     const pos = demoPosition(t);
     view.hour.setAttribute('transform', 'rotate(' + pos.hour + ' 80 80)');
     view.minute.setAttribute('transform', 'rotate(' + pos.minute + ' 80 80)');
-    view.reading.textContent = pos.text;
-    view.note.textContent = !t ? 'Пример · нет данных' : state === 'online' ? 'Демо' : 'Демо · последнее';
+    view.reading.textContent = d?.sensor_fault ? '—' : pos.text;
+    view.note.textContent = d?.sensor_fault ? 'Нет данных энкодера' : !t ? 'Пример · нет данных' : state === 'online' ? 'Демо' : 'Демо · последнее';
   }
   if (selectedID) {
     const device = states.get(selectedID);
@@ -143,7 +145,7 @@ function drawDiagnostics(device, live) {
   detail.raw.textContent = t ? t.raw_angle + ' / 4095' : '—';
   detail.angle.textContent = t ? (t.raw_angle * 360 / 4096).toFixed(1) + '°' : '—';
   detail.source.textContent = t ? 'Симулятор' : '—';
-  detail.status.textContent = !t ? 'Нет данных' : fresh ? '' : 'Последние данные';
+  detail.status.textContent = device?.sensor_fault ? 'Нет данных энкодера' : !t ? 'Нет данных' : fresh ? '' : 'Последние данные';
   detail.status.dataset.stale = String(!!t && !fresh);
   if (t) {
     const date = t.received_at.slice(0,10).split('-').reverse().join('.');

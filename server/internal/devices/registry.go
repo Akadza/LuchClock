@@ -49,37 +49,42 @@ func deviceRecord(id string, event journal.Event, promote bool) journal.Record {
 	return journal.Record{Event: event, Targets: targets}
 }
 
+func promoteControllerEvent(level string) bool { return level == "error" || level == "critical" }
+
 // RecordControllerEvent is the integration point for a future authenticated
 // transport. Only the server supplies the verified identity and receipt time.
-// A transport may acknowledge persistence only on nil. There is no HTTP ingest
-// route for these records while the device protocol is still under design.
+// A transport may acknowledge persistence only on nil. Sequenced local
+// simulation uses the same event routing policy with durable receipt cursors.
 func (r *Registry) RecordControllerEvent(id, code, level, message string) error {
 	if !r.HasDevice(id) || strings.TrimSpace(code) == "" || len(code) > 96 ||
 		!utf8.ValidString(code) || !utf8.ValidString(message) || len(message) > 1024 {
 		return errors.New("invalid controller event")
 	}
-	var promote bool
 	switch level {
-	case "info", "warning":
-	case "error", "critical":
-		promote = true
+	case "info", "warning", "error", "critical":
 	default:
 		return errors.New("invalid event level")
 	}
 	return r.store.Append(deviceRecord(id, journal.Event{
 		At: time.Now(), Code: code, Level: level, Message: message,
-	}, promote))
+	}, promoteControllerEvent(level)))
 }
 
 type Telemetry struct {
 	RawAngle   uint16    `json:"raw_angle"`
 	Source     string    `json:"source"`
+	Firmware string `json:"firmware_version,omitempty"`
+	BootID string `json:"boot_id,omitempty"`
+	Sequence uint64 `json:"sample_sequence,omitempty"`
+	UptimeMS uint64 `json:"uptime_ms,omitempty"`
+	MotorActive bool `json:"motor_active"`
 	ReceivedAt time.Time `json:"received_at"`
 }
 
 type Device struct {
 	ID            string     `json:"id"`
 	Online        bool       `json:"online"`
+	SensorFault bool `json:"sensor_fault,omitempty"`
 	Telemetry     *Telemetry `json:"telemetry,omitempty"`
 	EventRevision uint64     `json:"event_revision"`
 }
@@ -88,11 +93,13 @@ type entry struct {
 	id     string
 	last   Telemetry
 	online bool
+	sensorFault bool
 }
 
 type Registry struct {
 	mu      sync.RWMutex
 	entries [4]entry
+	sessions [4]protocolSession
 	store   *journal.Store
 	// Ordered, bounded retry buffer. No disk I/O under the telemetry lock.
 	pending  []journal.Record
@@ -137,35 +144,40 @@ func (r *Registry) RecordSimulated(id string, rawAngle uint16) bool {
 	if rawAngle > 4095 {
 		return false
 	}
+	i := r.deviceIndex(id)
+	if i < 0 { return false }
+	s := &r.sessions[i]
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.id != "" { return false } // legacy input cannot replace a v1 session
+	r.recordSample(i, Telemetry{RawAngle: rawAngle, Source: "simulator"}, false)
+	return true
+}
+
+func (r *Registry) recordSample(i int, sample Telemetry, fault bool) {
 	r.mu.Lock()
-	for i := range r.entries {
-		e := &r.entries[i]
-		if e.id != id {
-			continue
+	e := &r.entries[i]
+	now := time.Now()
+	r.expire(e, now)
+	changed := !e.online
+	if changed {
+		recovered := !e.last.ReceivedAt.IsZero()
+		message := "Связь установлена"
+		if recovered {
+			message = "Связь восстановлена"
 		}
-		now := time.Now()
-		r.expire(e, now)
-		changed := !e.online
-		if changed {
-			recovered := !e.last.ReceivedAt.IsZero()
-			message := "Связь установлена"
-			if recovered {
-				message = "Связь восстановлена"
-			}
-			r.enqueue(deviceRecord(id, journal.Event{
-				At: now, Code: "link_online", Level: "info", Message: message,
-			}, recovered))
-			e.online = true
-		}
-		e.last = Telemetry{RawAngle: rawAngle, Source: "simulator", ReceivedAt: now}
-		r.mu.Unlock()
-		if changed {
-			r.Flush()
-		}
-		return true
+		r.enqueue(deviceRecord(e.id, journal.Event{
+			At: now, Code: "link_online", Level: "info", Message: message,
+		}, recovered))
+		e.online = true
 	}
+	sample.ReceivedAt = now
+	e.last = sample
+	e.sensorFault = fault
 	r.mu.Unlock()
-	return false
+	if changed {
+		r.Flush()
+	}
 }
 
 func (r *Registry) expire(e *entry, now time.Time) bool {
@@ -203,7 +215,8 @@ func (r *Registry) Snapshot() [4]Device {
 		}
 		result[i].ID = e.id
 		result[i].Online = e.online
-		if !e.last.ReceivedAt.IsZero() {
+		result[i].SensorFault = e.sensorFault
+		if !e.sensorFault && !e.last.ReceivedAt.IsZero() {
 			sample := e.last
 			result[i].Telemetry = &sample
 		}

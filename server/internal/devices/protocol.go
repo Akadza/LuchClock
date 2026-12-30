@@ -1,0 +1,99 @@
+package devices
+
+import (
+	"errors"
+	"sync"
+	"time"
+
+	"github.com/Akadza/LuchClock/server/internal/deviceproto"
+	"github.com/Akadza/LuchClock/server/internal/journal"
+)
+
+var (
+	ErrUnknownDevice = errors.New("unknown_device")
+	ErrSessionRequired = errors.New("session_required")
+	ErrStaleSequence = errors.New("stale_sequence")
+	ErrInvalidExchange = errors.New("invalid_exchange")
+	ErrJournalUnavailable = errors.New("journal_unavailable")
+)
+
+type protocolSession struct {
+	mu sync.Mutex
+	id, bootID, firmware, pingID string
+	sequence, uptime, eventAck uint64
+	pingDone bool
+}
+
+func (r *Registry) deviceIndex(id string) int {
+	for i, known := range deviceIDs {
+		if id == known { return i }
+	}
+	return -1
+}
+
+// HelloSimulated establishes a local simulated session, not device authentication.
+func (r *Registry) HelloSimulated(id string, hello deviceproto.Hello) (deviceproto.HelloReply, error) {
+	i := r.deviceIndex(id)
+	if i < 0 { return deviceproto.HelloReply{}, ErrUnknownDevice }
+	if !hello.Valid() { return deviceproto.HelloReply{}, ErrInvalidExchange }
+	s := &r.sessions[i]
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.id != "" && s.bootID == hello.BootID {
+		if s.firmware != hello.Firmware { return deviceproto.HelloReply{}, ErrInvalidExchange }
+		return deviceproto.HelloReply{Version: deviceproto.Version, SessionID: s.id}, nil
+	}
+	ack, err := r.store.Receipt(id, hello.BootID)
+	if err != nil { return deviceproto.HelloReply{}, ErrJournalUnavailable }
+	sessionID, err := deviceproto.NewID()
+	if err != nil { return deviceproto.HelloReply{}, err }
+	pingID, err := deviceproto.NewID()
+	if err != nil { return deviceproto.HelloReply{}, err }
+	s.id, s.bootID, s.firmware, s.pingID = sessionID, hello.BootID, hello.Firmware, pingID
+	s.sequence, s.uptime, s.eventAck, s.pingDone = 0, 0, ack, false
+	return deviceproto.HelloReply{Version: deviceproto.Version, SessionID: s.id}, nil
+}
+
+// ExchangeSimulated serializes each device independently. Telemetry is latest
+// value only. A durable event ACK is never sent before the SQLite commit.
+func (r *Registry) ExchangeSimulated(id string, x deviceproto.Exchange) (deviceproto.Reply, error) {
+	i := r.deviceIndex(id)
+	if i < 0 { return deviceproto.Reply{}, ErrUnknownDevice }
+	if x.Validate() != nil { return deviceproto.Reply{}, ErrInvalidExchange }
+	s := &r.sessions[i]
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.id == "" || s.id != x.SessionID { return deviceproto.Reply{}, ErrSessionRequired }
+	if x.Sequence <= s.sequence || *x.UptimeMS < s.uptime { return deviceproto.Reply{}, ErrStaleSequence }
+	if x.Result != nil && x.Result.CommandID != s.pingID { return deviceproto.Reply{}, ErrInvalidExchange }
+	if len(x.Events) > 0 && x.Events[0].Sequence > s.eventAck+1 {
+		return deviceproto.Reply{}, ErrInvalidExchange
+	}
+	now := time.Now()
+	var records []journal.SequencedRecord
+	for _, event := range x.Events {
+		if event.Sequence <= s.eventAck { continue }
+		records = append(records, journal.SequencedRecord{Sequence: event.Sequence, Record: deviceRecord(id, journal.Event{
+			At: now, Code: event.Code, Level: event.Level, Message: event.Message,
+		}, promoteControllerEvent(event.Level))})
+	}
+	// A temporary journal failure must not make live telemetry stale.
+	sample := Telemetry{Source: "simulator", Firmware: s.firmware, BootID: s.bootID,
+		Sequence: x.Sequence, UptimeMS: *x.UptimeMS, MotorActive: *x.Telemetry.MotorActive}
+	if x.Telemetry.RawAngle != nil { sample.RawAngle = uint16(*x.Telemetry.RawAngle) }
+	r.recordSample(i, sample, !*x.Telemetry.SensorOK)
+	s.sequence, s.uptime = x.Sequence, *x.UptimeMS
+	if len(records) != 0 {
+		ack, err := r.store.AppendSequenced(id, s.bootID, records)
+		if errors.Is(err, journal.ErrSequenceGap) { return deviceproto.Reply{}, ErrInvalidExchange }
+		if err != nil { return deviceproto.Reply{}, ErrJournalUnavailable }
+		s.eventAck = ack
+	}
+	reply := deviceproto.Reply{Version: deviceproto.Version, AckSequence: s.sequence, EventAck: s.eventAck, Commands: []deviceproto.Command{}}
+	if x.Result != nil {
+		s.pingDone = true
+		reply.ResultAck = s.pingID
+	}
+	if !s.pingDone { reply.Commands = append(reply.Commands, deviceproto.Command{ID: s.pingID, Kind: "ping"}) }
+	return reply, nil
+}
