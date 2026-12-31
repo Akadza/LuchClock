@@ -99,8 +99,9 @@ func TestRotationPromotionAndCapacity(t *testing.T){
  // Reusing a retired version for different bytes is forbidden.
  clear(b[48:80]);copy(b[48:80],test.Version);b[300]=42
  replacement,e:=inspectImage(b);if e!=nil{t.Fatal(e)};replacement.KeySHA256=base.KeySHA256
- if e=os.WriteFile(path,b,0600);e!=nil{t.Fatal(e)}
- if _,e=s.publish(ctx,replacement,path,Test);e==nil{t.Fatal("version identity reused")}
+ replacementPath:=filepath.Join(t.TempDir(),"replacement.bin")
+ if e=os.WriteFile(replacementPath,b,0600);e!=nil{t.Fatal(e)}
+ if _,e=s.publish(ctx,replacement,replacementPath,Test);e==nil{t.Fatal("version identity reused")}
  // Crash before commit may leave an orphan; cleanup must not touch other files.
  orphan:=strings.Repeat("b",64)
  if e=os.WriteFile(s.imagePath(orphan),b,0600);e!=nil{t.Fatal(e)}

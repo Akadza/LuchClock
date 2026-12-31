@@ -32,9 +32,9 @@ func migrateReleases(tx *sql.Tx) error {
  `);e!=nil{return e}
  ctx:=context.Background()
  for _,id:=range []string{"clock-1","clock-2","clock-3","clock-4"} {
-  j,e:=scanJob(tx.QueryRowContext(ctx,"SELECT payload FROM job WHERE device=? AND json_extract(payload,'$.state')='succeeded' ORDER BY rowid DESC LIMIT 1",id))
+  j,e:=scanJob(tx.QueryRowContext(ctx,"SELECT payload FROM job WHERE device=? AND json_extract(CAST(payload AS TEXT),'$.state')='succeeded' ORDER BY rowid DESC LIMIT 1",id))
   if e==nil {if e=confirm(ctx,tx,id,j.Release.ELF,j.OriginalELF);e!=nil{return e}} else if !errors.Is(e,ErrMissing){return e}
-  j,e=scanJob(tx.QueryRowContext(ctx,"SELECT payload FROM job WHERE device=? AND json_extract(payload,'$.state') IN ('succeeded','failed','rolled_back') ORDER BY rowid DESC LIMIT 1",id))
+  j,e=scanJob(tx.QueryRowContext(ctx,"SELECT payload FROM job WHERE device=? AND json_extract(CAST(payload AS TEXT),'$.state') IN ('succeeded','failed','rolled_back') ORDER BY rowid DESC LIMIT 1",id))
   if e==nil {
    elf:=j.OriginalELF;if j.State=="succeeded"{elf=j.Release.ELF}
    if ValidHash(elf){if e=observe(ctx,tx,id,elf);e!=nil{return e}}
