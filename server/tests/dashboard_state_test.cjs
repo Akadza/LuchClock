@@ -354,6 +354,8 @@ console.log('PASS fake DOM: detail routing, selected device, diagnostics, stale 
   control('limits-close').clickHandler();
   listeners.pagehide();
   console.log('PASS overview, unknown event, limit validation, pruning confirmation, conflict and reload');
+  const otaTest = require('node:child_process').spawnSync(process.execPath, [require('node:path').join(__dirname, 'ota_view_test.mjs')], {stdio:'inherit'});
+  assert.equal(otaTest.status, 0, 'OTA polling tests');
   require('./dashboard_layout_test.cjs');
 })().catch(err=>{console.error(err);process.exitCode=1});
 

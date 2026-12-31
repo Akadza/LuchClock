@@ -34,7 +34,7 @@ function measure() {
       return [x,y,width,height].map(n=>Math.round(n*10)/10);
     };
     const cards = () => Array.from(doc.querySelectorAll(doc.body.dataset.device ?
-      '.device, .detail-panel:not([hidden])' : '.device'),rect);
+      '#dashboard-view .device, #dashboard-view .detail-panel:not([hidden])' : '#dashboard-view .device'),rect);
     // Longest NTP label must not shift the dashboard between routes.
     doc.getElementById('ntp-open').textContent = 'NTP: выкл.';
     const before = cards();
@@ -111,7 +111,30 @@ function measure() {
       attachment:background.backgroundAttachment.split(',').at(-1).trim(),
       viewportWidth:root.clientWidth
     };
-    return {before,after:cards(),overflow:root.scrollWidth-root.clientWidth,
+    let otaLayout = null;
+    if (!doc.body.dataset.device) {
+      const dash = doc.getElementById('dashboard-view');
+      const ota = doc.getElementById('ota-view');
+      dash.hidden = true;
+      ota.hidden = false;
+      doc.body.dataset.page = 'ota';
+      const lists = ['ota-jobs','ota-releases'].map(id=>doc.getElementById(id));
+      for (const list of lists) {
+        for(let i=0;i<50;i++) {
+          const item = doc.createElement('div');
+          item.className = 'ota-row';
+          item.innerHTML = '<span>clock-4 · development-firmware-version-12345</span><span>Самодиагностика · 100% · проверка-образа</span>';
+          list.append(item);
+        }
+      }
+      otaLayout = {height:root.scrollHeight,overflow:root.scrollWidth-root.clientWidth,
+        panels:lists.map(list=>({rect:rect(list),height:list.clientHeight,scroll:list.scrollHeight})),
+        background:doc.defaultView.getComputedStyle(root).backgroundImage};
+      ota.hidden = true;
+      dash.hidden = false;
+      delete doc.body.dataset.page;
+    }
+    return {before,after:cards(),overflow:root.scrollWidth-root.clientWidth,otaLayout,
       closeButton, closeIcon, diagnosticsRect, ntpRect, journalBefore, journalAfter, listHeight, listScroll, limitsHeight, numberField, photo,
       limitsHidden:doc.getElementById('limits-open').hidden,
       height:root.scrollHeight, dial:rect(doc.querySelector('.dial')),
@@ -196,6 +219,15 @@ try {
     }
     assert.ok(home.brand>=16);
     assert.equal(detail.before.length,4);
+    assert.equal(home.otaLayout.overflow,0,'OTA horizontal overflow '+w+'x'+h);
+    assert.ok(home.otaLayout.background.includes('background.jpg'),'OTA lost shared background');
+    if(w>=700) {
+      assert.ok(home.otaLayout.height<=h+1,'OTA page overflow '+w+'x'+h+' '+JSON.stringify(home.otaLayout));
+      for(const panel of home.otaLayout.panels) {
+        assert.ok(panel.height>0&&panel.scroll>panel.height,'OTA list scrolls internally '+w+'x'+h);
+        assert.ok(panel.rect[1]+panel.rect[3]<=h+0.1,'OTA list clipped '+w+'x'+h);
+      }
+    }
     assert.equal(home.overflow,0);
     assert.equal(detail.overflow,0);
     assert.equal(detail.before[0][1],home.before[0][1], 'card top at '+w);
