@@ -26,7 +26,7 @@ struct Bench {
                   << " raw=" << c.sensor().last().raw << " actual_ms=" << model.motor.dialMs();
         if (c.sensor().known()) std::cout << " measured_ms=" << Ms(c.sensor().position())*cfg::hourMs/cfg::turn;
         if (c.fresh()) std::cout << " target_ms=" << c.local()%cfg::cycleMs;
-        std::cout << " lead_ms=" << c.runLead() << " remaining_ms=" << c.remaining() << " wait_ms=" << c.wait() << " pause_ms=" << c.pause() << '\n';
+        std::cout << " lead_ms=" << c.runLead() << " remaining_ms=" << c.remaining() << " measured_drive_ms_per_minute=" << c.measuredDrive() << " wait_ms=" << c.wait() << " pause_ms=" << c.pause() << '\n';
     }
     bool command(const std::string& line) {
         if (line.rfind("advance ",0)==0) {

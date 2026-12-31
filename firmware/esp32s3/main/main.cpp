@@ -27,7 +27,7 @@ struct Reply {
     std::uint16_t offset;
     std::uint32_t position;
     std::uint16_t angle;
-    Ms uptime, runtime, wait, pause, clock, syncAge, revision, remaining, lead;
+    Ms uptime, runtime, wait, pause, clock, syncAge, revision, remaining, lead, measured;
     unsigned configRevision;
     Sample sample;
     Settings settings;
@@ -91,7 +91,7 @@ void control(void*) {
             const Reply reply{ok,c.mode(),c.fault(),c.running(),s.valid(),c.healthy(),s.known(),
                 c.fresh(),c.calibrated(),c.saved(),c.offset(),s.position(),s.angle(),now,c.runtime(),
                 c.wait(),c.pause(),c.local()%cfg::cycleMs,c.syncAge(),c.journal().revision(),
-                c.remaining(),c.runLead(),unsigned(c.settingsRevision()),s.last(),c.settings(),write,entry?*entry:Entry{},unsigned(uxTaskGetStackHighWaterMark(nullptr))};
+                c.remaining(),c.runLead(),c.measuredDrive(),unsigned(c.settingsRevision()),s.last(),c.settings(),write,entry?*entry:Entry{},unsigned(uxTaskGetStackHighWaterMark(nullptr))};
             xQueueOverwrite(replies,&reply);
         }
         if (xTaskDelayUntil(&wake,pdMS_TO_TICKS(cfg::controlMs))==pdFALSE) {
@@ -131,8 +131,8 @@ void service(const char* line) {
                 unsigned(r.angle),r.known,unsigned(r.position),r.fresh,r.clock,r.calibrated,
                 unsigned(r.offset),r.saved,r.revision,r.uptime);
     if (cmd.op==Op::Status) {
-        std::printf("settings_revision=%u remaining_ms=%" PRIu64 " lead_ms=%" PRIu64 "\n",
-                    r.configRevision,r.remaining,r.lead);
+        std::printf("settings_revision=%u remaining_ms=%" PRIu64 " lead_ms=%" PRIu64 " measured_drive_ms_per_minute=%" PRIu64 "\n",
+                    r.configRevision,r.remaining,r.lead,r.measured);
         std::printf("control_stack_free_min=%u internal_heap_free=%u largest=%u min_free=%u\n",
             r.stack,unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),
             unsigned(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)),

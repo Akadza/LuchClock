@@ -8,8 +8,17 @@ constexpr Ms halfSpan(Ms minutes, Ms drive) {
     return minutes*(cfg::minuteMs-drive)/2;
 }
 constexpr Ms lead(const Settings& s) {
+    if (s.correctionPolicy==2) return halfSpan(s.autoStepMin,s.driveMsPerMinute);
     // One fixed minimax target across the entire assumed speed envelope.
     return s.correctionPolicy ? halfSpan(s.autoStepMin,cfg::fastDriveMsPerMinute) : 0;
+}
+// First eligible start at or after wall, with the *midpoint* of the
+// nominal stroke on the common local-time grid. No reference to peer state.
+constexpr Ms nextSlot(const Settings& s,Ms wall) {
+    const Ms period=s.autoStepMin*cfg::minuteMs;
+    const Ms halfOn=(s.autoStepMin*Ms(s.driveMsPerMinute)+1)/2;
+    const Ms delay=(2*period-halfOn-wall%period)%period;
+    return wall+delay;
 }
 constexpr std::int64_t scaled(Ms time) { return std::int64_t(time*cfg::turn); }
 constexpr std::int64_t stopThreshold(Ms ahead) {

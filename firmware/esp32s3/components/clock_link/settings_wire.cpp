@@ -55,13 +55,13 @@ bool encodeResult(char (&out)[bodyBytes],const char* session,const char* id,cons
     std::size_t n=0;
     if (!append(out,n,R"({"session_id":"%s","id":"%s","status":"%s")",
                 session,id,states[unsigned(reply.status)])) return false;
-    if (reply.status!=settings::Status::Ok) return append(out,n,"}");
+    if (reply.status!=settings::Status::Ok) return append(out,n,"%s","}");
     if (!append(out,n,R"(,"revision":%u,"saved":%s,"editable":%s,"fields":{)",
                 unsigned(reply.revision),reply.saved?"true":"false",reply.editable?"true":"false")) return false;
     for (const auto& f:fields)
         if (!append(out,n,R"(%s"%s":[%u,%u,%u])",&f==fields?"":",",f.name,
             unsigned(reply.values.*f.member),unsigned(f.min),unsigned(f.max))) return false;
-    return append(out,n,"}}");
+    return append(out,n,"%s","}}");
 }
 }
 const char* SettingsWire::process(const char* session,const char* json,Ms pollStart,Execute run) {

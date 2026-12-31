@@ -80,6 +80,7 @@ public:
     Ms local() const { return reference_.localMs + (now_-reference_.at); }
     Ms now() const { return now_; }
     Ms runtime() const { return running_ ? now_ - started_ : 0; }
+    Ms measuredDrive() const { return estimate_; }
     Ms runLead() const { return running_ && mode_==Mode::Auto ? lead_ : 0; }
     Ms remaining() const {
         const Ms limit = mode_==Mode::Auto ? Ms(active_.autoLimitSec)*1000 : manualLimit_;
@@ -93,6 +94,7 @@ private:
     void activate(const Settings& s);
     void start();
     void halt();
+    void finishMeasurement();
     void disarm();
     void trip(Fault fault);
     void automatic();
@@ -108,7 +110,9 @@ private:
     Fault fault_ = Fault::None;
     Ms now_ = 0, started_ = 0, progress_ = 0, waitUntil_ = 0, pauseUntil_ = 0, nextAuto_ = 0;
     std::uint32_t settingsRevision_ = 1;
-    Ms lead_ = 0, manualLimit_ = 0;
+    Ms distance_ = 0, estimate_ = 0;
+    bool measuring_ = false;
+    Ms lead_ = 0, manualLimit_ = 0, slot_ = 0;
     Reference reference_{};
     bool synced_ = false, running_ = false, saving_ = false, savingCalibration_ = false;
 };

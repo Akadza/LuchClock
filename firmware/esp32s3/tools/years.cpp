@@ -69,12 +69,13 @@ struct Trace {
 // Start key after a long, clean stop: no pending sensor sample, movement
 // credit saturated, transition/cooldown expired, progress + next deadlines reset.
 // The journal never feeds back into the regulator. Verify another complete period.
-Trace record(unsigned drive,unsigned policy) {
+Trace record(unsigned drive,unsigned policy,Ms phase=0) {
     constexpr Ms arm=500, start=arm+cfg::transitionMs;
-    constexpr Ms initial=cfg::cycleMs-48000;
+    const Ms initial=cfg::cycleMs-48000-phase;
     Plant motor(initial,drive);
     Record nv;
     nv.settings.correctionPolicy=policy;
+    nv.settings.driveMsPerMinute=drive;
     Controller c(nv);
     CHECK(nv.settings.encoderPollMs==poll && nv.settings.autoStepMin*cfg::minuteMs==period);
     using Key=std::tuple<Ms,Ms,unsigned,Ms,Ms>;
@@ -82,7 +83,7 @@ Trace record(unsigned drive,unsigned policy) {
     Trace trace;
     Ms lastStop=0;
     for (Ms ms=0;ms<14*24*cfg::hourMs;ms+=cfg::controlMs) {
-        const auto now=cfg::cycleMs-start+ms;
+        const auto now=cfg::cycleMs-start+ms-phase;
         const bool ran=c.running();
         motor.advance(cfg::controlMs,ran);
         const Sample s{ms,motor.raw(),cfg::magnetGood,true};
@@ -141,6 +142,55 @@ Stats real(unsigned policy) {
     stats.report(policy?"S3 robust":"S3 current");
     return stats;
 }
+// A common wall clock. Board i started phase[i] before the first reference
+// boundary. Inspect every slope break, including a stop spanning that boundary.
+double separation(const char* label, const std::array<Ms,4>& phase,unsigned policy=1) {
+    std::array<Trace,4> trace;
+    for (unsigned i=0;i<4;i++) trace[i]=record(drives[i],policy,phase[i]);
+    Stats stats;
+    for (unsigned n=0;n<cycles;++n) {
+        Four current,next;
+        for (unsigned i=0;i<4;++i) {
+            current[i]=trace[i][n];
+            next[i]=trace[i][n+1];
+            auto part=[&](Stroke c,double a,double b) {
+                const double boundary=std::clamp(c.on,a,b);
+                stats.line(c.at(a),c.at(boundary),boundary-a);
+                stats.line(c.at(boundary),c.at(b),b-boundary);
+                stats.duty+=boundary-a;
+            };
+            part(current[i],phase[i],period);
+            part(next[i],0,phase[i]);
+        }
+        auto endpoint=[&](double t) {
+            if (t<0 || t>period) return;
+            double lo=1e9, hi=-1e9;
+            for (unsigned j=0;j<4;++j) {
+                const double u=t+phase[j];
+                const double e=u<period ? current[j].at(u) : next[j].at(u-period);
+                lo=std::min(e,lo);
+                hi=std::max(e,hi);
+            }
+            stats.spread=std::max(stats.spread,hi-lo);
+        };
+        endpoint(0);
+        endpoint(period);
+        for (unsigned i=0;i<4;++i) {
+            endpoint(current[i].on-phase[i]);
+            endpoint(period-phase[i]);
+            endpoint(period-phase[i]+next[i].on);
+        }
+    }
+    stats.report(label);
+    return stats.spread;
+}
+// For arbitrary switching D and |b|<=B, x=e+L contracts into [lo,hi].
+// Solve the two limiting affine equations as rationals (units ms).
+constexpr double B=1500, aFast=11./49, aSlow=13./47;
+constexpr double high=(period*(1-aFast)+(1+2*aFast+aFast*aSlow)*B)/(1-aFast*aSlow);
+constexpr double low=period-aSlow*high-(1+aSlow)*B;
+constexpr double switched=(high-B)/2;
+static_assert(low>0 && low<48000+switched && high>48000+switched);
 enum Pick { Current, Quarter, Center, Robust, Switched, Previous, Oracle };
 Stats stress(Pick choice,const char* label) {
     std::uint32_t seed=0x5eed1234;
@@ -158,9 +208,9 @@ Stats stress(Pick choice,const char* label) {
             auto& c=clocks[i];
             const unsigned drive=11000+random(2001);
             const double ideal=correction::halfSpan(2,drive);
-            const double targets[]={0,nominal/2,nominal,robust,450625./9,prev[i],ideal};
+            const double targets[]={0,nominal/2,nominal,robust,switched,prev[i],ideal};
             // Independent, bounded stop perturbation [-1.5,+1.5] s.
-            const double b=int(random(3001))-1500;
+            const double b=int(random(2*unsigned(B)+1))-B;
             c.speed=60000./drive;
             CHECK(c.lag>=cfg::minStartErrorMs && c.lag<cfg::maxCorrectionMs);
             c.on=(c.lag+targets[choice]+b)/(c.speed-1);
@@ -179,11 +229,17 @@ int main() {
     const auto old=real(0), centered=real(1);
     CHECK(centered.peak<54000 && centered.peak<old.peak*0.56 && centered.square<old.square*0.3);
     CHECK(std::abs(centered.duty-old.duty)<60000);
+    const auto offset=separation("quarters",{0,30000,60000,90000});
+    const auto mid=separation("midpoints",{11000,12000,12500,13000});
+    const auto calibrated=separation("calibrated",{11000,12000,12500,13000},2);
+    CHECK(offset>centered.spread && mid<centered.spread && calibrated<mid);
     const auto a=stress(Current,"current");
     stress(Quarter,"quarter");
     const auto b=stress(Center,"nominal");
     const auto r=stress(Robust,"minimax");
-    stress(Switched,"switched");
+    const auto switchedStats=stress(Switched,"switched");
+    CHECK(switchedStats.peak<=switched+B+0.001);
+    CHECK(r.peak<=high-robust+0.001);
     stress(Previous,"previous D");
     stress(Oracle,"known D");
     CHECK(r.peak<a.peak && r.peak<b.peak && b.square<a.square);

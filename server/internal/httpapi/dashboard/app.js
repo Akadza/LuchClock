@@ -550,10 +550,16 @@ function validSettings(data, id) {
   }
   return true;
 }
+function settingChoices(field) {
+  if (field.min !== 0) return null;
+  if (field.key === 'correctionPolicy' && (field.max === 1 || field.max === 2)) {
+    return ['Догоняющая','Симметричная','По NTP и скорости'].slice(0,field.max+1);
+  }
+  if (field.key === 'groupEnabled' && field.max === 1) return ['Отключена','Разрешена'];
+  return null;
+}
 function settingInput(field) {
-  const choices = field.min === 0 && field.max === 1 &&
-    (field.key === 'correctionPolicy' ? ['Догоняющая','Симметричная'] :
-     field.key === 'groupEnabled' ? ['Отключена','Разрешена'] : null);
+  const choices = settingChoices(field);
   const input = document.createElement(choices ? 'select' : 'input');
   if (choices) {
     choices.forEach((text, i) => {
@@ -605,7 +611,8 @@ function renderSettings(data) {
         value.append(input);
         if (field.unit) label.textContent += ', ' + field.unit;
       } else {
-        value.textContent = text + (field.value !== null && field.unit ? ' ' + field.unit : '');
+        const display = settingChoices(field)?.[field.value] ?? text;
+        value.textContent = display + (field.value !== null && field.unit ? ' ' + field.unit : '');
       }
       row.append(label);
       row.append(value);

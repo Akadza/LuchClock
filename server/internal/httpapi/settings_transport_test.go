@@ -213,7 +213,7 @@ func TestControllerSettingsRoundTrip(t *testing.T) {
 				}
 				raw := scanner.Text()
 				if len(raw) >= 1536 || json.Unmarshal([]byte(raw), &result) != nil ||
-					result.ID != job.ID || result.Status != "ok" || len(result.Fields) != 15 ||
+					result.ID != job.ID || result.Status != "ok" || len(result.Fields) != 16 ||
 					i > 0 && raw != first {
 					t.Fatalf("invalid S3 response %s", raw)
 				}

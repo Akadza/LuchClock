@@ -19,8 +19,16 @@ void Controller::start() {
     started_ = progress_ = now_;
     event(Event::Forward);
 }
+void Controller::finishMeasurement() {
+    // Diagnostic only. Do not feed a noisy or miscalibrated estimate back into AUTO.
+    if (!measuring_ || !healthy() || runtime()<cfg::measurementMinMs ||
+        runtime()>=manualLimit_+cfg::maxControlGapMs || distance_==0) return;
+    const auto denominator=60*distance_;
+    estimate_=(runtime()*cfg::turn + denominator/2)/denominator;
+}
 void Controller::halt() {
     if (!running_) return;
+    measuring_ = false;
     running_ = false;
     waitUntil_ = now_ + cfg::cooldownMs;
     event(Event::Stop);
@@ -50,18 +58,23 @@ bool Controller::setMode(Mode m) {
     sensor_.policy(false);
     waitUntil_ = now_ + cfg::transitionMs;
     nextAuto_ = waitUntil_;
+    slot_ = m==Mode::Auto && active_.correctionPolicy==2 ?
+        correction::nextSlot(active_,local()+cfg::transitionMs) : 0;
     event(m == Mode::Auto ? Event::Auto : Event::Manual);
     return true;
 }
 bool Controller::forward(Ms limitSec) {
     if (mode_ != Mode::Manual || !ready() || pause()) return false;
     if (limitSec>active_.manualLimitSec) return false;
+    distance_=estimate_=0;
+    measuring_=!sensor_.legacy();
     manualLimit_=(limitSec ? limitSec : active_.manualLimitSec)*1000;
     start();
     return true;
 }
 bool Controller::stop() {
     if (mode_ != Mode::Manual || !running_) return false;
+    finishMeasurement();
     halt();
     return true;
 }
@@ -167,7 +180,14 @@ void Controller::automatic() {
     if (lag > std::int64_t(cfg::maxCorrectionMs*cfg::turn)) { trip(Fault::Excess); return; }
     if (running_) {
         if (lag <= correction::stopThreshold(lead_)) halt();
-    } else if (now_ >= nextAuto_ && lag >= std::int64_t(cfg::minStartErrorMs*cfg::turn)) {
+    } else if (now_ >= nextAuto_) {
+        if (active_.correctionPolicy==2) {
+            if (local()<slot_) return;
+            // Do not start twice in the same slot, even after an NTP correction.
+            // A small positive time adjustment cannot shorten the monotonic limit.
+            slot_=correction::nextSlot(active_,local()+1);
+        }
+        if (lag<correction::scaled(cfg::minStartErrorMs)) return;
         // Do not extend an already large catch-up beyond the correction window.
         lead_ = correction::lead(active_);
         if (lag > correction::scaled(cfg::maxCorrectionMs-lead_)) lead_=0;
@@ -182,8 +202,13 @@ void Controller::tick(Ms now, const Sample* sample, const Reference* sync) {
     now_ = now;
     if (deadline) sensor_.reset();
     sensor_.expire(now, running_);
+    const auto previousAngle=sensor_.angle();
+    if (sample && measuring_ && !sample->usable()) measuring_=false;
     if (sample && sensor_.feed(*sample, now_, running_, offset(), active_.encoderStableSamples)
-        && running_ && sample->at > started_) progress_ = sample->at;
+        && running_ && sample->at > started_) {
+        progress_ = sample->at;
+        if (measuring_) distance_+=std::uint16_t(sensor_.angle()-previousAngle);
+    }
     if (known && !sensor_.known()) event(Event::LostHour,!sensor_.valid());
     if (observed && !sensor_.valid()) event(Event::LostSensor);
     if (deadline) trip(Fault::Deadline);
@@ -206,6 +231,7 @@ void Controller::tick(Ms now, const Sample* sample, const Reference* sync) {
         else if (runtime() >= limit) {
             if (automaticMode) trip(Fault::AutoLimit);
             else {
+                finishMeasurement();
                 halt();
                 pauseUntil_ = now_ + active_.manualPauseSec*1000;
                 event(Event::Limit);

@@ -383,6 +383,7 @@ console.log('PASS fake DOM: detail routing, selected device, diagnostics, stale 
       return {ok:true,json:async()=>({device_id:'clock-1',firmware_version:'test/1',revision,saved,
         editable:true,snapshot_id:snapshot(),schema_version:1,groups:[{title:'Параметры прошивки',fields:[
           {key:'newKey',type:'integer',min:1,max:12,label:'Параметр',value:fieldValue},
+          {key:'correctionPolicy',type:'integer',min:0,max:2,label:'Коррекция',value:2},
           {key:'groupEnabled',type:'integer',min:0,max:1,label:'Сверка',value:0}
         ]}]})};
     }
@@ -398,6 +399,9 @@ console.log('PASS fake DOM: detail routing, selected device, diagnostics, stale 
   const applyAction=()=>ui()[1].children[0];
   const saveAction=()=>ui()[1].children[1];
   assert.equal(edit().value,'10');
+  const strategy=ui()[0].children[1].children[1].children[1].children[0];
+  assert.equal(strategy.value,'2');
+  assert.equal(strategy.children[2].textContent,'По NTP и скорости');
   assert.equal(applyAction().disabled,true);
   assert.equal(saveAction().disabled,true);
   edit().value='11'; edit().inputHandler();
@@ -412,7 +416,7 @@ console.log('PASS fake DOM: detail routing, selected device, diagnostics, stale 
   assert.equal(saved,true);
   assert.equal(revision,5);
   assert.equal(settingsCalls.length,3);
-  assert.deepEqual(JSON.parse(settingsCalls[2].body).values,{newKey:11,groupEnabled:0});
+  assert.deepEqual(JSON.parse(settingsCalls[2].body).values,{newKey:11,correctionPolicy:2,groupEnabled:0});
   rejected=true;
   edit().value='12'; edit().inputHandler(); saveAction().clickHandler(); await flush();
   assert.match(settingView('settings-message').textContent,/устарели/);

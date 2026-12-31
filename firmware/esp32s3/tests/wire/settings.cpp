@@ -43,7 +43,7 @@ int main(int argc, char** argv) {
     save+="}}";
     CHECK(save.size()<v1::replyBytes);
     out=codec.process(sid,save.c_str(),1,owner);
-    CHECK(out && std::strstr(out,R"("correctionPolicy":[1,0,1])") && writes==1 && calls==2);
+    CHECK(out && std::strstr(out,R"("correctionPolicy":[1,0,2])") && writes==1 && calls==2);
     std::puts(out);
     const std::string original=out;
     CHECK(codec.process(sid,save.c_str(),10,owner)==original && writes==1 && calls==2);

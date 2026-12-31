@@ -22,11 +22,29 @@ static void math() {
         }
         CHECK(correction::stopThreshold(best)<0);
     }
+    for (unsigned m=1;m<=10;++m) {
+        s.autoStepMin=m;
+        s.correctionPolicy=2;
+        for (auto d=cfg::fastDriveMsPerMinute;d<=cfg::slowDriveMsPerMinute;++d) {
+            s.driveMsPerMinute=d;
+            const auto dt=m*d;
+            CHECK(correction::lead(s)==(m*cfg::minuteMs-dt)/2);
+            const auto first=correction::nextSlot(s,0);
+            CHECK(first+(dt+1)/2==m*cfg::minuteMs);
+            CHECK(correction::nextSlot(s,first)==first);
+            CHECK(correction::nextSlot(s,first+1)==first+m*cfg::minuteMs);
+        }
+    }
     const auto old=Record{s,1024,true};
     auto w=encode(old);
     Record result;
     CHECK(decode(w,result) && result.settings==s);
     CHECK(!decode(w,result,oldRecordBytes));
+    w[1]=2;
+    CHECK(!decode(w,result,recordV2Bytes));
+    w[17]=1;
+    CHECK(decode(w,result,recordV2Bytes) && result.settings.correctionPolicy==1 &&
+          result.settings.driveMsPerMinute==cfg::nominalDriveMsPerMinute);
     w[1]=1;
     CHECK(!decode(w,result));
     CHECK(decode(w,result,oldRecordBytes) && result.settings.autoStepMin==10);
