@@ -220,7 +220,7 @@ function ntpDate(value) {
     ? value.slice(0,10).split('-').reverse().join('.')+' '+value.slice(11,19) : '—';
 }
 function drawNTP(value, live) {
-  const d = live && value && Object.hasOwn(ntpLabels,value.state) ? value : null;
+  const d = live && value && typeof value.state === 'string' && Object.hasOwn(ntpLabels,value.state) ? value : null;
   const state = d?.state ?? 'unknown';
   ntpButton.dataset.state = state;
   if (ntpButton.textContent !== ntpLabels[state][0]) ntpButton.textContent = ntpLabels[state][0];

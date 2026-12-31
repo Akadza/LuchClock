@@ -35,6 +35,8 @@ function measure() {
     };
     const cards = () => Array.from(doc.querySelectorAll(doc.body.dataset.device ?
       '.device, .detail-panel:not([hidden])' : '.device'),rect);
+    // Longest NTP label must not shift the dashboard between routes.
+    doc.getElementById('ntp-open').textContent = 'NTP: выкл.';
     const before = cards();
     const buttons = Array.from(doc.querySelectorAll('.device-settings:not([hidden])'));
     const button = buttons[0];
@@ -96,6 +98,11 @@ function measure() {
       diagnosticsRect = rect(diagnosis);
       diagnosis.close();
     }
+    const ntp = doc.getElementById('ntp-dialog');
+    doc.getElementById('ntp-source').textContent = 'ntp.internal · 2001:db8:0:1:2:3:4:5';
+    ntp.showModal();
+    const ntpRect = rect(ntp);
+    ntp.close();
     const root = doc.documentElement;
     const background = doc.defaultView.getComputedStyle(root);
     const photo = {
@@ -105,7 +112,7 @@ function measure() {
       viewportWidth:root.clientWidth
     };
     return {before,after:cards(),overflow:root.scrollWidth-root.clientWidth,
-      closeButton, closeIcon, diagnosticsRect, journalBefore, journalAfter, listHeight, listScroll, limitsHeight, numberField, photo,
+      closeButton, closeIcon, diagnosticsRect, ntpRect, journalBefore, journalAfter, listHeight, listScroll, limitsHeight, numberField, photo,
       limitsHidden:doc.getElementById('limits-open').hidden,
       height:root.scrollHeight, dial:rect(doc.querySelector('.dial')),
       reading:rect(doc.querySelector('.clock-reading')), gear, gearCount:buttons.length,
@@ -153,6 +160,10 @@ try {
         const [first,second] = view.before;
         assert.ok(Math.abs(axis-(first[0]+first[2]+second[0])/2)<1,'tower aligned between cards');
       }
+    }
+    for (const view of [home,detail]) {
+      const [x,y,width,height] = view.ntpRect;
+      assert.ok(x>=-0.1 && y>=-0.1 && x+width<=w+0.1 && y+height<=h+0.1,'NTP dialog fits '+w+'x'+h);
     }
     assert.equal(detail.limitsHidden,true);
     assert.ok(detail.diagnosticsRect[0]>=0 && detail.diagnosticsRect[1]>=0 &&

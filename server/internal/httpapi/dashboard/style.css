@@ -34,6 +34,11 @@ main { max-width:984px; margin:0 auto; padding:24px 24px 20px }
 .summary-label { display:block; color:var(--muted); font-size:var(--text-meta); margin-bottom:1px }
 .summary-time time { display:block; font-size:var(--text-clock); font-weight:500; line-height:1.2 }
 .ntp-status { color:var(--muted); font:inherit; border:0; background:none; padding:0; cursor:pointer; white-space:nowrap }
+.ntp-status::before { content:'· '; color:var(--muted); }
+@media (max-width:699px) {
+  .ntp-status { display:block; margin-left:auto }
+  .ntp-status::before { content:none }
+}
 .ntp-status[data-state=synced] { color:var(--green) }
 .ntp-status[data-state=holdover],.ntp-status[data-state=disabled] { color:var(--yellow) }
 .ntp-status[data-state=unsynced] { color:var(--red) }

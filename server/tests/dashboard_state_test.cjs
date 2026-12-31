@@ -53,6 +53,8 @@ assert.equal(views.get('ntp-poll').textContent,'64 с');
 emit({devices:clocks,server_ntp:{state:'holdover'}});
 assert.equal(ntpView.dataset.state,'holdover');
 assert.equal(views.get('ntp-offset').textContent,'—');
+emit({devices:clocks,server_ntp:{state:{toString:0}}});
+assert.equal(ntpView.dataset.state,'unknown');
 emit({devices:clocks,server_ntp:{state:'invalid'}});
 assert.equal(ntpView.dataset.state,'unknown');
 assert.equal(cards[0].dataset.state,'online');
