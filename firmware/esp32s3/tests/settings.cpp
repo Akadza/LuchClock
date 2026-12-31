@@ -15,6 +15,9 @@ int main() {
     change.values.groupEnabled=2;
     CHECK(handle(c,change,false).status==Status::Invalid);
     change.values.groupEnabled=0;
+    change.values.ntpStaleSec=change.values.ntpRequestSec;
+    CHECK(handle(c,change,false).status==Status::Invalid);
+    change.values.ntpStaleSec=Settings{}.ntpStaleSec;
     auto a=handle(c,change,false);
     CHECK(a.status==Status::Ok && !a.saved && a.revision==read.revision+1);
     CHECK(handle(c,change,false).status==Status::Stale);

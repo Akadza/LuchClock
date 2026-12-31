@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -182,7 +183,9 @@ func TestControllerSettingsRoundTrip(t *testing.T) {
 	// The as5600 CI profile compiles the very same settings codec and
 	// controller as the device. Exercise both HTTP handlers against that binary.
 	if binary := os.Getenv("LUCHCLOCK_TEST_SETTINGS_WIRE"); binary != "" {
-		cmd := exec.Command(binary, h.SessionID)
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, binary, h.SessionID)
 		input, err := cmd.StdinPipe()
 		if err != nil {
 			t.Fatal(err)
@@ -231,13 +234,13 @@ func TestControllerSettingsRoundTrip(t *testing.T) {
 			for k, field := range got.Fields {
 				values[k] = field[0]
 			}
-			values["correctionPolicy"] = 1
+			values["correctionPolicy"] = 2
 			raw, err := json.Marshal(devices.SettingsWrite{Op: op, SnapshotID: got.ID, Revision: got.Revision, Values: values})
 			if err != nil {
 				t.Fatal(err)
 			}
 			got = round("PUT", string(raw), op)
-			if *got.Revision != uint32(index+2) || *got.Saved != (op == "save") || got.Fields["correctionPolicy"][0] != 1 {
+			if *got.Revision != uint32(index+2) || *got.Saved != (op == "save") || got.Fields["correctionPolicy"][0] != 2 {
 				t.Fatal("S3 lost the confirmed policy")
 			}
 		}

@@ -10,12 +10,27 @@ struct Document {
     cJSON* root=nullptr;
     explicit Document(const char* json) {
         if (!json || std::strlen(json)>=replyBytes) return;
+        // A job has only unescaped ASCII keys/tokens and canonical unsigned
+        // integers. Validate their spelling before cJSON rounds to double.
         int depth=0;
+        bool quoted=false;
         for (auto p=json;*p;++p) {
-            if (*p=='\\' || *p=='[' || *p==']' || (*p=='{' && ++depth>2) ||
+            if (*p=='\\' || static_cast<unsigned char>(*p)>126) return;
+            if (*p=='"') { quoted=!quoted; continue; }
+            if (quoted) {
+                if (*p<' ') return;
+                continue;
+            }
+            if (*p>='0' && *p<='9') {
+                const auto digits=std::strspn(p,"0123456789");
+                if (digits>10 || (*p=='0' && digits>1)) return;
+                p+=digits-1;
+                continue;
+            }
+            if (!std::strchr(" \t\r\n{},:",*p) || (*p=='{' && ++depth>2) ||
                 (*p=='}' && --depth<0)) return;
         }
-        if (!depth) root=cJSON_ParseWithOpts(json,nullptr,true);
+        if (!quoted && !depth) root=cJSON_ParseWithOpts(json,nullptr,true);
     }
     ~Document() { cJSON_Delete(root); }
 };

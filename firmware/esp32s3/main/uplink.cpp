@@ -148,7 +148,7 @@ void sender(void*) {
     for (;;) {
         v1::Snapshot s{};
         if (!connected.load() || xQueuePeek(telemetry,&s,0)!=pdTRUE ||
-            !s.fresh || millis()-s.uptime>=2*cfg::exchangeMs) {
+            !s.linkTime || millis()-s.uptime>=2*cfg::exchangeMs) {
             transport.close();
             vTaskDelay(pdMS_TO_TICKS(networkPollMs));
             continue;
@@ -168,7 +168,7 @@ void sender(void*) {
             session.exchange(s,queued?&notice:nullptr);
         if (built && transport.post(access,session)) {
             if (session.confirmed()>before) xQueueReceive(outbox,&notice,0);
-            if (session.established()) ota::session(access.device,access.auth,access.ca,boot,session.sessionID());
+            if (session.established() && s.fresh) ota::session(access.device,access.auth,access.ca,boot,session.sessionID());
             retries=0;
             const auto dt=millis()-start;
             vTaskDelay(pdMS_TO_TICKS(hello || dt>=cfg::exchangeMs ? 1 : cfg::exchangeMs-dt));

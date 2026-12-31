@@ -7,7 +7,7 @@ struct Snapshot {
     Ms uptime;
     Mode mode;
     Fault fault;
-    bool running, sensorOK, known, fresh;
+    bool running, sensorOK, known, fresh, linkTime;
     Sample sample;
     unsigned position, target;
 };
@@ -15,7 +15,7 @@ inline Snapshot snapshot(const Controller& c) {
     const auto& s=c.sensor();
     return {c.now(),c.mode(),c.fault(),c.running(),
         s.valid() && s.last().usable() && c.now()-s.last().at<cfg::gapMs,
-        s.known(),c.fresh(),s.last(),unsigned(Ms(s.position())*3600/cfg::turn),
+        s.known(),c.fresh(),c.syncAge()<cfg::linkTimeLimitMs,s.last(),unsigned(Ms(s.position())*3600/cfg::turn),
         unsigned(c.local()%cfg::cycleMs/1000)};
 }
 struct Notice {

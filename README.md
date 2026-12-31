@@ -7,8 +7,10 @@
 
 ```bash
 bash firmware/esp32s3/tests/run.sh
+bash firmware/esp32s3/tests/years.sh
 ```
 
+[Сравнение коррекций и десять лет работы четырёх часов](docs/10-automatic-control.md) ·
 [Математика и эксперименты](firmware/esp32s3/CONTROL.md) ·
 [Архитектура](firmware/esp32s3/ARCHITECTURE.md) ·
 [Выбор SDK](firmware/esp32s3/SDK.md) ·

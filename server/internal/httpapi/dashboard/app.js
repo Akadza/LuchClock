@@ -650,6 +650,11 @@ function renderSettings(data) {
         }
         values[key] = n;
       }
+      if (values.ntpStaleSec <= values.ntpRequestSec) {
+        settings.message.textContent = 'Срок актуальности NTP должен быть больше интервала синхронизации.';
+        inputs.get('ntpStaleSec').input.focus();
+        return;
+      }
       settings.saving = true;
       settings.close.disabled = true;
       for (const {input} of inputs.values()) input.disabled = true;

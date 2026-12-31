@@ -32,7 +32,8 @@ inline Reply handle(Controller& c, const Request& r, bool updating) {
     else if (r.action!=A::Read) {
         if (r.revision!=c.settingsRevision()) result=Status::Stale;
         else if (!c.remoteEditable() || updating) result=Status::Blocked;
-        else if (!valid(r.values)) result=Status::Invalid;
+        else if (!valid(r.values) || r.values.ntpStaleSec<=r.values.ntpRequestSec)
+            result=Status::Invalid;
         else if (r.action==A::Apply) {
             if (!c.apply(r.values)) result=Status::Blocked;
         } else if (r.action==A::Save) {
