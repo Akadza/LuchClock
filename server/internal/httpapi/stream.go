@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Akadza/LuchClock/server/internal/devices"
+	"github.com/Akadza/LuchClock/server/internal/ntp"
 )
 
 const (
@@ -18,6 +19,7 @@ const (
 type deviceSnapshot struct {
 	Devices         [4]devices.Device `json:"devices"`
 	ServerTime      time.Time         `json:"server_time"`
+	ServerNTP ntp.Status `json:"server_ntp"`
 	ServerRevision  uint64            `json:"server_event_revision"`
 	JournalDegraded bool              `json:"journal_degraded"`
 	JournalDropped  uint64            `json:"journal_dropped"`
@@ -25,6 +27,7 @@ type deviceSnapshot struct {
 
 func currentSnapshot(registry *devices.Registry) deviceSnapshot {
 	snapshot := deviceSnapshot{Devices: registry.Snapshot(), ServerTime: time.Now()}
+	snapshot.ServerNTP = registry.ServerNTP(snapshot.ServerTime)
 	snapshot.ServerRevision = registry.Journals().Revision(devices.ServerJournal)
 	snapshot.JournalDegraded, snapshot.JournalDropped = registry.JournalStatus()
 	return snapshot

@@ -33,6 +33,14 @@ main { max-width:984px; margin:0 auto; padding:24px 24px 20px }
 .summary-time { text-align:right; flex-shrink:0 }
 .summary-label { display:block; color:var(--muted); font-size:var(--text-meta); margin-bottom:1px }
 .summary-time time { display:block; font-size:var(--text-clock); font-weight:500; line-height:1.2 }
+.ntp-status { color:var(--muted); font:inherit; border:0; background:none; padding:0; cursor:pointer; white-space:nowrap }
+.ntp-status[data-state=synced] { color:var(--green) }
+.ntp-status[data-state=holdover],.ntp-status[data-state=disabled] { color:var(--yellow) }
+.ntp-status[data-state=unsynced] { color:var(--red) }
+.ntp-status:hover { text-decoration:underline }
+.ntp-status:focus-visible { outline:2px solid var(--blue); outline-offset:3px; border-radius:2px }
+#ntp-dialog .settings-row dd { overflow-wrap:anywhere; text-align:right }
+
 .device-grid,body[data-device] .monitor-layout { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
 .device { background:var(--panel); border:1px solid var(--line); border-radius:11px; min-width:0; overflow:hidden }
 .device-header { padding:14px 18px 0; display:flex; justify-content:space-between; gap:12px; align-items:center }

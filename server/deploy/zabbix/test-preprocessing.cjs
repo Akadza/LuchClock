@@ -25,6 +25,12 @@ assert.equal(template.triggers.filter(t => t.expression.includes('{$LUCHCLOCK.ES
 const cold = parse(base());
 assert.equal(cold.api_ok, 1);
 assert.equal(cold.online_count, 0);
+assert.equal(cold.ntp_state, 'unknown');
+for (const state of ['synced','holdover','unsynced','disabled','unknown','invalid']) {
+    assert.equal(parse({...base(),server_ntp:{state}}).ntp_state,state==='invalid'?'unknown':state);
+}
+assert(items.some(i=>i.key==='luchclock.ntp_state' && i.type==='DEPENDENT' && i.value_type==='CHAR'));
+assert(!template.triggers.some(t=>t.expression.includes('luchclock.ntp_state')),'NTP alerts must remain outside Zabbix until explicitly configured');
 assert.equal(cold.journal_degraded, 0);
 assert.equal(cold.devices['clock-1'].sensor_ok, -1);
 assert.equal(cold.devices['clock-1'].active_faults, -1);

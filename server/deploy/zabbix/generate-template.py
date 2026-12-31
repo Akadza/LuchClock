@@ -58,6 +58,7 @@ items = [
     dependent("luchclock.journal_degraded", "LuchClock: journal degraded", "$.journal_degraded"),
     dependent("luchclock.journal_dropped", "LuchClock: dropped journal events since process start", "$.journal_dropped"),
     dependent("luchclock.online_count", "LuchClock: controllers online", "$.online_count"),
+    dependent("luchclock.ntp_state", "LuchClock: server NTP state", "$.ntp_state", "CHAR"),
 ]
 triggers = [
     trigger("api", "LuchClock: no valid API response for 2 minutes",

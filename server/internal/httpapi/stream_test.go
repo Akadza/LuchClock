@@ -9,10 +9,15 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Akadza/LuchClock/server/internal/devices"
+	"github.com/Akadza/LuchClock/server/internal/ntp"
 )
 
 func TestDeviceStreamDeliversInitialAndUpdatedSnapshot(t *testing.T) {
-	srv := httptest.NewServer(NewHandler())
+	registry := devices.NewRegistry()
+	defer registry.Journals().Close()
+	srv := httptest.NewServer(HandlerForRegistry(registry))
 	defer srv.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -32,6 +37,7 @@ func TestDeviceStreamDeliversInitialAndUpdatedSnapshot(t *testing.T) {
 		t.Fatalf("Content-Type = %q", got)
 	}
 	type snapshot struct {
+		ServerNTP ntp.Status `json:"server_ntp"`
 		Devices []struct {
 			ID        string `json:"id"`
 			Online    bool   `json:"online"`
@@ -63,10 +69,11 @@ func TestDeviceStreamDeliversInitialAndUpdatedSnapshot(t *testing.T) {
 		return data
 	}
 	initial := next()
-	if len(initial.Devices) != 4 || initial.Devices[0].Online {
+	if len(initial.Devices) != 4 || initial.Devices[0].Online || initial.ServerNTP.State != ntp.Unknown {
 		t.Fatalf("unexpected initial snapshot: %+v", initial)
 	}
 
+	registry.SetServerNTP(ntp.Status{State:ntp.Unsynced},time.Now())
 	post, err := srv.Client().Post(srv.URL+"/api/v1/simulator/clock-1/telemetry", "application/json", strings.NewReader(`{"raw_angle":123}`))
 	if err != nil {
 		t.Fatal(err)
@@ -82,6 +89,7 @@ func TestDeviceStreamDeliversInitialAndUpdatedSnapshot(t *testing.T) {
 		}
 		d := current.Devices[0]
 		if d.Online {
+			if current.ServerNTP.State!=ntp.Unsynced {t.Fatal("SSE missing changed server NTP")}
 			if d.ID != "clock-1" || d.Telemetry == nil || d.Telemetry.RawAngle != 123 {
 				t.Fatalf("incorrect live sample: %+v", d)
 			}

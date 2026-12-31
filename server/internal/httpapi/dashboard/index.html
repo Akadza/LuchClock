@@ -23,7 +23,7 @@
         <a id="nav-clock-3" href="/devices/clock-3" aria-label="Циферблат 3">3</a>
         <a id="nav-clock-4" href="/devices/clock-4" aria-label="Циферблат 4">4</a>
       </nav>
-      <div class="summary-time"><span class="summary-label">Время сервера</span><time id="server-time">—</time></div>
+      <div class="summary-time"><span class="summary-label">Время сервера · <button id="ntp-open" type="button" class="ntp-status" data-state="unknown" aria-haspopup="dialog" aria-controls="ntp-dialog" title="Диагностика синхронизации времени">NTP: —</button></span><time id="server-time">—</time></div>
     </div>
     <div class="monitor-layout">
       <section class="device-grid" id="devices" aria-label="Контроллеры"></section>
@@ -124,6 +124,29 @@
     </template>
     <noscript>Для мониторинга необходим JavaScript.</noscript>
   </main>
+  <dialog id="ntp-dialog" class="settings-dialog limits-dialog" aria-labelledby="ntp-title">
+    <div class="settings-heading">
+      <h2 id="ntp-title">NTP · Сервер</h2>
+      <button id="ntp-close" class="settings-button" type="button" aria-label="Закрыть диагностику NTP" autofocus>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>
+      </button>
+    </div>
+    <div class="settings-content-area">
+      <section class="settings-group"><dl>
+        <div class="settings-row"><dt>Состояние</dt><dd id="ntp-state">—</dd></div>
+        <div class="settings-row"><dt>NTP включён</dt><dd id="ntp-enabled">—</dd></div>
+        <div class="settings-row"><dt>Часы синхронизированы (ядро)</dt><dd id="ntp-kernel">—</dd></div>
+        <div class="settings-row"><dt>Источник</dt><dd id="ntp-source">—</dd></div>
+        <div class="settings-row"><dt>Интервал опроса NTP</dt><dd id="ntp-poll">—</dd></div>
+        <div class="settings-row"><dt>Последняя синхронизация</dt><dd id="ntp-last">—</dd></div>
+        <div class="settings-row"><dt>Прошло с синхронизации</dt><dd id="ntp-age">—</dd></div>
+        <div class="settings-row"><dt>Смещение (последний пакет)</dt><dd id="ntp-offset">—</dd></div>
+        <div class="settings-row"><dt>Задержка (последний пакет)</dt><dd id="ntp-delay">—</dd></div>
+        <div class="settings-row"><dt>Уровень (stratum)</dt><dd id="ntp-stratum">—</dd></div>
+        <div class="settings-row"><dt>Проверено</dt><dd id="ntp-checked">—</dd></div>
+      </dl></section>
+    </div>
+  </dialog>
   <dialog id="diagnostics-dialog" class="settings-dialog" aria-labelledby="diagnostics-title">
     <div class="settings-heading">
       <div><h2 id="diagnostics-title">Диагностика</h2><p id="diagnostics-freshness" class="settings-meta"></p></div>

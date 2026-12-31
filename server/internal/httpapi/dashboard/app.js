@@ -26,6 +26,7 @@ const detail = {
 function renderRoute(id) {
   closeSettings();
   closeDiagnostics();
+  closeNTP();
   closeLimits();
   invalidateJournal();
   selectedID = id;
@@ -196,11 +197,56 @@ function draw(data, live) {
   if (live) journalStatus();
   serverTime.textContent = live ? data.server_time.slice(11,19) : '—';
   if (live) serverTime.dateTime = data.server_time; else serverTime.removeAttribute('datetime');
+  drawNTP(data?.server_ntp, live);
 }
 function setDiagnostic(id, value) {
   const element = document.getElementById(id);
   if (element.textContent !== value) element.textContent = value;
 }
+// Host NTP is not ESP time synchronization. Missing/invalid/stale data
+// must not look healthy, and cannot invalidate the rest of the snapshot.
+const ntpButton = document.getElementById('ntp-open');
+const ntpDialog = document.getElementById('ntp-dialog');
+const ntpLabels = {
+  synced:['NTP: OK','Синхронизирован'],
+  holdover:['NTP: сбой','Давно не было синхронизации'],
+  unsynced:['NTP: сбой','Нет синхронизации'],
+  disabled:['NTP: выкл.','Отключён'],
+  unknown:['NTP: —','Неизвестно']
+};
+function closeNTP() { if (ntpDialog.open) ntpDialog.close(); }
+function ntpDate(value) {
+  return typeof value === 'string' && Number.isFinite(Date.parse(value))
+    ? value.slice(0,10).split('-').reverse().join('.')+' '+value.slice(11,19) : '—';
+}
+function drawNTP(value, live) {
+  const d = live && value && Object.hasOwn(ntpLabels,value.state) ? value : null;
+  const state = d?.state ?? 'unknown';
+  ntpButton.dataset.state = state;
+  if (ntpButton.textContent !== ntpLabels[state][0]) ntpButton.textContent = ntpLabels[state][0];
+  if (!ntpDialog.open) return;
+  const boolean = v => typeof v === 'boolean' ? (v ? 'Да' : 'Нет') : '—';
+  const number = (v, suffix, digits=0) => Number.isFinite(v) ? v.toFixed(digits)+suffix : '—';
+  setDiagnostic('ntp-state',ntpLabels[state][1]);
+  setDiagnostic('ntp-enabled',boolean(d?.enabled));
+  setDiagnostic('ntp-kernel',boolean(d?.kernel_synced));
+  setDiagnostic('ntp-source',[d?.server_name, d?.server_address].filter((v,i,a)=>typeof v==='string' && v && a.indexOf(v)===i).join(' · ') || '—');
+  setDiagnostic('ntp-poll',number(d?.poll_seconds,' с'));
+  setDiagnostic('ntp-last',ntpDate(d?.last_sync_at));
+  setDiagnostic('ntp-age',number(d?.last_sync_age_seconds,' с'));
+  setDiagnostic('ntp-offset',number(d?.offset_ms,' мс',3));
+  setDiagnostic('ntp-delay',number(d?.delay_ms,' мс',3));
+  setDiagnostic('ntp-stratum',number(d?.stratum,''));
+  setDiagnostic('ntp-checked',ntpDate(d?.checked_at));
+}
+ntpButton.addEventListener('click',()=>{
+  if (ntpDialog.open) return;
+  ntpDialog.showModal();
+  drawNTP(latest?.server_ntp,connection.dataset.state==='live');
+});
+document.getElementById('ntp-close').addEventListener('click',closeNTP);
+bindDismiss(ntpDialog,closeNTP);
+
 function diagnosticSource(packet) {
   return packet.source === 'simulator' || packet.firmware_version?.startsWith('simulator/') ? 'Симулятор' : 'ESP32-S3';
 }

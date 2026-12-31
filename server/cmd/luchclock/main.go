@@ -20,6 +20,7 @@ import (
  "github.com/Akadza/LuchClock/server/internal/deviceauth"
 	"github.com/Akadza/LuchClock/server/internal/httpapi"
 	"github.com/Akadza/LuchClock/server/internal/journal"
+	"github.com/Akadza/LuchClock/server/internal/ntp"
  "github.com/Akadza/LuchClock/server/internal/ota"
 )
 
@@ -202,6 +203,14 @@ func runWithIngress(ctx context.Context, addr, path string, limit int, lan *http
   log.Printf("LuchClock: HTTPS device ingress on %s; local simulator writes disabled",deviceListener.Addr())
   go func(){done<-deviceServer.ServeTLS(deviceListener,"","")}()
  }
+ ntpCtx, cancelNTP := context.WithCancel(ctx)
+ ntpDone := make(chan struct{})
+ go func() {
+  defer close(ntpDone)
+  ntp.Run(ntpCtx, registry.SetServerNTP, registry.RecordNTPTransition)
+ }()
+ stopNTP := func() { cancelNTP(); <-ntpDone }
+ defer stopNTP()
  ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	for {
@@ -211,6 +220,7 @@ func runWithIngress(ctx context.Context, addr, path string, limit int, lan *http
 		case <-ticker.C:
 			registry.Tick()
 		case <-ctx.Done():
+			stopNTP()
 			stopRequests() // release SSE readers before draining the HTTP server
 			shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()

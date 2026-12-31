@@ -24,6 +24,7 @@ var output = {
     journal_degraded: flag(payload.journal_degraded),
     journal_dropped: payload.journal_dropped,
     online_count: 0,
+    ntp_state: category((payload.server_ntp || {}).state, ['synced', 'holdover', 'unsynced', 'disabled']),
     devices: {}
 };
 for (var i = 0; i < payload.devices.length; i++) {

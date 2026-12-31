@@ -37,7 +37,7 @@
               {
                 "type": "JAVASCRIPT",
                 "parameters": [
-                  "// Zabbix 5.4 preprocessing (ES5 / Duktape). Input: GET /api/v1/devices.\n// Consume the existing public, read-only snapshot; never derive logical time.\nfunction flag(v) {\n    return v === true ? 1 : v === false ? 0 : -1;\n}\nfunction integer(v, lo, hi) {\n    return typeof v === 'number' && isFinite(v) && Math.floor(v) === v &&\n        v >= lo && v <= hi ? v : null;\n}\nfunction category(v, allowed) {\n    return allowed.indexOf(v) >= 0 ? v : 'unknown';\n}\nfunction label(v) {\n    return typeof v === 'string' && v.length ? v : 'unknown';\n}\nvar payload = JSON.parse(value);\nif (!payload || !Array.isArray(payload.devices) || payload.devices.length !== 4 ||\n    typeof payload.journal_degraded !== 'boolean' ||\n    integer(payload.journal_dropped, 0, 9007199254740991) === null) {\n    throw 'Invalid LuchClock snapshot';\n}\nvar output = {\n    api_ok: 1,\n    journal_degraded: flag(payload.journal_degraded),\n    journal_dropped: payload.journal_dropped,\n    online_count: 0,\n    devices: {}\n};\nfor (var i = 0; i < payload.devices.length; i++) {\n    var d = payload.devices[i];\n    if (!d || typeof d.id !== 'string' || !/^clock-[1-4]$/.test(d.id) ||\n        Object.prototype.hasOwnProperty.call(output.devices, d.id) ||\n        typeof d.online !== 'boolean') {\n        throw 'Invalid or duplicate controller';\n    }\n    // Offline snapshots can retain the previous packet. Do not report it as live.\n    var status = d.online && d.diagnostics ? d.diagnostics : {};\n    var detail = status.detail || {};\n    var packet = d.online ? (d.diagnostics || d.telemetry || {}) : {};\n    var faults = Array.isArray(detail.active_faults) ? detail.active_faults.length : -1;\n    if (faults > 8) faults = -1;\n    output.online_count += d.online ? 1 : 0;\n    output.devices[d.id] = {\n        online: flag(d.online),\n        source: label(packet.source),\n        firmware: label(packet.firmware_version),\n        sensor_ok: flag(status.sensor_ok),\n        motor_active: flag(status.motor_active),\n        i2c_ok: flag(detail.i2c_ok),\n        magnet: category(detail.magnet, ['ok', 'missing', 'weak', 'strong']),\n        motion: category(detail.motion, ['idle', 'moving', 'stalled']),\n        time_sync: category(detail.time_sync, ['synced', 'holdover', 'unsynced']),\n        active_faults: faults,\n        error_seconds: integer(detail.error_seconds, -21600, 21600),\n        rssi_dbm: integer(detail.rssi_dbm, -127, 0),\n        free_internal_heap_bytes: integer(detail.free_internal_heap_bytes, 0, 4294967295),\n        free_psram_bytes: integer(detail.free_psram_bytes, 0, 4294967295)\n    };\n}\nreturn JSON.stringify(output);\n"
+                  "// Zabbix 5.4 preprocessing (ES5 / Duktape). Input: GET /api/v1/devices.\n// Consume the existing public, read-only snapshot; never derive logical time.\nfunction flag(v) {\n    return v === true ? 1 : v === false ? 0 : -1;\n}\nfunction integer(v, lo, hi) {\n    return typeof v === 'number' && isFinite(v) && Math.floor(v) === v &&\n        v >= lo && v <= hi ? v : null;\n}\nfunction category(v, allowed) {\n    return allowed.indexOf(v) >= 0 ? v : 'unknown';\n}\nfunction label(v) {\n    return typeof v === 'string' && v.length ? v : 'unknown';\n}\nvar payload = JSON.parse(value);\nif (!payload || !Array.isArray(payload.devices) || payload.devices.length !== 4 ||\n    typeof payload.journal_degraded !== 'boolean' ||\n    integer(payload.journal_dropped, 0, 9007199254740991) === null) {\n    throw 'Invalid LuchClock snapshot';\n}\nvar output = {\n    api_ok: 1,\n    journal_degraded: flag(payload.journal_degraded),\n    journal_dropped: payload.journal_dropped,\n    online_count: 0,\n    ntp_state: category((payload.server_ntp || {}).state, ['synced', 'holdover', 'unsynced', 'disabled']),\n    devices: {}\n};\nfor (var i = 0; i < payload.devices.length; i++) {\n    var d = payload.devices[i];\n    if (!d || typeof d.id !== 'string' || !/^clock-[1-4]$/.test(d.id) ||\n        Object.prototype.hasOwnProperty.call(output.devices, d.id) ||\n        typeof d.online !== 'boolean') {\n        throw 'Invalid or duplicate controller';\n    }\n    // Offline snapshots can retain the previous packet. Do not report it as live.\n    var status = d.online && d.diagnostics ? d.diagnostics : {};\n    var detail = status.detail || {};\n    var packet = d.online ? (d.diagnostics || d.telemetry || {}) : {};\n    var faults = Array.isArray(detail.active_faults) ? detail.active_faults.length : -1;\n    if (faults > 8) faults = -1;\n    output.online_count += d.online ? 1 : 0;\n    output.devices[d.id] = {\n        online: flag(d.online),\n        source: label(packet.source),\n        firmware: label(packet.firmware_version),\n        sensor_ok: flag(status.sensor_ok),\n        motor_active: flag(status.motor_active),\n        i2c_ok: flag(detail.i2c_ok),\n        magnet: category(detail.magnet, ['ok', 'missing', 'weak', 'strong']),\n        motion: category(detail.motion, ['idle', 'moving', 'stalled']),\n        time_sync: category(detail.time_sync, ['synced', 'holdover', 'unsynced']),\n        active_faults: faults,\n        error_seconds: integer(detail.error_seconds, -21600, 21600),\n        rssi_dbm: integer(detail.rssi_dbm, -127, 0),\n        free_internal_heap_bytes: integer(detail.free_internal_heap_bytes, 0, 4294967295),\n        free_psram_bytes: integer(detail.free_psram_bytes, 0, 4294967295)\n    };\n}\nreturn JSON.stringify(output);\n"
                 ]
               }
             ]
@@ -122,6 +122,27 @@
                 "type": "JSONPATH",
                 "parameters": [
                   "$.online_count"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "0f9096b8f064432ca2dbf4f0a3fadfe6",
+            "name": "LuchClock: server NTP state",
+            "key": "luchclock.ntp_state",
+            "type": "DEPENDENT",
+            "value_type": "CHAR",
+            "delay": "0",
+            "history": "7d",
+            "trends": "0",
+            "master_item": {
+              "key": "luchclock.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.ntp_state"
                 ]
               }
             ]

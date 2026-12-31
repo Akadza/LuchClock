@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Akadza/LuchClock/server/internal/journal"
+	"github.com/Akadza/LuchClock/server/internal/ntp"
 	"github.com/Akadza/LuchClock/server/internal/deviceproto"
 )
 
@@ -118,6 +119,7 @@ type Registry struct {
 	entries [4]entry
 	sessions [4]protocolSession
 	store   *journal.Store
+	serverNTP ntp.Cache
 	// Ordered, bounded retry buffer. No disk I/O under the telemetry lock.
 	pending  []journal.Record
 	flushing sync.Mutex
@@ -145,6 +147,38 @@ func NewRegistryWithEventLimit(limit int) *Registry {
 }
 
 func (r *Registry) Journals() *journal.Store { return r.store }
+
+// Server clock observations are separate from ESP telemetry and authority.
+func (r *Registry) SetServerNTP(s ntp.Status, observed time.Time) { r.serverNTP.Set(s, observed) }
+
+func (r *Registry) ServerNTP(now time.Time) ntp.Status { return r.serverNTP.Snapshot(now) }
+
+// State transitions use the existing bounded journal queue, not a new disk
+// writer. The NTP observer never blocks device communication on SQLite.
+func (r *Registry) RecordNTPTransition(state ntp.State) {
+	var message string
+	level := "warning"
+	switch state {
+	case ntp.Synced:
+		message, level = "Синхронизация NTP сервера восстановлена", "info"
+	case ntp.Holdover:
+		message = "NTP сервера: давно не было успешной синхронизации"
+	case ntp.Unsynced:
+		message = "NTP сервера: системные часы не синхронизированы"
+	case ntp.Disabled:
+		message = "NTP сервера отключён"
+	case ntp.Unknown:
+		message = "NTP сервера: состояние синхронизации неизвестно"
+	default:
+		return
+	}
+	record := ServerRecord("ntp_"+string(state), message)
+	record.Event.Level = level
+	r.mu.Lock()
+	r.enqueue(record)
+	r.mu.Unlock()
+}
+
 
 func (r *Registry) HasDevice(id string) bool {
 	for _, known := range deviceIDs {
