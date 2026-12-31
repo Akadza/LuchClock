@@ -3,8 +3,12 @@ package ota
 import (
  "bytes"
  "context"
+ "crypto/rand"
+ "crypto/rsa"
+ "crypto/x509"
  "database/sql"
  "encoding/json"
+ "encoding/pem"
  "errors"
  "fmt"
  "os"
@@ -113,6 +117,11 @@ func TestMigrateV1AndUnboundedReceiptHistory(t *testing.T){
  db,e:=sql.Open("sqlite3",path);if e!=nil{t.Fatal(e)}
  if _,e=db.Exec(schema+"PRAGMA application_id=1280267329; PRAGMA user_version=1;");e!=nil{t.Fatal(e)}
  r,e:=inspectImage(fakeImage());if e!=nil{t.Fatal(e)}
+ key,e:=rsa.GenerateKey(rand.Reader,3072);if e!=nil{t.Fatal(e)}
+ der,e:=x509.MarshalPKIXPublicKey(&key.PublicKey);if e!=nil{t.Fatal(e)}
+ pub:=pem.EncodeToMemory(&pem.Block{Type:"PUBLIC KEY",Bytes:der})
+ if e=os.WriteFile(filepath.Join(dir,"signing-public.pem"),pub,0600);e!=nil{t.Fatal(e)}
+ r.KeySHA256,e=publicKeyFingerprint(pub);if e!=nil{t.Fatal(e)}
  data,_:=json.Marshal(r)
  if _,e=db.Exec("INSERT INTO release(sha,version,payload) VALUES(?,?,?)",r.SHA256,r.Version,data);e!=nil{t.Fatal(e)}
  if e=os.WriteFile(filepath.Join(dir,r.SHA256+".bin"),fakeImage(),0400);e!=nil{t.Fatal(e)}
@@ -130,5 +139,6 @@ func TestMigrateV1AndUnboundedReceiptHistory(t *testing.T){
  o,e:=s.Poll(ctx,"clock-1",p);if e!=nil||o.Receipt==nil||o.Receipt.State!="succeeded"{t.Fatalf("old receipt: %+v %v",o,e)}
  page,e:=s.History(ctx,0,1000);if e!=nil||len(page.Jobs)!=1000||page.NextBefore==0{t.Fatal("history limit",e)}
  page,e=s.History(ctx,page.NextBefore,1000);if e!=nil||len(page.Jobs)!=1{t.Fatal("history pagination",e)}
+ if _,e=s.Schedule(ctx,"clock-2",r.SHA256);e!=nil{t.Fatal("history capacity still blocks scheduling",e)}
  if _,e=s.ImportReader(ctx,bytes.NewReader(make([]byte,MaxImage+1)),"/not-used",Test);e==nil{t.Fatal("oversized stream accepted")}
 }
