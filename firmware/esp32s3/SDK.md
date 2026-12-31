@@ -5,33 +5,51 @@ toolchain и сборка ещё не проверены. Относится т�
 
 ## 1. Выбор
 
-**ESP-IDF v5.5.7**, target `esp32s3`, официальный подписанный release tag
-(в release notes commit начинается с `90072eb`; релиз опубликован 16 декабря).
-Не брать moving branch, master, beta или случайный архив. Это patch-релиз
-зрелой серии 5.5, с исправлениями, а не утверждение отсутствия дефектов.
-Официальная поддержка серии — 30 месяцев с первого стабильного 5.5
-(июль 2025; ориентир окончания январь 2028). С июля 2026 серия в maintenance:
-только существенные исправления и безопасность. Контроль EOL и advisories
-при каждой стабильной сборке, отдельная проверка миграции на поддерживаемую
-ветку заранее (ориентир не позднее осени 2027). Не обновлять SDK автоматически
-на работающих часах. Сохранять последний проверенный build и работать с
-смешанными версиями протокола при последовательном OTA.
+**ESP-IDF v6.1.1**, target `esp32s3`: официальный подписанный bugfix
+release от 16 ноября 2026, commit начинается с `051e4c4`.
+На 31 декабря официальный releases/latest указывает на этот тег.
+Предыдущее решение v5.5.7 пересмотрено до создания первого CMake-проекта:
+у нас нет существующей IDF-прошивки, которую придётся мигрировать.
+Серия 6.1 выпущена в августе 2026 и находится в Service (12 месяцев);
+срок поддержки 30 месяцев с первого стабильного тега, ориентир февраль 2029.
+Серия 5.5 уже в Maintenance. Сам Espressif рекомендует новую стабильную
+версию для нового проекта. Не брать moving branch, master, beta либо
+автоматически обновлять SDK на действующем устройстве.
 
-| Альтернатива | Почему не сейчас |
+| Альтернатива | Решение |
 |---|---|
-| 5.4 и старше | Меньше остающийся срок поддержки; нет причины начинать новый проект на старом baseline. |
-| 6.0.x | Разумный следующий кандидат, более длительная поддержка. Переход на major означает заново проверять драйверы, toolchain, конфигурацию и поведение OTA; преимуществ для нашего небольшого контроллера пока не измерено. |
-| 6.1.x | Более свежая функциональная серия с меньшей историей эксплуатации. Новые функции не требуются. Может стать кандидатом при пересмотре. |
-| 6.2 / pre-release / master | Roadmap не является выпущенным тегом. Не брать без отдельного аудита конкретного стабильного тега. |
+| 5.5.7 | Контрольный резерв, только если воспроизведём блокирующий дефект 6.1.1. Не поддерживать две production сборки без необходимости. |
+| 6.0.x | Более старая серия; нет причины выбирать её вместо подтверждённого 6.1.1. |
+| 6.1.0 | Выбираем последующий bugfix 6.1.1, а не первый релиз серии. |
+| 6.2 / pre-release / master | Roadmap/ветка не равны опубликованному стабильному тегу. |
 
-Источники: [v5.5.7](https://github.com/espressif/esp-idf/releases/tag/v5.5.7),
-[v5.5](https://github.com/espressif/esp-idf/releases/tag/v5.5),
-[политика поддержки](https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32/versions.html),
-[roadmap](https://github.com/espressif/esp-idf/blob/master/ROADMAP.md),
-[6.0.3](https://github.com/espressif/esp-idf/releases/tag/v6.0.3),
-[6.1.1](https://github.com/espressif/esp-idf/releases/tag/v6.1.1).
-Эти версии 6.x — подтверждённые примеры серий, не утверждение о последних
-patch-релизах. Переоценивать выбор при выявлении блокирующей ошибки.
+Релиз 6.1.1 включает исправления supplicant security и HTTP server
+Content-Length; HTTPS OTA теперь отклоняет обычный HTTP, если явно не
+разрешён. Наши device exchange и OTA уже HTTPS/mTLS, веб-панель HTTP —
+это отдельный интерфейс. Не включать HTTP OTA в прошивке. Другие изменения
+из release notes (P4 XIP/cache, BLE audio) не считаем исправлениями именно S3.
+Полный changelog через отдельный интерактивный release-notes портал не
+удалось получить в текстовом виде; проверены доступные официальные release
+notes, migration guides, аппаратные errata и отдельные issues, а не все дефекты SDK.
+
+Особенности новой major-версии:
+- Новый I2C master driver и явные зависимости компонентов; не переносить
+  Arduino Wire и старые драйверы. Конечные тайм-ауты и независимая защита.
+- Встроенный компонент json удалён в 6.0: при выборе cJSON использовать
+  managed `espressif/cjson`, lockfile и ограниченные размеры пакетов.
+- Picolibc — default libc с 6.0; проверять printf/format/time и совместимость
+  библиотек. Не переносить бинарные зависимости ESP8266/Newlib.
+- Проверить конкретные API и Kconfig при первом build; не копировать
+  старый sdkconfig. В частности native rollback, signed apps, PSRAM, watchdog.
+  Не отключать проверку сертификатов, подписи или rollback ради компиляции.
+
+Источники: [v6.1.1](https://github.com/espressif/esp-idf/releases/tag/v6.1.1),
+[latest release](https://github.com/espressif/esp-idf/releases/latest),
+[v6.1](https://github.com/espressif/esp-idf/releases/tag/v6.1),
+[политика поддержки](https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32s3/versions.html),
+[миграция 6.0](https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32s3/migration-guides/release-6.x/6.0/index.html),
+[миграция 6.1](https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32s3/migration-guides/release-6.x/6.1/index.html).
+Переоценивать выбор при выявлении блокирующей ошибки.
 
 ## 2. Модуль и настройки памяти
 
@@ -67,8 +85,8 @@ v1.8; включение PSRAM ECC позволяет до +85 °C с ценой
 
 Ссылки: [WROOM-1 Datasheet v1.8](https://documentation.espressif.com/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf),
 [DevKitC-1 v1.1](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.1.html),
-[MSPI, v5.5.7](https://docs.espressif.com/projects/esp-idf/en/v5.5.7/esp32s3/api-guides/flash_psram_config.html),
-[external RAM, v5.5.7](https://docs.espressif.com/projects/esp-idf/en/v5.5.7/esp32s3/api-guides/external-ram.html).
+[MSPI, v6.1.1](https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32s3/api-guides/flash_psram_config.html),
+[external RAM, v6.1.1](https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32s3/api-guides/external-ram.html).
 
 ## 3. Риски, errata и входные критерии
 
@@ -85,25 +103,25 @@ v1.8; включение PSRAM ECC позволяет до +85 °C с ценой
 | ADC-183, LCD-239, TOUCH-100 | Не используем LCD/touch/ADC2 DMA; при расширении аппаратуры пересмотреть. |
 | MSPI 120 MHz | Документация предупреждает о температурной нестабильности высокочастотных режимов. Для башни особенно нежелательно; длительный прогон при диапазоне температуры эксплуатации. |
 | PSRAM/cache-off и DMA | При обычных flash erase/write внешняя RAM недоступна с выключенным cache. Критичные данные, stack, DMA descriptors в internal RAM; не предполагать стабильной latency внешней памяти; OTA только при безопасном остановленном приводе. |
-| I2C | Новый master driver, 100 kHz baseline, конечный timeout, единственный owner. Issue [#19173](https://github.com/espressif/esp-idf/issues/19173) открыт: на S3 при USB/DMA camera нагрузке вызов мог не вернуться до WDT; Espressif разъясняет software timeout. Не доказано для AS5600/5.5.7. Отдельная задача управления должна контролировать возраст последнего валидного sample, а аппаратный fail-safe — отключение при недоступном CPU. Не отключать watchdog. Проверить отрыв/восстановление I2C, SDA stuck, NVS writes. Async master экспериментальный; не нужен. |
+| I2C | Новый master driver, 100 kHz baseline, конечный timeout, единственный owner. Issue [#19173](https://github.com/espressif/esp-idf/issues/19173) открыт: на S3 при USB/DMA camera нагрузке вызов мог не вернуться до WDT; Espressif разъясняет software timeout. Не доказано для AS5600/6.1.1. Отдельная задача управления должна контролировать возраст последнего валидного sample, а аппаратный fail-safe — отключение при недоступном CPU. Не отключать watchdog. Проверить отрыв/восстановление I2C, SDA stuck, NVS writes. Async master экспериментальный; не нужен. |
 | USB Serial/JTAG | При полном буфере без терминала логирование может задержаться до 50 ms; native USB исчезает при deep sleep или переназначении GPIO. USB-лог не в control path, UART fallback. |
-| Wi-Fi / BIP | В 5.5.7 исправлен порядок IPN защищённых broadcast management frames; старые ESP AP/STA могут быть несовместимы после 256 кадров на IGTK. Все 4 платы с новой версией; тест на реальном роутере/AP с его PMF, переподключение при reboot, не отключать PMF ради теста. |
+| Wi-Fi / BIP | В старой серии 5.5.7 исправлен порядок IPN защищённых broadcast management frames; старые ESP AP/STA могут быть несовместимы после 256 кадров на IGTK. Все 4 платы с новой версией; тест на реальном роутере/AP с его PMF, переподключение при reboot, не отключать PMF ради теста. |
 | TCP/TLS | Блокирующий esp_http_client в сетевой задаче, один persistent handle для обычного exchange, читать ответ полностью, закрывать/переустанавливать при ошибке; отдельный handle OTA. Проверить CA PEM, IP SAN, UTC/notBefore и 9999 expiry, timeouts, повтор hello/event ACK, отсутствие heap leak на тысячах reconnect. |
-| OTA | Известный исторический [#13065](https://github.com/espressif/esp-idf/issues/13065) partial download; закрыт, не считаем дефектом 5.5.7. Начать с обычного streaming GET, SHA-256, native signature validation и rollback; Range/resume отключены на ESP до испытаний, сервер продолжает поддерживать Range. |
+| OTA | Известный исторический [#13065](https://github.com/espressif/esp-idf/issues/13065) partial download; закрыт, не считаем воспроизведённым дефектом 6.1.1. Начать с обычного streaming GET, SHA-256, native signature validation и rollback; Range/resume отключены на ESP до испытаний, сервер продолжает поддерживать Range. |
 
 Источники: [ESP32-S3 SoC Errata v1.3](https://documentation.espressif.com/esp-chip-errata/en/latest/esp32s3/esp-chip-errata-en-master-esp32s3.pdf),
 [совместимость ревизий](https://github.com/espressif/esp-idf/blob/master/COMPATIBILITY.md),
-[USB Serial/JTAG 5.5.7](https://docs.espressif.com/projects/esp-idf/en/v5.5.7/esp32s3/api-guides/usb-serial-jtag-console.html),
-[I2C 5.5](https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32s3/api-reference/peripherals/i2c.html),
-[HTTP client 5.5.7](https://docs.espressif.com/projects/esp-idf/en/v5.5.7/esp32s3/api-reference/protocols/esp_http_client.html),
-[HTTPS OTA 5.5](https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32s3/api-reference/system/esp_https_ota.html),
-[OTA state/rollback](https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32s3/api-reference/system/ota.html).
+[USB Serial/JTAG 6.1.1](https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32s3/api-guides/usb-serial-jtag-console.html),
+[I2C 6.1.1](https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32s3/api-reference/peripherals/i2c.html),
+[HTTP client 6.1.1](https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32s3/api-reference/protocols/esp_http_client.html),
+[HTTPS OTA 6.1.1](https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32s3/api-reference/system/esp_https_ota.html),
+[OTA state/rollback](https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32s3/api-reference/system/ota.html).
 
 ## 4. Воспроизводимость
 
 Не устанавливать SDK на towerclock: он нужен на PC/CI для сборки.
-На рабочем ПК установить через официальный EIM `eim install -i v5.5.7`
-или `git clone -b v5.5.7 --recursive https://github.com/espressif/esp-idf.git esp-idf-v5.5.7`,
+На рабочем ПК установить через официальный EIM `eim install -i v6.1.1`
+или `git clone -b v6.1.1 --recursive https://github.com/espressif/esp-idf.git esp-idf-v6.1.1`,
 затем штатный installer ESP-IDF для OS/target. При первом build зафиксировать
 полный SHA `git rev-parse HEAD`, submodules, `idf.py --version`, версии toolchain
 из установленного IDF, Python requirements, sdkconfig.defaults, partition CSV,

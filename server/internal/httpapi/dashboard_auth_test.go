@@ -113,7 +113,12 @@ const adminSmoke = `
     get('limits-save').click();
     await wait(()=>!get('limits-dialog').open);
     if(get('auth-button').textContent!=='Выйти')throw new Error('no signed-in state');
-    if(get('ota-link').hidden||get('ota-link').previousElementSibling!==get('auth-button'))throw new Error('OTA not rightmost for admin');
+    if(get('ota-link').hidden||get('ota-link').previousElementSibling!==get('limits-open')||get('auth-button').previousElementSibling!==get('ota-link'))throw new Error('admin actions order');
+    const actions=['limits-open','ota-link','auth-button'].map(id=>get(id).getBoundingClientRect());
+    for(const action of actions) {
+      if(Math.abs(action.y-actions[0].y)>0.1||Math.abs(action.height-actions[0].height)>0.1)throw new Error('misaligned admin actions');
+    }
+    if(getComputedStyle(get('auth-button')).backgroundColor===getComputedStyle(get('ota-link')).backgroundColor)throw new Error('logout not differentiated');
     if(!(await fetch('/api/v1/ota')).ok)throw new Error('admin OTA API unavailable');
     if(!(await fetch('/ota')).ok)throw new Error('admin OTA page unavailable');
     if(get('auth-password').value!=='')throw new Error('password retained after sign-in');

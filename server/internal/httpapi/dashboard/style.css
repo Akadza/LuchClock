@@ -10,6 +10,9 @@
   --text-clock:25px; --text-clock-small:22px; --text-reading:clamp(32px,4vw,43px);
   --dial-size:160px;
   --dashboard-zoom:1;
+  --header-action-size:36px;
+  --overview-clock-size:var(--text-clock); --overview-label-size:var(--text-meta);
+  --overview-label-lines:1;
 }
 * { box-sizing:border-box }
 button,input { font:inherit; color:inherit; font-variant-numeric:inherit }
@@ -28,11 +31,11 @@ p,h1,h2 { margin:0 }
 .connection[data-state=lost],.device[data-state=offline] .device-status { color:var(--red) }
 .connection[data-state=waiting],.device[data-state=unknown] .device-status { color:var(--yellow) }
 main { max-width:984px; margin:0 auto; padding:24px 24px 20px }
-.overview { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:18px }
+.overview { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:18px; flex:none; min-height:calc(var(--overview-clock-size) * 1.2 + var(--overview-label-size) * var(--overview-label-lines) * 1.5 + 1px) }
 .overview h1 { font-size:var(--text-title); font-weight:550; line-height:1.2; letter-spacing:-.5px }
 .summary-time { text-align:right; flex-shrink:0 }
-.summary-label { display:block; color:var(--muted); font-size:var(--text-meta); margin-bottom:1px }
-.summary-time time { display:block; font-size:var(--text-clock); font-weight:500; line-height:1.2 }
+.summary-label { display:block; color:var(--muted); font-size:var(--overview-label-size); margin-bottom:1px }
+.summary-time time { display:block; font-size:var(--overview-clock-size); font-weight:500; line-height:1.2 }
 .ntp-status { color:var(--muted); font:inherit; border:0; background:none; padding:0; cursor:pointer; white-space:nowrap }
 .ntp-status::before { content:'· '; color:var(--muted); }
 @media (max-width:699px) {
@@ -76,7 +79,7 @@ main { max-width:984px; margin:0 auto; padding:24px 24px 20px }
   .device-grid,body[data-device] .monitor-layout { grid-template-columns:1fr; gap:12px }
   .instrument { grid-template-columns:minmax(112px,160px) minmax(0,1fr) }
   .overview h1 { font-size:var(--text-title-mobile) }
-  .summary-time time { font-size:var(--text-clock-small) }
+  :root { --overview-clock-size:var(--text-clock-small); --overview-label-lines:2; --header-action-size:44px }
 }
 @media (max-width:380px) {
   .topbar-inner { padding:0 12px }
@@ -87,7 +90,7 @@ main { max-width:984px; margin:0 auto; padding:24px 24px 20px }
   .instrument { grid-template-columns:120px minmax(0,1fr); gap:16px; padding:12px 14px }
   .device-header { padding:12px 14px 0 }
   .overview h1 { font-size:var(--text-title-small) }
-  .summary-time time { font-size:var(--text-subtitle) }
+  :root { --overview-clock-size:var(--text-subtitle) }
 }
 
 /* Overview links and device-specific view share the same instrument panel. */
@@ -181,10 +184,8 @@ body[data-device] .device-grid { display:contents }
   .device-status { font-size:var(--text-meta) }
 }
 @media (max-width:360px) {
-  .overview { min-height:44px }
   .overview h1 { font-size:var(--text-title-tight) }
-  .summary-label { font-size:var(--text-small) }
-  .summary-time time { font-size:var(--text-title-tight) }
+  :root { --overview-label-size:var(--text-small); --overview-clock-size:var(--text-title-tight) }
   .device-nav .all-devices span { display:none }
   .device-header { gap:6px; padding-inline:10px }
   .device-title { font-size:var(--text-row) }
@@ -294,6 +295,11 @@ body:not([data-device]) .journal-panel { margin-top:12px }
 .auth-field input:focus-visible { outline:2px solid var(--blue); outline-offset:2px }
 .auth-dialog #auth-feedback { min-height:1.5em }
 #auth-button,#ota-link { flex:none }
+/* Shared header controls: identical targets and alignment on every route. */
+.topbar-actions .action-button,.topbar-actions .admin-settings { height:var(--header-action-size); min-height:var(--header-action-size); border-radius:8px }
+.topbar-actions .admin-settings { width:var(--header-action-size) }
+#auth-button[data-signed-in=true] { background:#2b2528; border-color:#4d4145 }
+#auth-button[data-signed-in=true]:enabled:hover { background:#342b2e; border-color:var(--blue) }
 @media (max-width:699px) {
   .topbar-actions { gap:8px }
   .auth-field input { font-size:16px; min-height:44px }

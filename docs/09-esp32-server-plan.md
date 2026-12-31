@@ -8,8 +8,9 @@
 systemd, HTTP LAN admin, отдельный контроллерный HTTPS :8443, OTA, Zabbix и NTP.
 Действующие контракты в server/{PROTOCOL,DEVICE-ACCESS,SETTINGS,OTA,NTP,ZABBIX}.md;
 ранние предложения Svelte и локального simulator-only ingress ниже исторические.
-Новая firmware: [ESP-IDF v5.5.7 и риски](../firmware/esp32s3/SDK.md),
-[архитектурный контракт и план моделирования](../firmware/esp32s3/ARCHITECTURE.md).
+Новая firmware: [ESP-IDF v6.1.1 и риски](../firmware/esp32s3/SDK.md),
+[архитектурный контракт и план моделирования](../firmware/esp32s3/ARCHITECTURE.md),
+[аудит и перенос первоначальной логики](../firmware/esp32s3/LEGACY-AUDIT.md).
 Пилот одной ESP в standalone, group включается отдельно: фиксированный 3/4
 quorum, автоматическая приостановка при отсутствии кворума, не зависеть от Debian.
 USB первичная загрузка/диагностика, OTA дальнейшие подписанные сборки.

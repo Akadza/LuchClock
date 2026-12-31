@@ -38,6 +38,7 @@ function measure() {
     // Longest NTP label must not shift the dashboard between routes.
     doc.getElementById('ntp-open').textContent = 'NTP: выкл.';
     const before = cards();
+    const headingBefore = rect(doc.querySelector("#dashboard-view .overview h1"));
     const buttons = Array.from(doc.querySelectorAll('.device-settings:not([hidden])'));
     const button = buttons[0];
     const gear = button ? rect(button) : null;
@@ -128,13 +129,14 @@ function measure() {
         }
       }
       otaLayout = {height:root.scrollHeight,overflow:root.scrollWidth-root.clientWidth,
+        heading:rect(ota.querySelector(".overview h1")), firstPanel:rect(ota.querySelector(".detail-panel")),
         panels:lists.map(list=>({rect:rect(list),height:list.clientHeight,scroll:list.scrollHeight})),
         background:doc.defaultView.getComputedStyle(root).backgroundImage};
       ota.hidden = true;
       dash.hidden = false;
       delete doc.body.dataset.page;
     }
-    return {before,after:cards(),overflow:root.scrollWidth-root.clientWidth,otaLayout,
+    return {before,headingBefore,after:cards(),overflow:root.scrollWidth-root.clientWidth,otaLayout,
       closeButton, closeIcon, diagnosticsRect, ntpRect, journalBefore, journalAfter, listHeight, listScroll, limitsHeight, numberField, photo,
       limitsHidden:doc.getElementById('limits-open').hidden,
       height:root.scrollHeight, dial:rect(doc.querySelector('.dial')),
@@ -222,6 +224,8 @@ try {
     assert.equal(home.otaLayout.overflow,0,'OTA horizontal overflow '+w+'x'+h);
     assert.ok(home.otaLayout.background.includes('background.jpg'),'OTA lost shared background');
     if(w>=700) {
+      assert.deepEqual(home.otaLayout.heading.slice(0,2),home.headingBefore.slice(0,2),'OTA heading aligned '+w+'x'+h);
+      assert.deepEqual(home.otaLayout.firstPanel.slice(0,2),home.before[0].slice(0,2),'OTA panel aligned '+w+'x'+h);
       assert.ok(home.otaLayout.height<=h+1,'OTA page overflow '+w+'x'+h+' '+JSON.stringify(home.otaLayout));
       for(const panel of home.otaLayout.panels) {
         assert.ok(panel.height>0&&panel.scroll>panel.height,'OTA list scrolls internally '+w+'x'+h);

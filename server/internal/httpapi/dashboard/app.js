@@ -786,6 +786,7 @@ function installAdminUI() {
   function showState(value) {
     session = value?.authenticated === true && typeof value.username === 'string' ? value.username : null;
     button.textContent = session ? 'Выйти' : 'Войти';
+    button.dataset.signedIn = String(!!session);
     button.title = session ? 'Администратор: ' + session : 'Вход администратора';
     button.hidden = false;
     accessConfirmed = !!session;
