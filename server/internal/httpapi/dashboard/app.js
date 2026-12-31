@@ -8,7 +8,9 @@ const otaView = document.getElementById('ota-view');
 const otaLink = document.getElementById('ota-link');
 function animateRoute(view) {
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-  view.animate?.([{opacity:0.65,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],{duration:150,easing:'ease-out'});
+  // Animate opacity only: moving a full-height main by even 3px can
+  // create a document scrollbar during the transition.
+  view.animate?.([{opacity:0.65},{opacity:1}],{duration:150,easing:'ease-out'});
 }
 function stopOTA() {
   otaEpoch++;

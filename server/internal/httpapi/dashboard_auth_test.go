@@ -123,7 +123,7 @@ const adminSmoke = `
       await wait(()=>location.pathname==='/ota'&&!get('ota-view').hidden&&get('ota-jobs').children.length>0);
       if(document.body!==originalBody||source!==originalStream)throw new Error('OTA reloaded shell/SSE');
       if(!get('dashboard-view').hidden||!get('limits-open').hidden)throw new Error('dashboard controls on OTA');
-      if(document.documentElement.scrollHeight>innerHeight+1)throw new Error('OTA overflow');
+      if(document.documentElement.scrollHeight>innerHeight+1)throw new Error('OTA overflow '+document.documentElement.scrollHeight+'/'+innerHeight+' main='+get('ota-view').getBoundingClientRect().bottom+' body='+document.body.getBoundingClientRect().bottom);
     };
     const enterHome=async()=>{
       await wait(()=>location.pathname==='/'&&get('ota-view').hidden&&!get('dashboard-view').hidden);
