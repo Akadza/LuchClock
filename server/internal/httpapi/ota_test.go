@@ -87,6 +87,11 @@ func TestOTARouteAuthenticationAndRange(t *testing.T){
    if w=view(dashboard,method,route,session);w.Code!=200{t.Fatalf("admin route denied: %s %s => %d",method,route,w.Code)}
   }
  }
+ // Direct visit and in-app navigation share one branded dashboard shell.
+ page:=view(dashboard,"GET","/ota",session)
+ home:=view(dashboard,"GET","/",session)
+ if page.Body.String()!=home.Body.String() || !strings.Contains(page.Body.String(),`id="ota-view"`) || !strings.Contains(page.Body.String(),`data-auth="admin"`){t.Fatal("OTA did not reuse dashboard shell")}
+ if strings.Contains(home.Body.String(),job.ID){t.Fatal("private job leaked through public shell")}
  if w=view(dashboard,"GET","/api/v1/ota",session);!strings.Contains(w.Body.String(),job.ID){t.Fatal("admin status unavailable")}
  if w=view(dashboard,"GET","/api/v1/devices","");w.Code!=200{t.Fatal("public telemetry denied")}
  if w=view(dashboard,"GET",path,session);w.Code==200{t.Fatal("firmware leaked to dashboard")}

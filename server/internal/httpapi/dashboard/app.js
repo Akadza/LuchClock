@@ -2,6 +2,71 @@
 const ids = ['clock-1', 'clock-2', 'clock-3', 'clock-4'];
 const cards = new Map();
 let selectedID = ids.includes(document.body?.dataset.device) ? document.body.dataset.device : null;
+let otaActive = false, otaEpoch = 0, stopOTAPoll = null;
+const dashboardView = document.getElementById('dashboard-view');
+const otaView = document.getElementById('ota-view');
+const otaLink = document.getElementById('ota-link');
+function animateRoute(view) {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  view.animate?.([{opacity:0.65,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],{duration:150,easing:'ease-out'});
+}
+function stopOTA() {
+  otaEpoch++;
+  stopOTAPoll?.();
+  stopOTAPoll = null;
+  document.getElementById('ota-jobs').replaceChildren();
+  document.getElementById('ota-releases').replaceChildren();
+  document.getElementById('ota-status').textContent = 'Загрузка…';
+}
+function leaveOTA() {
+  const wasActive = otaActive;
+  if (wasActive) stopOTA();
+  otaActive = false;
+  delete document.body.dataset.page;
+  otaView.hidden = true;
+  dashboardView.hidden = false;
+  otaLink.textContent = 'OTA';
+  otaLink.setAttribute('href','/ota');
+  return wasActive;
+}
+function returnFromOTA() {
+  if (!otaActive) return;
+  window.history.replaceState(null,'','/');
+  renderRoute(null);
+}
+async function enterOTA() {
+  if (authMode !== 'admin') return;
+  closeSettings(); closeDiagnostics(); closeNTP(); closeLimits(); invalidateJournal();
+  stopOTA();
+  otaActive = true;
+  selectedID = null;
+  delete document.body.dataset.device;
+  document.body.dataset.page = 'ota';
+  dashboardView.hidden = true;
+  otaView.hidden = false;
+  otaLink.textContent = '← Часы';
+  otaLink.setAttribute('href','/');
+  document.title = 'LuchClock — Обновление контроллеров';
+  syncLimitsButton();
+  animateRoute(otaView);
+  const epoch = otaEpoch;
+  try {
+    // The module itself and all metadata are protected server-side.
+    const {startOTA} = await import('/assets/ota.js');
+    if (!otaActive || epoch !== otaEpoch) return;
+    stopOTAPoll = startOTA(() => {
+      if (otaActive && epoch === otaEpoch) {
+        adminAuth?.expired();
+        returnFromOTA();
+      }
+    });
+  } catch {
+    if (otaActive && epoch === otaEpoch) {
+      document.getElementById('ota-status').textContent = 'Данные OTA недоступны';
+      adminAuth?.verifyAccess();
+    }
+  }
+}
 const template = document.getElementById('device-template');
 const container = document.getElementById('devices');
 const connection = document.getElementById('connection');
@@ -24,6 +89,7 @@ const detail = {
   journalEpoch: 0
 };
 function renderRoute(id) {
+  const fromOTA = leaveOTA();
   closeSettings();
   closeDiagnostics();
   closeNTP();
@@ -66,9 +132,11 @@ function renderRoute(id) {
   }
   container.replaceChildren(...nodes);
   draw(latest, connection.dataset.state === 'live' && latest !== null);
+  if (fromOTA) animateRoute(dashboardView);
 }
 function routeID(path) {
   if (path === '/') return null;
+  if (path === '/ota') return 'ota';
   const id = path.startsWith('/devices/') ? path.slice(9) : '';
   return ids.includes(id) ? id : undefined;
 }
@@ -80,13 +148,26 @@ document.addEventListener('click', event => {
   const id = routeID(href ?? '');
   if (id === undefined) return;
   event.preventDefault();
-  if (id === selectedID) return;
+  if (id === 'ota') {
+    if (otaActive || !adminAuth?.canManage) return;
+    window.history.pushState(null, '', href);
+    enterOTA();
+    return;
+  }
+  if (!otaActive && id === selectedID) return;
   window.history.pushState(null, '', href);
   renderRoute(id);
 });
 window.addEventListener('popstate', () => {
   const id = routeID(window.location.pathname);
-  if (id !== undefined && id !== selectedID) renderRoute(id);
+  if (id === 'ota') {
+    if (!adminAuth?.canManage) {
+      window.history.replaceState(null,'','/');
+      renderRoute(null);
+    } else if (!otaActive) enterOTA();
+    return;
+  }
+  if (id !== undefined && (otaActive || id !== selectedID)) renderRoute(id);
 });
 const diagnosticLabels = {
   mode: {idle:'Ожидание',tracking:'Слежение',correcting:'Коррекция',maintenance:'Обслуживание',fault:'Ошибка',unknown:'Неизвестно'},
@@ -164,6 +245,7 @@ function controllerPosition(seconds) {
   return {text:pad(hour||12)+':'+pad(minute),hour:seconds/120,minute:(seconds%3600)/10};
 }
 function draw(data, live) {
+  if (otaActive) return; // Keep the live SSE snapshot; redraw on return.
   const states = new Map((data?.devices ?? []).map(d => [d.id,d]));
   for (const [id, view] of cards) {
     const d = states.get(id);
@@ -608,7 +690,7 @@ let adminAuth = null;
 function syncLimitsButton() {
   // Public LAN and readonly dashboards do not expose the settings action.
   // The local standalone development dashboard still has its editor.
-  document.getElementById('limits-open').hidden = !!selectedID ||
+  document.getElementById('limits-open').hidden = otaActive || !!selectedID ||
     authMode === 'readonly' || (authMode === 'admin' && !adminAuth?.canManage);
 }
 document.getElementById('limits-open').addEventListener('click', () => {
@@ -691,7 +773,6 @@ function installAdminUI() {
     return;
   }
   const button = document.getElementById('auth-button');
-  const otaLink = document.getElementById('ota-link');
   const dialog = document.getElementById('auth-dialog');
   const close = document.getElementById('auth-close');
   const form = document.getElementById('auth-form');
@@ -707,6 +788,7 @@ function installAdminUI() {
     button.hidden = false;
     accessConfirmed = !!session;
     otaLink.hidden = !accessConfirmed;
+    if (!accessConfirmed) returnFromOTA();
     syncLimitsButton();
   }
   async function check() {
@@ -718,7 +800,7 @@ function installAdminUI() {
       if (current === revision) showState(value);
       return session;
     } catch (error) {
-      if (current === revision) { accessConfirmed=false; otaLink.hidden=true; syncLimitsButton(); }
+      if (current === revision) { accessConfirmed=false; otaLink.hidden=true; returnFromOTA(); syncLimitsButton(); }
       throw error;
     }
   }
@@ -752,9 +834,9 @@ function installAdminUI() {
     return fetch('/api/v1/auth/'+action, {method:'POST', cache:'no-store', signal:AbortSignal.timeout(5000),
       headers:{'Content-Type':'application/json','X-LuchClock':'dashboard'},body:JSON.stringify(body)});
   }
-  adminAuth = {needsLogin:false, get canManage(){return accessConfirmed;}, showLogin, expired() { revision++; showState(null); this.needsLogin=true; },
+  adminAuth = {needsLogin:false, get canManage(){return accessConfirmed;}, showLogin, verifyAccess() { check().catch(()=>{}); }, expired() { revision++; showState(null); this.needsLogin=true; },
     async requestLimits() {
-      if (busy || dialog.open || limits.dialog.open || selectedID) return;
+      if (busy || dialog.open || limits.dialog.open || otaActive || selectedID) return;
       button.disabled = true;
       try { if (await check()) openLimits(); else showLogin(true); }
       catch { showLogin(true); }
@@ -842,9 +924,10 @@ function connect() {
   current.onerror = () => { if (source === current) markLost(); };
   armWatchdog();
 }
-window.addEventListener('pagehide', () => { clearTimeout(watchdog); source?.close(); source = null; closeSettings(); closeDiagnostics(); invalidateJournal(); });
-window.addEventListener('pageshow', event => { if (event.persisted && !source) { markLost(); connect(); } });
+window.addEventListener('pagehide', () => { if (otaActive) stopOTA(); clearTimeout(watchdog); source?.close(); source = null; closeSettings(); closeDiagnostics(); invalidateJournal(); });
+window.addEventListener('pageshow', event => { if (event.persisted && !source) { markLost(); connect(); if (otaActive) enterOTA(); } });
 renderRoute(selectedID);
 installAdminUI();
+if (window.location.pathname === '/ota') enterOTA();
 connect();
 

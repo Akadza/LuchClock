@@ -117,10 +117,31 @@ const adminSmoke = `
     if(!(await fetch('/api/v1/ota')).ok)throw new Error('admin OTA API unavailable');
     if(!(await fetch('/ota')).ok)throw new Error('admin OTA page unavailable');
     if(get('auth-password').value!=='')throw new Error('password retained after sign-in');
-    get('auth-button').click();
+    const originalStream=source;
+    const originalBody=document.body;
+    const enterOTA=async()=>{
+      await wait(()=>location.pathname==='/ota'&&!get('ota-view').hidden&&get('ota-jobs').children.length>0);
+      if(document.body!==originalBody||source!==originalStream)throw new Error('OTA reloaded shell/SSE');
+      if(!get('dashboard-view').hidden||!get('limits-open').hidden)throw new Error('dashboard controls on OTA');
+      if(document.documentElement.scrollHeight>innerHeight+1)throw new Error('OTA overflow');
+    };
+    const enterHome=async()=>{
+      await wait(()=>location.pathname==='/'&&get('ota-view').hidden&&!get('dashboard-view').hidden);
+      if(document.body!==originalBody||source!==originalStream)throw new Error('home reloaded shell/SSE');
+      if(get('ota-jobs').children.length||get('ota-releases').children.length)throw new Error('private data retained');
+    };
+    get('ota-link').click(); await enterOTA();
+    get('ota-link').click(); await enterHome();
+    history.back(); await enterOTA();
+    history.forward(); await enterHome();
+    get('ota-link').click(); await enterOTA();
+    // Revocation through the ordinary logout action clears the active OTA.
+    get('auth-button').click(); await enterHome();
     await wait(()=>get('auth-button').textContent==='Войти');
     if(!get('ota-link').hidden)throw new Error('OTA still visible after logout');
     if(!get('limits-open').hidden)throw new Error('limits still visible after logout');
+    history.back(); await enterHome();
+    history.forward(); await enterHome();
     if((await fetch('/api/v1/ota')).status!==401)throw new Error('OTA still accessible after logout');
     const res=await fetch('/api/v1/auth/session');
     if((await res.json()).authenticated)throw new Error('logout failed');

@@ -13,7 +13,7 @@
     <div class="brand"><!-- brand-logo --><span class="brand-divider"></span><span class="brand-subtitle">LuchClock</span></div>
     <div class="topbar-actions"><div class="connection" id="connection" data-state="waiting" role="status"><span class="dot" aria-hidden="true"></span><span id="connection-text">Подключение…</span></div><button type="button" id="limits-open" class="settings-button admin-settings" aria-label="Лимиты журналов" title="Лимиты журналов" aria-haspopup="dialog" aria-controls="limits-dialog" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4l.6 2.6 1.8 1.1 2.6-.8 2 3.5-2 1.8v2l2 1.8-2 3.5-2.6-.8-1.8 1.1L14 21h-4l-.6-2.6-1.8-1.1-2.6.8-2-3.5 2-1.8v-2L3 9.4l2-3.5 2.6.8 1.8-1.1L10 3Z"/><circle cx="12" cy="12" r="3"/></svg></button><button id="auth-button" class="action-button" type="button" aria-haspopup="dialog" aria-controls="auth-dialog" hidden>Войти</button><a id="ota-link" class="action-button" href="/ota" hidden>OTA</a></div>
   </div></header>
-  <main>
+  <main id="dashboard-view">
     <div class="overview">
       <h1 id="page-title">Башенные часы</h1>
       <nav id="device-nav" class="device-nav" aria-label="Выбор циферблата" hidden>
@@ -123,6 +123,12 @@
       </article>
     </template>
     <noscript>Для мониторинга необходим JavaScript.</noscript>
+  </main>
+  <main id="ota-view" class="ota-page" hidden>
+    <div class="overview"><h1>Обновление контроллеров</h1><span id="ota-status" class="detail-muted" role="status">Загрузка…</span></div>
+    <section class="detail-panel"><header class="detail-header"><h2>Задания</h2></header><div class="ota-list" id="ota-jobs" tabindex="0"></div></section>
+    <section class="detail-panel"><header class="detail-header"><h2>Подписанные прошивки</h2></header><div class="ota-list" id="ota-releases" tabindex="0"></div></section>
+    <p class="detail-muted">Публикация и запуск обновлений доступны только через SSH. Контроллеры обновляются по одному.</p>
   </main>
   <dialog id="ntp-dialog" class="settings-dialog limits-dialog" aria-labelledby="ntp-title">
     <div class="settings-heading">

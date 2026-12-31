@@ -65,7 +65,7 @@ func adminDashboard(h http.Handler, manager *adminauth.Manager, updates ...*ota.
  if len(updates)>0 { store=updates[0] }
  routes:=http.NewServeMux()
  routes.Handle("/",h)
- registerOTAStatus(routes,store,func(next http.HandlerFunc) http.HandlerFunc {
+ registerOTAStatus(routes,store,h,func(next http.HandlerFunc) http.HandlerFunc {
   return requireAdministrator(manager,next,false)
  })
  protected:=requireAdministrator(manager,routes,true)
