@@ -58,6 +58,11 @@ public:
     bool hour(unsigned h);
     bool apply(const Settings& next);
     // A worker commits a copy while starts are inhibited. Exactly one completion.
+    bool remoteEditable() const {
+        return editable() && mode_==Mode::Off && fault_==Fault::None && !pause();
+    }
+    std::uint32_t settingsRevision() const { return settingsRevision_; }
+    bool stageRemote(const Settings& next, Record& out);
     bool prepareSave(Record& out, bool calibrate);
     void finishSave(bool ok);
 
@@ -85,6 +90,7 @@ public:
     bool healthy() const { return sensor_.healthy(now_); }
     const Journal& journal() const { return events_; }
 private:
+    void activate(const Settings& s);
     void start();
     void halt();
     void disarm();
@@ -101,6 +107,7 @@ private:
     Mode mode_ = Mode::Off;
     Fault fault_ = Fault::None;
     Ms now_ = 0, started_ = 0, progress_ = 0, waitUntil_ = 0, pauseUntil_ = 0, nextAuto_ = 0;
+    std::uint32_t settingsRevision_ = 1;
     Ms lead_ = 0, manualLimit_ = 0;
     Reference reference_{};
     bool synced_ = false, running_ = false, saving_ = false, savingCalibration_ = false;

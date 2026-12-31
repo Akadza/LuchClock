@@ -23,6 +23,7 @@ type protocolSession struct {
 	id, bootID, firmware, source string
 	sequence, uptime, eventAck uint64
 	commands []CommandStatus
+	settings settingsState
 }
 
 func (r *Registry) deviceIndex(id string) int {
@@ -72,6 +73,7 @@ func (r *Registry) hello(id string, hello deviceproto.Hello, source string) (dev
 	for i:=range s.commands {
   if s.commands[i].pending(){s.commands[i].State="canceled"}
  }
+	s.settings.reset()
  s.id,s.bootID,s.firmware,s.source=sessionID,hello.BootID,hello.Firmware,source
  s.sequence,s.uptime,s.eventAck=0,0,ack
  // Retain the local simulator's original automatic diagnostic ping for compatibility.

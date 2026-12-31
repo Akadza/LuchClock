@@ -243,15 +243,20 @@ void transport() {
     CHECK(v.finish(c).state==State::Suspended);
     Consensus reboot(4,{55});
     CHECK(reboot.bind(peer(0)));
+    CHECK(reboot.begin(c).round==0);
+    CHECK(reboot.bind(peer(1)));
     CHECK(reboot.begin(c).round==r.request.round);
     CHECK(!reboot.observe(peer(0),r,c.now()));
-    CHECK(Consensus(4,{}).begin(c).round==0);
-    CHECK(Consensus(5,{1}).begin(c).round==0);
+    Consensus emptyEpoch(4,{}), invalidId(5,{1});
+    for (auto* broken:{&emptyEpoch,&invalidId}) {
+        CHECK(broken->bind(peer(0)) && broken->bind(peer(1)));
+        CHECK(broken->begin(c).round==0);
+    }
     CHECK(c.apply({}));
     CHECK(!capture(c).eligible && !v.begin(c).round && v.finish(c).state==State::Standalone);
     CHECK(c.apply(configured().settings));
     x.request=v.begin(c);
-    CHECK(!v.observe(peer(0),x,c.now())); // requires new authenticated session
+    CHECK(!x.request.round && !v.observe(peer(0),x,c.now())); // must rebind
 }
 
 void limits() {
@@ -283,6 +288,10 @@ void limits() {
     auto& c=n.c[3];
     CHECK(c.setMode(Mode::Manual));
     CHECK(!capture(c).eligible);
+    for (unsigned i=0;i<cfg::transitionMs/25;++i) tick(c,c.now()+25,raw[3]);
+    CHECK(c.forward() && !capture(c).eligible);
+    CHECK(n.v[3].begin(c).round);
+    CHECK(n.v[3].finish(c).candidateHour==unknown && c.running());
     const Sample invalid{c.now()+10,0,0,false};
     c.tick(invalid.at,&invalid);
     CHECK(!capture(c).eligible && n.v[3].finish(c).state==State::Fault);
@@ -292,6 +301,15 @@ void limits() {
     tick(uncalibrated,25,5,noon);
     tick(uncalibrated,50,5);
     CHECK(uncalibrated.healthy() && !capture(uncalibrated).eligible);
+    r=configured();
+    r.settings.ntpStaleSec=60;
+    Controller stale(r);
+    tick(stale,25,5,noon);
+    tick(stale,60000,5);
+    tick(stale,60024,5);
+    CHECK(capture(stale).eligible);
+    tick(stale,60025,5);
+    CHECK(stale.healthy() && !capture(stale).eligible);
 }
 }
 

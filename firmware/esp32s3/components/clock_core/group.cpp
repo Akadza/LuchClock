@@ -73,7 +73,9 @@ void Consensus::unbind(std::uint8_t slot) {
 
 Request Consensus::begin(const Controller& c) {
     if (!c.settings().groupEnabled) slots_ = {};
-    if (open_ || !c.settings().groupEnabled || !member(request_.receiver) ||
+    unsigned peers=0;
+    for (const auto& s : slots_) if (s.peer.slot) ++peers;
+    if (open_ || peers<2 || !member(request_.receiver) ||
         request_.epoch==Epoch{} || request_.round==UINT64_MAX) {
         cancel();
         return {};
@@ -135,7 +137,7 @@ Decision Consensus::finish(const Controller& c) {
         break;
     }
     const auto h = referenceHour(local.angle,local.wall);
-    if (d.state!=State::Active || (d.agree & bit(self)) || !local.eligible ||
+    if (d.state!=State::Active || (d.agree & bit(self)) || !comparable(local,0,c.local()) ||
         c.mode()!=Mode::Off || h==unknown || local.angle<=seam || local.angle>=cfg::turn-seam)
         return d;
 

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 set(IDF_TARGET "esp32s3")
-set(PROJECT_VER "2.0.0-dev.1")
+set(PROJECT_VER "2.0.0-dev.2")
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(luchclock)
 if(NOT IDF_VERSION_MAJOR EQUAL 6 OR NOT IDF_VERSION_MINOR EQUAL 1 OR NOT IDF_VERSION_PATCH EQUAL 1)

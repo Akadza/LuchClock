@@ -22,3 +22,4 @@ grep -q 'mode=off run=0 fault=no_motion' "$tmp/results"
 tail -1 "$tmp/results" | grep -q 'mode=off run=0 fault=none'
 if grep -q 'blocked or invalid' "$tmp/results"; then cat "$tmp/results"; exit 1; fi
 echo 'PASS interactive virtual bench and fault recovery'
+python3 -B tests/ota_preflight.py

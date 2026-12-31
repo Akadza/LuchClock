@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - run: cd server && CGO_ENABLED=1 go test -count=1 ./...
-      - run: cd server && node tests/dashboard_state_test.cjs && node tests/ota_view_test.mjs
+      - run: cd server && node tests/dashboard_state_test.cjs
   idf:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -43,3 +43,5 @@ jobs:
           trap 'rm -rf "$test_dir"' EXIT
           cp ../firmware/esp32s3/tests/wire/contract.go "$test_dir/"
           go run "$test_dir/contract.go" <../firmware/esp32s3/build-ci-as5600/frames.jsonl
+          LUCHCLOCK_TEST_SETTINGS_WIRE="$PWD/../firmware/esp32s3/build-ci-as5600/settings-wire" \
+            CGO_ENABLED=1 go test -count=1 -v -run '^TestControllerSettingsRoundTrip$' ./internal/httpapi

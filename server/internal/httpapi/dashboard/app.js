@@ -127,7 +127,7 @@ function renderRoute(id) {
     link.textContent = 'Циферблат ' + (ids.indexOf(deviceID) + 1);
     if (!id) link.setAttribute('href', '/devices/' + deviceID);
     const gear = card.querySelector('.device-settings');
-    gear.hidden = !id;
+    gear.hidden = !id || (authMode === 'admin' && !adminAuth?.canManage);
     if (id) gear.addEventListener('click', () => openSettings(deviceID));
     nodes.push(card);
     cards.set(deviceID, {card, status:card.querySelector('.status-text'), reading:card.querySelector('.clock-reading'), note:card.querySelector('.reading-note'), hour:card.querySelector('.hour-hand'), minute:card.querySelector('.minute-hand')});
@@ -488,7 +488,13 @@ function invalidateJournal() {
   detail.journalSummary = '';
   detail.journalStatus.textContent = 'Журнал не обновляется';
 }
-// A firmware-supplied schema is the only source of settings labels and values.
+// Only firmware-confirmed settings are displayed. The selected boot/revision
+// can change between opening a dialog and requesting an update.
+function syncDeviceSettings() {
+  const gear = cards.get(selectedID)?.card.querySelector('.device-settings');
+  if (gear) gear.hidden = !adminAuth?.canManage;
+  if (!adminAuth?.canManage && settings.dialog.open) closeSettings();
+}
 const settings = {
   dialog: document.getElementById('settings-dialog'),
   close: document.getElementById('settings-close'),
@@ -500,6 +506,8 @@ const settings = {
 };
 function clearSettings(message = '') {
   settings.epoch++;
+  settings.saving = false;
+  settings.close.disabled = false;
   settings.content.replaceChildren();
   settings.firmware.textContent = '';
   settings.message.textContent = message;
@@ -515,6 +523,9 @@ function validSettings(data, id) {
   if (!data || data.schema_version !== 1 || data.device_id !== id ||
       !boundedText(data.firmware_version, 100) || !Number.isSafeInteger(data.revision) || data.revision < 0 ||
       !Array.isArray(data.groups) || data.groups.length > 16) return false;
+  if (data.snapshot_id !== undefined &&
+      (!/^[a-f0-9]{32}$/.test(data.snapshot_id) || typeof data.saved !== 'boolean' ||
+       typeof data.editable !== 'boolean' || data.revision > 4294967295)) return false;
   const keys = new Set();
   for (const group of data.groups) {
     if (!group || !boundedText(group.title, 100) || !Array.isArray(group.fields) || group.fields.length > 128) return false;
@@ -524,6 +535,10 @@ function validSettings(data, id) {
       keys.add(field.key);
       if (keys.size > 128) return false;
       const v = field.value;
+      if (data.snapshot_id !== undefined &&
+          (field.type !== 'integer' || !Number.isInteger(v) || !Number.isInteger(field.min) ||
+           !Number.isInteger(field.max) || field.min < 0 || field.max > 4294967295 ||
+           v < field.min || v > field.max || !/^[a-zA-Z][a-zA-Z0-9_]{0,31}$/.test(field.key))) return false;
       if (v === null) {
         if (!['boolean','integer','number','text','enum'].includes(field.type)) return false;
       } else if (field.type === 'boolean' ? typeof v !== 'boolean'
@@ -535,9 +550,40 @@ function validSettings(data, id) {
   }
   return true;
 }
+function settingInput(field) {
+  const choices = field.min === 0 && field.max === 1 &&
+    (field.key === 'correctionPolicy' ? ['Догоняющая','Симметричная'] :
+     field.key === 'groupEnabled' ? ['Отключена','Разрешена'] : null);
+  const input = document.createElement(choices ? 'select' : 'input');
+  if (choices) {
+    choices.forEach((text, i) => {
+      const option = document.createElement('option');
+      option.value = String(i);
+      option.textContent = text;
+      input.append(option);
+    });
+  } else {
+    input.type = 'number';
+    input.inputMode = 'numeric';
+    input.min = String(field.min);
+    input.max = String(field.max);
+    input.step = '1';
+    input.required = true;
+    input.title = field.min + '–' + field.max;
+  }
+  input.value = String(field.value);
+  input.setAttribute('aria-label', field.label + (field.unit ? ', ' + field.unit : ''));
+  return input;
+}
 function renderSettings(data) {
+  const editable = data.snapshot_id && data.editable && adminAuth?.canManage;
+  const inputs = new Map();
   settings.firmware.textContent = 'Прошивка ' + data.firmware_version;
   settings.message.textContent = data.groups.some(g => g.fields.length) ? 'Просмотр параметров' : 'Нет доступных параметров';
+  if (data.snapshot_id) {
+    settings.message.textContent = !editable ? 'Контроллер разрешает только просмотр.' :
+      data.saved ? 'Настройки сохранены в памяти контроллера.' : 'Настройки применены до перезагрузки.';
+  }
   const sections = [];
   for (const group of data.groups) {
     if (!group.fields.length) continue;
@@ -553,7 +599,14 @@ function renderSettings(data) {
       label.textContent = field.label;
       const value = document.createElement('dd');
       const text = field.value === null ? '—' : field.type === 'boolean' ? (field.value ? 'Да' : 'Нет') : String(field.value);
-      value.textContent = text + (field.value !== null && field.unit ? ' ' + field.unit : '');
+      if (editable) {
+        const input = settingInput(field);
+        inputs.set(field.key, {input, field});
+        value.append(input);
+        if (field.unit) label.textContent += ', ' + field.unit;
+      } else {
+        value.textContent = text + (field.value !== null && field.unit ? ' ' + field.unit : '');
+      }
       row.append(label);
       row.append(value);
       list.append(row);
@@ -562,28 +615,92 @@ function renderSettings(data) {
     section.append(list);
     sections.push(section);
   }
+  if (editable && inputs.size) {
+    const actions = document.createElement('div');
+    actions.className = 'settings-actions limits-actions';
+    const apply = document.createElement('button');
+    const save = document.createElement('button');
+    apply.className = 'action-button';
+    save.className = 'action-button primary';
+    apply.type = save.type = 'button';
+    apply.textContent = 'Применить до перезагрузки';
+    save.textContent = 'Сохранить на ESP';
+    const refresh = () => {
+      const changed = [...inputs.values()].some(({input, field}) => input.value !== String(field.value));
+      apply.disabled = settings.saving || !changed;
+      save.disabled = settings.saving || (!changed && data.saved);
+    };
+    for (const {input} of inputs.values()) input.addEventListener('input', refresh);
+    refresh();
+    const submit = op => {
+      if (settings.saving || !adminAuth?.canManage || !settings.dialog.open || data.device_id !== selectedID) return;
+      const values = Object.create(null);
+      for (const [key, {input, field}] of inputs) {
+        const n = Number(input.value);
+        if (!input.value || !Number.isInteger(n) || n < field.min || n > field.max) {
+          input.reportValidity();
+          return;
+        }
+        values[key] = n;
+      }
+      settings.saving = true;
+      settings.close.disabled = true;
+      for (const {input} of inputs.values()) input.disabled = true;
+      refresh();
+      settings.dialog.scrollTop = 0;
+      settings.message.textContent = 'Ожидание подтверждения от контроллера…';
+      requestSettings(data.device_id, {op, snapshot_id:data.snapshot_id, revision:data.revision, values});
+    };
+    apply.addEventListener('click', () => submit('apply'));
+    save.addEventListener('click', () => submit('save'));
+    actions.append(apply);
+    actions.append(save);
+    sections.push(actions);
+  }
   settings.content.replaceChildren(...sections);
 }
-async function openSettings(id) {
-  if (!id || id !== selectedID || settings.dialog.open) return;
+function openSettings(id) {
+  if (!id || id !== selectedID || settings.dialog.open || (authMode === 'admin' && !adminAuth?.canManage)) return;
   clearSettings('Загрузка…');
-  const epoch = settings.epoch;
   settings.title.textContent = 'Настройки · Циферблат ' + (ids.indexOf(id) + 1);
   settings.dialog.showModal();
+  return requestSettings(id);
+}
+async function requestSettings(id, write) {
+  const epoch = ++settings.epoch;
+  const current = () => epoch === settings.epoch && id === selectedID && settings.dialog.open;
+  const uncertain = 'Нет подтверждения. Откройте настройки заново и проверьте значения.';
   try {
-    const response = await fetch('/api/v1/devices/' + id + '/settings', {cache:'no-store', signal:AbortSignal.timeout(4000)});
-    if (epoch !== settings.epoch || id !== selectedID || !settings.dialog.open) return;
-    if (response.status === 503) {
-      settings.message.textContent = 'Контроллер пока не предоставил настройки';
+    const options = {cache:'no-store', signal:AbortSignal.timeout(11000)};
+    if (write) Object.assign(options, {
+      method:'PUT', headers:{'Content-Type':'application/json','X-LuchClock':'dashboard'}, body:JSON.stringify(write)
+    });
+    const response = await fetch('/api/v1/devices/' + id + '/settings', options);
+    if (!current()) return;
+    if (response.status === 401) { adminAuth?.expired(); return; }
+    if (response.status === 503 && !write) {
+      clearSettings('Контроллер пока не предоставил настройки');
       return;
     }
-    if (!response.ok) throw new Error('HTTP ' + response.status);
     const data = await response.json();
-    if (epoch !== settings.epoch || id !== selectedID || !settings.dialog.open) return;
-    if (!validSettings(data, id)) throw new Error('invalid settings');
+    if (!current()) return;
+    if (!response.ok) {
+      const message = {
+        settings_busy:'Контроллер занят другим запросом. Откройте настройки позже.',
+        settings_stale:'Настройки устарели. Откройте их заново.',
+        settings_blocked:'Контроллер заблокировал изменение настроек.',
+        settings_invalid:'Контроллер или сервер отклонил значения. Проверьте параметры.',
+        settings_failed:'Ошибка контроллера. Проверьте настройки повторно.'
+      }[data.error];
+      clearSettings(message || (write ? uncertain : 'Не удалось получить настройки'));
+      return;
+    }
+    if (!validSettings(data, id) || (write && !data.snapshot_id)) throw new Error('invalid settings');
+    settings.saving = false;
+    settings.close.disabled = false;
     renderSettings(data);
   } catch {
-    if (epoch === settings.epoch && settings.dialog.open) settings.message.textContent = 'Не удалось получить настройки';
+    if (current()) clearSettings(write ? uncertain : 'Не удалось получить настройки');
   }
 }
 // Both dialogs support keyboard dismissal and require the complete click outside.
@@ -605,10 +722,10 @@ function bindDismiss(dialog, close, canClose = () => true) {
   dialog.addEventListener('close', () => { pressed = false; });
 }
 settings.close.addEventListener('click', closeSettings);
-bindDismiss(settings.dialog, closeSettings);
+bindDismiss(settings.dialog, closeSettings, () => !settings.saving);
 settings.dialog.addEventListener('close', () => { if (!settings.dialog.open) clearSettings(); });
 
-// Limits belong to the server, independently of the read-only firmware schema.
+// Limits belong to the server, independently of the firmware schema.
 const limitNames = ['server', ...ids];
 const limitURL = '/api/v1/journals/limits';
 const limits = {
@@ -790,6 +907,7 @@ function installAdminUI() {
     button.title = session ? 'Администратор: ' + session : 'Вход администратора';
     button.hidden = false;
     accessConfirmed = !!session;
+    syncDeviceSettings();
     otaLink.hidden = !accessConfirmed;
     if (!accessConfirmed) returnFromOTA();
     syncLimitsButton();
@@ -803,7 +921,7 @@ function installAdminUI() {
       if (current === revision) showState(value);
       return session;
     } catch (error) {
-      if (current === revision) { accessConfirmed=false; otaLink.hidden=true; returnFromOTA(); syncLimitsButton(); }
+      if (current === revision) { accessConfirmed=false; syncDeviceSettings(); otaLink.hidden=true; returnFromOTA(); syncLimitsButton(); }
       throw error;
     }
   }
@@ -896,7 +1014,7 @@ function installAdminUI() {
   refreshAuth();
 }
 function markLost() {
-  if (settings.dialog.open) clearSettings('Связь потеряна. Откройте настройки после восстановления.');
+  if (settings.dialog.open) clearSettings(settings.saving ? 'Связь потеряна. Проверьте результат записи после восстановления.' : 'Связь потеряна. Откройте настройки после восстановления.');
   invalidateJournal();
   connection.dataset.state = 'lost';
   connectionText.textContent = 'Нет связи';

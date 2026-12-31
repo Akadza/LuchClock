@@ -354,6 +354,74 @@ console.log('PASS fake DOM: detail routing, selected device, diagnostics, stale 
   control('limits-close').clickHandler();
   listeners.pagehide();
   console.log('PASS overview, unknown event, limit validation, pruning confirmation, conflict and reload');
+  // Real administrator flow on a selected device, with no background settings requests.
+  const settingsCalls=[];
+  const settingsViews = new Map([['device-template',views.get('device-template')]]);
+  const settingView = id => getView(settingsViews,id);
+  const adminDoc = {...fakeDocument,body:{dataset:{auth:'admin',device:'clock-1'}},getElementById:settingView};
+  const adminWindow = {...context.window,location:{pathname:'/devices/clock-1',href:'http://localhost/devices/clock-1'}};
+  let revision=3, fieldValue=10, saved=true, rejected=false;
+  const snapshot = () => String(revision).padStart(32,'0');
+  vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'../internal/httpapi/dashboard/app.js'),'utf8'),{
+    ...context,document:adminDoc,window:adminWindow,AbortSignal,URL,
+    fetch:async (url,options)=>{
+      if (url.endsWith('/session')) return {ok:true,json:async()=>({authenticated:true,username:'operator'})};
+      if (url.endsWith('/logout')) return {ok:true};
+      if (url.endsWith('/events')) return {ok:true,json:async()=>journal};
+      assert.equal(url,'/api/v1/devices/clock-1/settings');
+      settingsCalls.push(options);
+      if (options.method==='PUT') {
+        const payload=JSON.parse(options.body);
+        assert.equal(payload.snapshot_id,snapshot());
+        assert.equal(payload.revision,revision);
+        assert.equal(options.headers['X-LuchClock'],'dashboard');
+        if (rejected) return {ok:false,status:409,json:async()=>({error:'settings_stale'})};
+        fieldValue=payload.values.newKey;
+        saved=payload.op==='save';
+        revision++;
+      }
+      return {ok:true,json:async()=>({device_id:'clock-1',firmware_version:'test/1',revision,saved,
+        editable:true,snapshot_id:snapshot(),schema_version:1,groups:[{title:'Параметры прошивки',fields:[
+          {key:'newKey',type:'integer',min:1,max:12,label:'Параметр',value:fieldValue},
+          {key:'groupEnabled',type:'integer',min:0,max:1,label:'Сверка',value:0}
+        ]}]})};
+    }
+  });
+  const cog=settingView('devices').children[0].querySelector('.device-settings');
+  assert.equal(cog.hidden,true,'administrator check pending');
+  await flush();
+  assert.equal(cog.hidden,false);
+  assert.equal(settingsCalls.length,0);
+  await cog.clickHandler();
+  const ui=()=>settingView('settings-content').children;
+  const edit=()=>ui()[0].children[1].children[0].children[1].children[0];
+  const applyAction=()=>ui()[1].children[0];
+  const saveAction=()=>ui()[1].children[1];
+  assert.equal(edit().value,'10');
+  assert.equal(applyAction().disabled,true);
+  assert.equal(saveAction().disabled,true);
+  edit().value='11'; edit().inputHandler();
+  assert.equal(applyAction().disabled,false);
+  applyAction().clickHandler();
+  assert.equal(settingView('settings-close').disabled,true);
+  await flush();
+  assert.equal(fieldValue,11);
+  assert.equal(saved,false);
+  assert.equal(saveAction().disabled,false);
+  saveAction().clickHandler(); await flush();
+  assert.equal(saved,true);
+  assert.equal(revision,5);
+  assert.equal(settingsCalls.length,3);
+  assert.deepEqual(JSON.parse(settingsCalls[2].body).values,{newKey:11,groupEnabled:0});
+  rejected=true;
+  edit().value='12'; edit().inputHandler(); saveAction().clickHandler(); await flush();
+  assert.match(settingView('settings-message').textContent,/устарели/);
+  assert.equal(ui().length,0,'stale snapshot cannot be replayed');
+  settingView('settings-close').clickHandler();
+  await settingView('auth-button').clickHandler();
+  assert.equal(cog.hidden,true,'settings disappear on logout');
+  listeners.pagehide();
+  console.log('PASS administrator settings read, apply, save, stale and logout');
   const otaTest = require('node:child_process').spawnSync(process.execPath, [require('node:path').join(__dirname, 'ota_view_test.mjs')], {stdio:'inherit'});
   assert.equal(otaTest.status, 0, 'OTA polling tests');
   require('./dashboard_layout_test.cjs');

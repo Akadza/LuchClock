@@ -10,4 +10,4 @@ idf.py -B "$tmp/build" -DSDKCONFIG="$tmp/sdkconfig" \
     -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;tests/as5600.defaults;sdkconfig.ota.defaults;$tmp/key.defaults" build
 grep -Fx 'CONFIG_SECURE_SIGNED_ON_UPDATE_NO_SECURE_BOOT=y' "$tmp/sdkconfig"
 grep -q LUCH_OTA_SPKI "$tmp/build/compile_commands.json"
-espsecure verify-signature --version 2 --keyfile "$tmp/sign.pub" "$tmp/build/luchclock.bin"
+python3 -B tools/ota_preflight.py "$tmp/build" "$tmp/sign.pub" --sdkconfig "$tmp/sdkconfig"

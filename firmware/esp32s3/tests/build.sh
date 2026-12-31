@@ -31,6 +31,11 @@ if [[ $profile == as5600 ]]; then
       components/clock_link/link.cpp components/clock_core/*.cpp tests/wire/client.cpp \
       "$build/json.o" -lm -o "$build/client"
   "$build/client" >"$build/frames.jsonl"
+  g++ -std=c++17 -O2 -Wall -Wextra -Werror -I"$(dirname "$json")" \
+      -Icomponents/clock_link/include -Icomponents/clock_core/include -I../../src/encoder \
+      components/clock_link/*.cpp components/clock_core/*.cpp tests/wire/settings.cpp \
+      "$build/json.o" -lm -o "$build/settings-wire"
+  "$build/settings-wire" >"$build/settings.jsonl"
   g++ -std=c++17 -O2 -Wall -Wextra -Werror -DLUCH_TEST_OTA_JSON -I"$(dirname "$json")" \
       tests/ota.cpp "$build/json.o" -lm -o "$build/ota-test"
   "$build/ota-test"

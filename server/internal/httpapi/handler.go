@@ -44,7 +44,11 @@ func ReadOnlyLocalHandler(registry *devices.Registry) http.Handler {
 func handlerForRegistry(registry *devices.Registry, simulator bool, allowedDashboard func(*http.Request) bool, mode string) http.Handler {
 	mux := http.NewServeMux()
 	registerDashboardWithBrandMode(mux, "brand", mode)
-	registerSettings(mux, registry.HasDevice, nil)
+	if mode == "admin" {
+		registerLiveSettings(mux, registry)
+	} else {
+		registerSettings(mux, registry.HasDevice, nil)
+	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})

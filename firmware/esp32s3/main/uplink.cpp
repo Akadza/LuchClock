@@ -1,6 +1,7 @@
 #include "uplink.hpp"
 #if CONFIG_LUCH_AS5600
-#include "luch/link.hpp"
+#include "luch/settings_wire.hpp"
+#include <strings.h>
 #include "ota_client.hpp"
 #include "esp_http_client.h"
 #include "esp_app_desc.h"
@@ -36,8 +37,13 @@ class Transport {
     std::size_t used_=0;
     bool failed_=false, finished_=false;
     Ms started_=0;
+    bool settingsPending_=false;
+    v1::SettingsWire settings_;
     static esp_err_t event(esp_http_client_event_t* e) {
         auto& self=*static_cast<Transport*>(e->user_data);
+        if (e->event_id==HTTP_EVENT_ON_HEADER && e->header_key && e->header_value &&
+            !strcasecmp(e->header_key,"X-LuchClock-Settings") &&
+            std::strcmp(e->header_value,"1")==0) self.settingsPending_=true;
         if (e->event_id==HTTP_EVENT_ON_FINISH) self.finished_=true;
         if (e->event_id!=HTTP_EVENT_ON_DATA || !e->data_len) return ESP_OK;
         if (e->data_len<0 || self.used_+std::size_t(e->data_len)>=sizeof(self.response_) ||
@@ -49,13 +55,12 @@ class Transport {
         self.used_+=e->data_len;
         return ESP_OK;
     }
-public:
-    bool post(const Access& a, v1::Session& session) {
+    bool send(const Access& a, v1::Session& session,const char* path,const char* body) {
         const int n=std::snprintf(url_,sizeof(url_),"https://%s/api/v1/controllers/%s/%s",
-            a.address,a.device,session.established()?"exchange":"hello");
+            a.address,a.device,path);
         if (n<=0 || std::size_t(n)>=sizeof(url_)) return false;
         started_=millis();
-        finished_=failed_=false;
+        finished_=failed_=settingsPending_=false;
         used_=0;
         if (!http_) {
             esp_http_client_config_t config{};
@@ -73,13 +78,29 @@ public:
             esp_http_client_set_method(http_,HTTP_METHOD_POST)!=ESP_OK ||
             esp_http_client_set_header(http_,"Content-Type","application/json")!=ESP_OK ||
             esp_http_client_set_header(http_,"Authorization",a.auth)!=ESP_OK ||
-            esp_http_client_set_post_field(http_,session.body(),std::strlen(session.body()))!=ESP_OK ||
+            esp_http_client_set_post_field(http_,body,std::strlen(body))!=ESP_OK ||
             esp_http_client_perform(http_)!=ESP_OK) return false;
         const auto status=esp_http_client_get_status_code(http_);
         if (status==409) session.reconnect();
         response_[used_]=0;
-        return status==200 && finished_ && !failed_ && millis()-started_<=cfg::networkTimeoutMs &&
-            session.accept(response_);
+        return status==200 && finished_ && !failed_ && millis()-started_<=cfg::networkTimeoutMs;
+    }
+public:
+    bool post(const Access& a, v1::Session& session) {
+        const bool hello=!session.established();
+        if (!send(a,session,hello?"hello":"exchange",session.body()) || !session.accept(response_))
+            return false;
+        if (!hello && settingsPending_) {
+            char poll[64];
+            std::snprintf(poll,sizeof(poll),R"({"session_id":"%s"})",session.sessionID());
+            const auto start=millis();
+            if (!send(a,session,"settings/poll",poll)) close();
+            else if (const char* body=settings_.process(session.sessionID(),response_,start,requestSettings)) {
+                if (!send(a,session,"settings/result",body) || !settings_.acknowledged(response_)) close();
+            }
+        }
+        // The exchange ACK is final even when the optional side request failed.
+        return true;
     }
     void close() {
         if (http_) esp_http_client_cleanup(http_);
@@ -147,7 +168,7 @@ void sender(void*) {
             session.exchange(s,queued?&notice:nullptr);
         if (built && transport.post(access,session)) {
             if (session.confirmed()>before) xQueueReceive(outbox,&notice,0);
-            ota::session(access.device,access.auth,access.ca,boot,session.sessionID());
+            if (session.established()) ota::session(access.device,access.auth,access.ca,boot,session.sessionID());
             retries=0;
             const auto dt=millis()-start;
             vTaskDelay(pdMS_TO_TICKS(hello || dt>=cfg::exchangeMs ? 1 : cfg::exchangeMs-dt));

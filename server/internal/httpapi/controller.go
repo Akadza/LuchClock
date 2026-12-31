@@ -40,8 +40,12 @@ func (a LANAccess) ControllerHandler(registry *devices.Registry, credentials *de
   var x deviceproto.Exchange
   if !readProtocolBody(w,req,&x){return}
   reply,err:=registry.ExchangeController(req.PathValue("id"),x)
+  if err==nil && registry.SettingsPending(req.PathValue("id"), x.SessionID) {
+   w.Header().Set("X-LuchClock-Settings","1")
+  }
   protocolReply(w,reply,err)
  })
+ registerControllerSettings(mux,registry,authorized)
  if len(updates)>0 && updates[0]!=nil { registerOTAController(mux,registry,updates[0],authorized) }
  return mux
 }

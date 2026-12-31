@@ -243,7 +243,7 @@ const char* install() {
     if (!sink.finish()) return "image_invalid";
     if (!save(Phase::Restart,sink.written) || !report()) return "restart_unconfirmed";
     if (!safe() || !selected() || esp_ota_set_boot_partition(slot)!=ESP_OK) return "boot_slot";
-    if (!safe() || esp_ota_get_boot_partition()!=slot) {
+    if (esp_ota_get_boot_partition()!=slot || !esp_ota_check_rollback_is_possible() || !safe()) {
         halt();
         return "boot_uncertain";
     }
@@ -295,12 +295,13 @@ bool selfTest() {
 bool restore() {
     esp_ota_img_states_t stateNow=ESP_OTA_IMG_UNDEFINED, other=ESP_OTA_IMG_UNDEFINED;
     const auto status=esp_ota_get_state_partition(running,&stateNow);
-    if (status!=ESP_OK && status!=ESP_ERR_NOT_FOUND) return false;
+    if (status!=ESP_OK || (stateNow!=ESP_OTA_IMG_VALID && stateNow!=ESP_OTA_IMG_PENDING_VERIFY)) return false;
     const bool pending=stateNow==ESP_OTA_IMG_PENDING_VERIFY;
     std::size_t n=sizeof(job);
     const auto result=nvs_get_blob(storage,"pending",&job,&n);
     if (result==ESP_ERR_NVS_NOT_FOUND) {
-        if (pending || stateNow==ESP_OTA_IMG_NEW) return false;
+        if (pending) return false;
+        ESP_LOGI(tag,"Signed %s VALID, standby %s, no pending job",running->label,slot->label);
         lock.release();
         return true;
     }
@@ -311,7 +312,7 @@ bool restore() {
     if (same(installed,job.image.elf) && !matches(running,job.image)) return false;
     switch (recover(job,installed,selected(),pending,stateNow==ESP_OTA_IMG_VALID,reverted)) {
         case Recovery::Confirm:
-            if (!selfTest() || !selected() || !safe() ||
+            if (!esp_ota_check_rollback_is_possible() || !selfTest() || !selected() || !safe() ||
                 esp_ota_mark_app_valid_cancel_rollback()!=ESP_OK) return false;
             [[fallthrough]];
         case Recovery::Success:

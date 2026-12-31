@@ -1,6 +1,7 @@
 #pragma once
 #include <atomic>
 #include <cstdint>
+#include <cstddef>
 #include <cstring>
 
 namespace bench::ota {
@@ -78,6 +79,9 @@ struct Job {
             ((same(serverState,state(phase)) && seq==sequence) || (same(serverState,"resolved") && seq<=sequence));
     }
 };
+static_assert(sizeof(Job)==416 && offsetof(Job,sequence)==404 && offsetof(Job,phase)==412,
+              "OTA NVS v1 layout changed, provide forward and rollback migration first");
+
 // Only the actuator owner can turn a request into an exclusive grant.
 // Releasing from the worker cannot accidentally resurrect an old grant.
 class Interlock {

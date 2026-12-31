@@ -15,6 +15,9 @@ namespace bench {
 QueueHandle_t samples, sensorSettings, netSettings, times;
 namespace {
 QueueHandle_t commands, replies;
+#if CONFIG_LUCH_AS5600
+QueueHandle_t edits, confirmations;
+#endif
 Record startup;
 struct Reply {
     bool ok;
@@ -24,7 +27,8 @@ struct Reply {
     std::uint16_t offset;
     std::uint32_t position;
     std::uint16_t angle;
-    Ms uptime, runtime, wait, pause, clock, syncAge, revision;
+    Ms uptime, runtime, wait, pause, clock, syncAge, revision, remaining, lead;
+    unsigned configRevision;
     Sample sample;
     Settings settings;
     Record write;
@@ -71,6 +75,15 @@ void control(void*) {
             if (ok && cmd.op==Op::Set) publish(c.settings());
         }
         if (wasRunning!=c.running()) drive(c.running());
+#if CONFIG_LUCH_AS5600
+        settings::Request edit;
+        if (xQueueReceive(edits,&edit,0)==pdTRUE) {
+            const auto before=c.settingsRevision();
+            const auto answer=settings::handle(c,edit,updating);
+            if (before!=c.settingsRevision()) publish(c.settings());
+            xQueueOverwrite(confirmations,&answer);
+        }
+#endif
         publishTelemetry(c);
         if (request) {
             const auto& s=c.sensor();
@@ -78,7 +91,7 @@ void control(void*) {
             const Reply reply{ok,c.mode(),c.fault(),c.running(),s.valid(),c.healthy(),s.known(),
                 c.fresh(),c.calibrated(),c.saved(),c.offset(),s.position(),s.angle(),now,c.runtime(),
                 c.wait(),c.pause(),c.local()%cfg::cycleMs,c.syncAge(),c.journal().revision(),
-                s.last(),c.settings(),write,entry?*entry:Entry{},unsigned(uxTaskGetStackHighWaterMark(nullptr))};
+                c.remaining(),c.runLead(),unsigned(c.settingsRevision()),s.last(),c.settings(),write,entry?*entry:Entry{},unsigned(uxTaskGetStackHighWaterMark(nullptr))};
             xQueueOverwrite(replies,&reply);
         }
         if (xTaskDelayUntil(&wake,pdMS_TO_TICKS(cfg::controlMs))==pdFALSE) {
@@ -118,6 +131,8 @@ void service(const char* line) {
                 unsigned(r.angle),r.known,unsigned(r.position),r.fresh,r.clock,r.calibrated,
                 unsigned(r.offset),r.saved,r.revision,r.uptime);
     if (cmd.op==Op::Status) {
+        std::printf("settings_revision=%u remaining_ms=%" PRIu64 " lead_ms=%" PRIu64 "\n",
+                    r.configRevision,r.remaining,r.lead);
         std::printf("control_stack_free_min=%u internal_heap_free=%u largest=%u min_free=%u\n",
             r.stack,unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),
             unsigned(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)),
@@ -153,6 +168,21 @@ void run(TaskFunction_t task, const char* label, unsigned stack, unsigned priori
     ESP_ERROR_CHECK(xTaskCreate(task,label,stack,nullptr,priority,nullptr)==pdPASS?ESP_OK:ESP_ERR_NO_MEM);
 }
 }
+#if CONFIG_LUCH_AS5600
+settings::Reply requestSettings(const settings::Request& r) {
+    auto rpc=[](const settings::Request& message) {
+        settings::Reply answer;
+        xQueueSend(edits,&message,portMAX_DELAY);
+        xQueueReceive(confirmations,&answer,portMAX_DELAY);
+        return answer;
+    };
+    auto answer=rpc(r);
+    if (!answer.write) return answer;
+    // The control owner holds saving_ until it receives this private completion.
+    const bool ok=saveRecord(answer.record);
+    return rpc({ok ? settings::Action::Committed : settings::Action::Failed});
+}
+#endif
 }
 extern "C" void app_main() {
     using namespace bench;
@@ -168,6 +198,10 @@ extern "C" void app_main() {
     times=mailbox<Reference>();
     sensorSettings=mailbox<Settings>();
     netSettings=mailbox<Settings>();
+#if CONFIG_LUCH_AS5600
+    edits=mailbox<settings::Request>();
+    confirmations=mailbox<settings::Reply>();
+#endif
     initLink();
     ota::init();
     publish(startup.settings);

@@ -76,15 +76,29 @@ bool Controller::hour(unsigned h) {
     event(Event::Hour, h);
     return true;
 }
-bool Controller::apply(const Settings& s) {
-    if (!editable() || !valid(s)) return false;
+void Controller::activate(const Settings& s) {
     if (active_.encoderStableSamples != s.encoderStableSamples) {
         if (sensor_.known()) event(Event::LostHour);
         sensor_.reset();
         disarm();
     }
     active_ = s;
+}
+bool Controller::apply(const Settings& s) {
+    if (!editable() || !valid(s)) return false;
+    activate(s);
+    ++settingsRevision_;
     event(Event::Applied);
+    return true;
+}
+bool Controller::stageRemote(const Settings& next, Record& out) {
+    if (!remoteEditable() || !valid(next)) return false;
+    if (next==saved_.settings) return apply(next); // Already committed. Avoid flash wear.
+    pending_=saved_;
+    pending_.settings=next;
+    out=pending_;
+    saving_=true;
+    savingCalibration_=false;
     return true;
 }
 bool Controller::prepareSave(Record& out, bool calibrate) {
@@ -118,7 +132,9 @@ void Controller::finishSave(bool ok) {
         if (healthy()) sensor_.rebase(std::uint16_t(newAngle));
         else sensor_.reset();
     }
+    if (!savingCalibration_) activate(pending_.settings);
     saved_ = pending_;
+    ++settingsRevision_;
     event(savingCalibration_ ? Event::Calibrated : Event::Saved);
 }
 void Controller::synchronize(const Reference& sync) {
