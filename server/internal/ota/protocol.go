@@ -22,6 +22,7 @@ type Poll struct {
  Signed bool `json:"signed_updates"`
  Rollback bool `json:"rollback_enabled"`
  Ready bool `json:"ready"`
+ PendingJob string `json:"pending_job_id,omitempty"`
 }
 type Offer struct{
  ID string `json:"job_id"`
@@ -33,14 +34,22 @@ type Offer struct{
 type PollReply struct{
  Version int `json:"protocol_version"`
  Job *Offer `json:"job"`
+ Receipt *Ack `json:"receipt,omitempty"`
  Blocked string `json:"blocked,omitempty"`
 }
 func (s *Store) Poll(ctx context.Context,device string,p Poll)(PollReply,error){
  out:=PollReply{Version:Version}
  if p.Version!=Version||!deviceOK(device)||!validID(p.Boot)||!validID(p.Session)||
  !ValidHash(p.ELF)||!ValidHash(p.KeySHA256)||!cleanVersion.MatchString(p.Firmware)||
- p.SlotBytes<=0||p.SlotBytes>16*1024*1024||len(p.Profile)>64{return out,ErrInvalid}
+ p.SlotBytes<=0||p.SlotBytes>16*1024*1024||len(p.Profile)>64||(p.PendingJob!=""&&!validID(p.PendingJob)){return out,ErrInvalid}
  tx,e:=s.db.BeginTx(ctx,nil);if e!=nil{return out,e};defer tx.Rollback()
+ // A durable terminal receipt lets a rebooted controller clear its NVS
+ // record even if it lost the final ACK before changing boot/session.
+ if p.PendingJob!="" {
+  pending,err:=scanJob(tx.QueryRowContext(ctx,"SELECT payload FROM job WHERE id=? AND device=?",p.PendingJob,device))
+  if errors.Is(err,ErrMissing){out.Blocked="local_job_unknown";return out,tx.Commit()};if err!=nil{return out,err}
+  if !pending.active(){out.Receipt=&Ack{Version,pending.ID,pending.Sequence,pending.State};return out,tx.Commit()}
+ }
  j,e:=scanJob(tx.QueryRowContext(ctx,"SELECT payload FROM job WHERE active=1 AND device=?",device))
  if errors.Is(e,ErrMissing){return out,tx.Commit()};if e!=nil{return out,e}
  if j.State=="queued" {

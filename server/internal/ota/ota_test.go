@@ -67,6 +67,10 @@ func TestLifecycleAndRestart(t *testing.T){
  if a,e=s.Report(ctx,"clock-1",report);e!=nil||a.State!="succeeded"{t.Fatalf("success: %+v %v",a,e)}
  if _,e=s.Report(ctx,"clock-1",report);e!=nil{t.Fatal("lost success ACK",e)}
  if _,e=s.Schedule(ctx,"clock-2",r.SHA256);e!=nil{t.Fatal("next controller",e)}
+ p.PendingJob=j.ID;p.Boot=boot2;p.ELF=r.ELF;p.Firmware=r.Version
+ o,e=s.Poll(ctx,"clock-1",p);if e!=nil||o.Receipt==nil||o.Receipt.State!="succeeded"||o.Receipt.Sequence!=2||o.Job!=nil{t.Fatalf("durable terminal receipt: %+v %v",o,e)}
+ p.PendingJob=boot1
+ o,e=s.Poll(ctx,"clock-1",p);if e!=nil||o.Job!=nil||o.Blocked!="local_job_unknown"{t.Fatalf("unknown local job: %+v %v",o,e)}
 }
 func TestRollbackAndUncertainJob(t *testing.T){
  ctx:=context.Background();s,r,_:=fixture(t);j,e:=s.Schedule(ctx,"clock-4",r.SHA256);if e!=nil{t.Fatal(e)}
