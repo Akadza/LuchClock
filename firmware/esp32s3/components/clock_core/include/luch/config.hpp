@@ -24,6 +24,8 @@ constexpr std::uint8_t sensorAddress = 0x36, statusReg = 0x0b, rawReg = 0x0c;
 constexpr std::size_t journalSize = 100;
 constexpr Ms clockJumpMs = 2000, maxCorrectionMs = 15 * minuteMs;
 constexpr Ms autoStallMs = 5000, minStartErrorMs = 5000;
+constexpr std::int32_t stopMargin = unit; // One 12-bit AS5600 count.
+constexpr std::uint8_t magnetMask = 0x38, magnetGood = 0x20;
 constexpr Ms exchangeMs = 200, networkTimeoutMs = 3000;
 constexpr std::int64_t localUtcOffsetMs = 3 * 3600000;
 constexpr char ntpServer[] = "192.168.3.2";
