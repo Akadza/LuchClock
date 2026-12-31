@@ -165,7 +165,7 @@ func runWithIngress(ctx context.Context, addr, path string, limit int, lan *http
 	if lan != nil {
 		localHandler = httpapi.ReadOnlyLocalHandler(registry)
 	}
-	if ingress!=nil {localHandler=httpapi.DeviceReadOnlyLocalHandler(registry,ingress.updates)}
+	if ingress!=nil {localHandler=httpapi.DeviceReadOnlyLocalHandler(registry)}
  srv := serverFor(addr, localHandler)
 	servers := []*http.Server{srv}
  var updates *ota.Store

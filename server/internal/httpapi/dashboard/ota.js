@@ -14,11 +14,24 @@ function row(container, title, detail) {
   item.append(name, desc);
   container.append(item);
 }
+let stopped = false;
 async function refresh() {
+  if (stopped) return;
   try {
-    const response = await fetch('/api/v1/ota', {cache:'no-store'});
+    const response = await fetch('/api/v1/ota', {cache:'no-store',signal:AbortSignal.timeout(4000)});
+    if (response.status === 401 || response.status === 403) {
+      // The server revokes the data access even when another tab logged out.
+      // Remove previously displayed private data and leave the private page.
+      stopped = true;
+      jobsEl.replaceChildren();
+      releasesEl.replaceChildren();
+      statusEl.textContent = 'Требуется вход администратора';
+      window.location.replace('/?login=admin');
+      return;
+    }
     if (!response.ok) throw new Error('HTTP '+response.status);
     const data = await response.json();
+    if(stopped)return;
     statusEl.textContent = data.enabled ? 'Доступно · только чтение' : 'OTA не включено';
     jobsEl.replaceChildren();
     releasesEl.replaceChildren();
@@ -32,7 +45,15 @@ async function refresh() {
     if (!data.jobs.length) row(jobsEl,'Нет заданий','');
     if (!data.releases.length) row(releasesEl,'Нет прошивок','');
   } catch {
+    jobsEl.replaceChildren();
+    releasesEl.replaceChildren();
     statusEl.textContent = 'Данные OTA недоступны';
-  } finally { setTimeout(refresh, 3000); }
+  } finally { if (!stopped) setTimeout(refresh, 3000); }
 }
+window.addEventListener('pagehide',()=>{
+  stopped = true;
+  jobsEl.replaceChildren();
+  releasesEl.replaceChildren();
+});
+window.addEventListener('pageshow',event=>{if(event.persisted)window.location.reload();});
 refresh();

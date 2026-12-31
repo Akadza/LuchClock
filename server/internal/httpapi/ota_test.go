@@ -15,6 +15,7 @@ import (
  "strings"
  "testing"
 
+ "github.com/Akadza/LuchClock/server/internal/adminauth"
  "github.com/Akadza/LuchClock/server/internal/deviceauth"
  "github.com/Akadza/LuchClock/server/internal/devices"
  "github.com/Akadza/LuchClock/server/internal/ota"
@@ -64,7 +65,42 @@ func TestOTARouteAuthenticationAndRange(t *testing.T){
   if w.Code!=tc.code||(tc.length>=0&&w.Body.Len()!=tc.length){t.Fatalf("%+v => %d (%d bytes)",tc,w.Code,w.Body.Len())}
   if tc.code==206&&(w.Header().Get("Content-Range")!="bytes 0-4095/8192"||w.Header().Get("Content-Length")!="4096"){t.Fatal("invalid range framing")}
  }
- local:=DeviceReadOnlyLocalHandler(reg,s)
- w=httptest.NewRecorder();local.ServeHTTP(w,httptest.NewRequest(http.MethodGet,"/api/v1/ota",nil));if w.Code!=200||!strings.Contains(w.Body.String(),job.ID){t.Fatal("status unavailable")}
- w=httptest.NewRecorder();local.ServeHTTP(w,httptest.NewRequest(http.MethodGet,path,nil));if w.Code==200{t.Fatal("firmware leaked to dashboard")}
+ // Browser OTA metadata is private even though ordinary clock telemetry is public.
+ admins:=filepath.Join(t.TempDir(),"admins.json")
+ if e=adminauth.SetPassword(admins,"operator","strong-test-password");e!=nil{t.Fatal(e)}
+ users,e:=adminauth.Load(admins);if e!=nil{t.Fatal(e)}
+ manager:=adminauth.New(users)
+ session,e:=manager.Login("192.168.3.90","operator","strong-test-password");if e!=nil{t.Fatal(e)}
+ lan,e:=ParseLANAccess("192.168.3.86:80","192.168.3.0/24");if e!=nil{t.Fatal(e)}
+ dashboard:=lan.AdminHandler(reg,manager,s)
+ view:=func(h http.Handler,method,route,cookie string)*httptest.ResponseRecorder{
+  r:=httptest.NewRequest(method,"http://192.168.3.86"+route,nil);r.RemoteAddr="192.168.3.90:12345"
+  if cookie!=""{r.AddCookie(&http.Cookie{Name:sessionCookie,Value:cookie})}
+  result:=httptest.NewRecorder();h.ServeHTTP(result,r);return result
+ }
+ for _,route:=range []string{"/ota","/api/v1/ota","/assets/ota.js","/%6fta","/api/v1/%6fta"}{
+  for _,method:=range []string{"GET","HEAD"}{
+   for _,cookie:=range []string{"","invalid"}{
+    w=view(dashboard,method,route,cookie)
+    if w.Code!=401||strings.Contains(w.Body.String(),job.ID)||w.Header().Get("Cache-Control")!="no-store"{t.Fatalf("private route leaked: %s %s => %d",method,route,w.Code)}
+   }
+   if w=view(dashboard,method,route,session);w.Code!=200{t.Fatalf("admin route denied: %s %s => %d",method,route,w.Code)}
+  }
+ }
+ if w=view(dashboard,"GET","/api/v1/ota",session);!strings.Contains(w.Body.String(),job.ID){t.Fatal("admin status unavailable")}
+ if w=view(dashboard,"GET","/api/v1/devices","");w.Code!=200{t.Fatal("public telemetry denied")}
+ if w=view(dashboard,"GET",path,session);w.Code==200{t.Fatal("firmware leaked to dashboard")}
+ // No alternate listener exposes browser OTA, even with a valid admin cookie.
+ for _,local:=range []http.Handler{DeviceReadOnlyLocalHandler(reg),ReadOnlyLocalHandler(reg),HandlerForRegistry(reg)}{
+  for _,route:=range []string{"/ota","/api/v1/ota","/assets/ota.js",path}{
+   if w=view(local,"GET",route,session);w.Code!=404{t.Fatalf("local exposure: %s => %d",route,w.Code)}
+  }
+ }
+ for _,route:=range []string{"/ota","/api/v1/ota","/assets/ota.js"}{
+  if w=request("GET",route,"",enrollment.Token,"");w.Code!=404{t.Fatalf("browser OTA exposed to controller listener: %s => %d",route,w.Code)}
+ }
+ manager.Logout(session)
+ for _,route:=range []string{"/ota","/api/v1/ota","/assets/ota.js"}{
+  if w=view(dashboard,"GET",route,session);w.Code!=401{t.Fatal("revoked session still reads OTA",route,w.Code)}
+ }
 }

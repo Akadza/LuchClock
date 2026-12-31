@@ -34,8 +34,11 @@ func TestCredentialsAndSessions(t *testing.T) {
 	if _,ok:=m.User(token);ok { t.Fatal("logout did not revoke session") }
 	token,err=m.Login("test1","admin2",pass2)
 	if err!=nil { t.Fatal(err) }
-	now=now.Add(IdleTTL)
-	if _,ok:=m.User(token);ok { t.Fatal("idle session still valid") }
+	now=now.Add(IdleTTL-time.Second)
+ if _,ok:=m.Check(token);!ok { t.Fatal("passive read rejected before idle timeout") }
+ now=now.Add(time.Second)
+ if _,ok:=m.Check(token);ok { t.Fatal("passive read prolonged idle session") }
+ if _,ok:=m.User(token);ok { t.Fatal("idle session still valid") }
 	token,err=m.Login("test1","admin1",pass1)
 	if err!=nil { t.Fatal(err) }
 	steps:=int(SessionTTL/(IdleTTL/2))

@@ -638,6 +638,7 @@ function installAdminUI() {
     return;
   }
   const button = document.getElementById('auth-button');
+  const otaLink = document.getElementById('ota-link');
   const dialog = document.getElementById('auth-dialog');
   const close = document.getElementById('auth-close');
   const form = document.getElementById('auth-form');
@@ -651,14 +652,20 @@ function installAdminUI() {
     button.textContent = session ? 'Выйти' : 'Войти';
     button.title = session ? 'Администратор: ' + session : 'Вход администратора';
     button.hidden = false;
+    otaLink.hidden = !session;
   }
   async function check() {
     const current = ++revision;
-    const resp = await fetch('/api/v1/auth/session', {cache:'no-store',signal:AbortSignal.timeout(4000)});
-    if (!resp.ok) throw new Error();
-    const value = await resp.json();
-    if (current === revision) showState(value);
-    return session;
+    try {
+      const resp = await fetch('/api/v1/auth/session', {cache:'no-store',signal:AbortSignal.timeout(4000)});
+      if (!resp.ok) throw new Error();
+      const value = await resp.json();
+      if (current === revision) showState(value);
+      return session;
+    } catch (error) {
+      if (current === revision) otaLink.hidden = true;
+      throw error;
+    }
   }
   // Use a fresh document for explicit sign-in. A tab that has just logged
   // out should not keep or manually retrieve a password from the browser.
@@ -740,13 +747,21 @@ function installAdminUI() {
   showState(null);
   const intent = new URL(window.location.href).searchParams.get('login');
   if (intent === 'admin' || intent === 'limits') openRequestedLogin(intent);
-  check().catch(()=>{});
+  function refreshAuth() {
+    // No periodic session heartbeat: preserve the administrator idle timeout.
+    check().catch(()=>{});
+  }
+  document.addEventListener('visibilitychange',()=>{if (!document.hidden&&!busy) refreshAuth();});
+  window.addEventListener('pageshow', event=>{if (event.persisted) refreshAuth();});
+  refreshAuth();
 }
 function markLost() {
   if (settings.dialog.open) clearSettings('Связь потеряна. Откройте настройки после восстановления.');
   invalidateJournal();
   connection.dataset.state = 'lost';
-  connectionText.textContent = 'Поток прерван';
+  connectionText.textContent = 'Нет связи';
+  connection.title = 'Нет связи браузера с сервером';
+  connection.hidden = false;
   draw(latest, false);
 }
 function armWatchdog() {
@@ -763,7 +778,9 @@ function connect() {
       if (!validSnapshot(data)) { markLost(); return; }
       latest = data;
       connection.dataset.state = 'live';
-      connectionText.textContent = 'Поток подключён';
+      connectionText.textContent = '';
+      connection.title = '';
+      connection.hidden = true;
       draw(data, true); armWatchdog();
     } catch { markLost(); }
   });

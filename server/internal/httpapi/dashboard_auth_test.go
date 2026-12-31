@@ -89,6 +89,8 @@ const adminSmoke = `
   if(document.documentElement.scrollHeight>innerHeight)throw new Error('page overflow');
   const stage=sessionStorage.getItem('smoke-stage');
   if(!stage) {
+    if(!get('ota-link').hidden)throw new Error('anonymous OTA link visible');
+    if((await fetch('/api/v1/ota')).status!==401)throw new Error('anonymous OTA API visible');
     sessionStorage.setItem('smoke-stage','login-for-limits');
     get('limits-open').click();
     return;
@@ -106,9 +108,14 @@ const adminSmoke = `
     get('limits-save').click();
     await wait(()=>!get('limits-dialog').open);
     if(get('auth-button').textContent!=='Выйти')throw new Error('no signed-in state');
+    if(get('ota-link').hidden||get('ota-link').previousElementSibling!==get('auth-button'))throw new Error('OTA not rightmost for admin');
+    if(!(await fetch('/api/v1/ota')).ok)throw new Error('admin OTA API unavailable');
+    if(!(await fetch('/ota')).ok)throw new Error('admin OTA page unavailable');
     if(get('auth-password').value!=='')throw new Error('password retained after sign-in');
     get('auth-button').click();
     await wait(()=>get('auth-button').textContent==='Войти');
+    if(!get('ota-link').hidden)throw new Error('OTA still visible after logout');
+    if((await fetch('/api/v1/ota')).status!==401)throw new Error('OTA still accessible after logout');
     const res=await fetch('/api/v1/auth/session');
     if((await res.json()).authenticated)throw new Error('logout failed');
     sessionStorage.setItem('smoke-stage','relogin');

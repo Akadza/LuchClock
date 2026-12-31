@@ -36,13 +36,14 @@ for (let i=0;i<4;i++) {
 const emit=(data,src=sources.at(-1))=>src.devices({data:JSON.stringify({server_time:dataTime,...data})});
 emit({devices:clocks});
 assert.equal(currentTime(),'13:40:12');
+assert.equal(views.get('connection').hidden,true,'hide healthy connection');
 assert.equal(cards[0].dataset.state,'online');assert.equal(reading(0),'12:00');assert.equal(reading(1),'03:00');
 assert.equal(cards[1].querySelector('.hour-hand').transform,'rotate(90 80 80)');
 assert.equal(cards[1].querySelector('.minute-hand').transform,'rotate(0 80 80)');
 emit({devices:clocks.map(d=>({...d,online:false}))});assert.equal(cards[0].dataset.state,'offline');assert.equal(note(0),'Демо · последнее');
-sources[0].onerror();assert.equal(currentTime(),'—');assert.equal(cards[0].dataset.state,'unknown');assert.equal(reading(1),'03:00');
+sources[0].onerror();assert.equal(views.get('connection').hidden,false,'show disconnected state');assert.equal(views.get('connection-text').textContent,'Нет связи');assert.equal(currentTime(),'—');assert.equal(cards[0].dataset.state,'unknown');assert.equal(reading(1),'03:00');
 timeoutFn();assert.equal(sources[0].closed,true);assert.equal(sources.length,2);
-emit({devices:clocks});assert.equal(currentTime(),'13:40:12');
+emit({devices:clocks});assert.equal(currentTime(),'13:40:12');assert.equal(views.get('connection').hidden,true,'hide warning on reconnect');
 emit({devices:clocks.map((d,i)=>i===0?{...d,telemetry:{...d.telemetry,raw_angle:4096}}:d)});assert.equal(currentTime(),'—');
 emit({devices:clocks.map((d,i)=>i===0?{...d,telemetry:{...d.telemetry,raw_angle:4095}}:d)});assert.equal(reading(0),'11:59');
 emit({devices:clocks.map(d=>({id:d.id,online:false}))});assert.equal(note(0),'Пример · нет данных');assert.equal(reading(0),'10:10');

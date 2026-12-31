@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Akadza/LuchClock/server/internal/adminauth"
+ "github.com/Akadza/LuchClock/server/internal/ota"
 )
 
 const sessionCookie = "luchclock_http_session"
@@ -39,10 +40,35 @@ func setSession(w http.ResponseWriter, value string, maxAge int) {
 	})
 }
 
-// LAN viewers can read without signing in. Mutations require an administrator.
+// requireAdministrator uses the existing RAM-backed session manager. Install
+// this guard on private routes themselves, not on a raw URL path comparison.
+func requireAdministrator(manager *adminauth.Manager, next http.Handler, renew bool) http.HandlerFunc {
+ return func(w http.ResponseWriter,req *http.Request) {
+  w.Header().Set("Cache-Control","no-store")
+  if manager==nil { http.Error(w,"administrator credentials unavailable",503);return }
+  lookup:=manager.Check
+  if renew { lookup=manager.User }
+  user,ok:=lookup(token(req))
+  if !ok { http.Error(w,"administrator sign-in required",401);return }
+  next.ServeHTTP(w,req.WithContext(context.WithValue(req.Context(),adminContextKey{},user)))
+ }
+}
+
+// LAN viewers can read public monitoring without signing in. Mutations and
+// private read routes require an administrator.
 // HTTP does not protect the password or session cookie in transit; HttpOnly and
 // SameSite protect against other classes of browser attacks, not interception.
-func adminDashboard(h http.Handler, manager *adminauth.Manager) http.Handler {
+func adminDashboard(h http.Handler, manager *adminauth.Manager, updates ...*ota.Store) http.Handler {
+ // Private read routes are mounted exclusively inside the administrator
+ // dashboard. Neither the loopback nor the controller listener gets them.
+ var store *ota.Store
+ if len(updates)>0 { store=updates[0] }
+ routes:=http.NewServeMux()
+ routes.Handle("/",h)
+ registerOTAStatus(routes,store,func(next http.HandlerFunc) http.HandlerFunc {
+  return requireAdministrator(manager,next,false)
+ })
+ protected:=requireAdministrator(manager,routes,true)
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if manager == nil {
 			http.Error(w, "administrator credentials unavailable", http.StatusServiceUnavailable)
@@ -94,14 +120,9 @@ func adminDashboard(h http.Handler, manager *adminauth.Manager) http.Handler {
 		commandRead:=req.Method==http.MethodGet && strings.HasPrefix(req.URL.Path,"/api/v1/devices/") && strings.HasSuffix(req.URL.Path,"/commands")
   if commandRead || (req.Method != http.MethodGet && req.Method != http.MethodHead) {
    if !commandRead && !sameOriginDashboard(req) { http.Error(w,"same-origin dashboard required",403); return }
-			user,ok:=manager.User(token(req))
-			if !ok {
-				w.Header().Set("Cache-Control","no-store")
-				http.Error(w,"administrator sign-in required",401)
-				return
-			}
-			req=req.WithContext(context.WithValue(req.Context(),adminContextKey{},user))
+   protected(w,req)
+   return
 		}
-		h.ServeHTTP(w,req)
+		routes.ServeHTTP(w,req)
 	})
 }

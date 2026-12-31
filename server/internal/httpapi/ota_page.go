@@ -8,7 +8,7 @@ import (
 var otaHTML []byte
 //go:embed dashboard/ota.js
 var otaJS []byte
-func registerOTAPage(mux *http.ServeMux){
- mux.HandleFunc("GET /ota",staticAsset("text/html; charset=utf-8",otaHTML))
- mux.HandleFunc("GET /assets/ota.js",staticAsset("application/javascript; charset=utf-8",otaJS))
+func registerOTAPage(mux *http.ServeMux,protect func(http.HandlerFunc)http.HandlerFunc){
+ mux.HandleFunc("GET /ota",protect(staticAsset("text/html; charset=utf-8",otaHTML)))
+ mux.HandleFunc("GET /assets/ota.js",protect(staticAsset("application/javascript; charset=utf-8",otaJS)))
 }

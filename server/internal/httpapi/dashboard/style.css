@@ -279,7 +279,7 @@ body:not([data-device]) .journal-panel { margin-top:12px }
 .auth-field input { width:100%; min-height:38px; padding:8px 10px; background:var(--bg); border:1px solid var(--line); border-radius:6px; color:var(--text) }
 .auth-field input:focus-visible { outline:2px solid var(--blue); outline-offset:2px }
 .auth-dialog #auth-feedback { min-height:1.5em }
-#auth-button { flex:none }
+#auth-button,#ota-link { flex:none }
 @media (max-width:699px) {
   .topbar-actions { gap:8px }
   .auth-field input { font-size:16px; min-height:44px }

@@ -94,6 +94,14 @@ func (m *Manager) clean(now time.Time) {
 	}
 }
 func (m *Manager) User(token string) (string,bool) {
+ return m.user(token,true)
+}
+// Check validates a session without prolonging its idle lifetime. Passive
+// status polling (e.g. OTA progress) is not administrator activity.
+func (m *Manager) Check(token string) (string,bool) {
+ return m.user(token,false)
+}
+func (m *Manager) user(token string,renew bool) (string,bool) {
 	key,ok:=tokenKey(token)
 	if !ok { return "",false }
 	m.mu.Lock()
@@ -102,8 +110,7 @@ func (m *Manager) User(token string) (string,bool) {
 	m.clean(now)
 	s,ok:=m.sessions[key]
 	if !ok { return "",false }
-	s.last=now
-	m.sessions[key]=s
+	if renew { s.last=now; m.sessions[key]=s }
 	return s.user,true
 }
 func (m *Manager) Logout(token string) {
