@@ -43,6 +43,7 @@ func (s *Store) Poll(ctx context.Context,device string,p Poll)(PollReply,error){
  !ValidHash(p.ELF)||!ValidHash(p.KeySHA256)||!cleanVersion.MatchString(p.Firmware)||
  p.SlotBytes<=0||p.SlotBytes>16*1024*1024||len(p.Profile)>64||(p.PendingJob!=""&&!validID(p.PendingJob)){return out,ErrInvalid}
  tx,e:=s.db.BeginTx(ctx,nil);if e!=nil{return out,e};defer tx.Rollback()
+ if e=observe(ctx,tx,device,p.ELF);e!=nil{return out,e}
  // A durable terminal receipt lets a rebooted controller clear its NVS
  // record even if it lost the final ACK before changing boot/session.
  if p.PendingJob!="" {
@@ -134,5 +135,10 @@ func (s *Store) Report(ctx context.Context,device string,p Report)(Ack,error){
  if p.State!=j.State {j.transition(p.State,p.Code)}else{j.Updated=time.Now().UTC()}
  j.Bytes=p.Bytes;j.Sequence=p.Sequence;j.ReportHash=hash
  if e=save(ctx,tx,j);e!=nil{return ack,e}
+ if p.State=="succeeded" {
+  if e=confirm(ctx,tx,device,j.Release.ELF,j.OriginalELF);e!=nil{return ack,e}
+ }else if p.State=="failed"||p.State=="rolled_back" {
+  if e=observe(ctx,tx,device,j.OriginalELF);e!=nil{return ack,e}
+ }
  return Ack{Version,j.ID,j.Sequence,j.State},tx.Commit()
 }

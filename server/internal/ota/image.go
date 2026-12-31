@@ -93,7 +93,24 @@ func (s *Store) key()([]byte,string,error){
 // executable (v2 signature verification). The verifier is an operator-installed
 // trusted executable, never supplied by a network request. No signing key lives here.
 func (s *Store) Import(ctx context.Context, path, verifier string)(Release,error){
+ return s.ImportChannel(ctx,path,verifier,Stable)
+}
+
+func (s *Store) ImportChannel(ctx context.Context,path,verifier,channel string)(Release,error){
+ if channel!=Stable&&channel!=Test{return Release{},ErrInvalid}
  b,e:=readLimited(path,MaxImage);if e!=nil{return Release{},e}
+ return s.importBytes(ctx,b,verifier,channel)
+}
+
+// Stream input from SSH without an unbounded upload or a temporary remote file.
+func (s *Store) ImportReader(ctx context.Context,reader io.Reader,verifier,channel string)(Release,error){
+ if channel!=Stable&&channel!=Test{return Release{},ErrInvalid}
+ b,e:=io.ReadAll(io.LimitReader(reader,MaxImage+1));if e!=nil{return Release{},e}
+ if len(b)>MaxImage{return Release{},errors.New("file too large")}
+ return s.importBytes(ctx,b,verifier,channel)
+}
+
+func (s *Store) importBytes(ctx context.Context,b []byte,verifier,channel string)(Release,error){
  r,e:=inspectImage(b);if e!=nil{return r,e}
  key,fp,e:=s.key();if e!=nil{return r,e}
  if !filepath.IsAbs(verifier){return r,errors.New("espsecure executable must be an absolute path")}
@@ -106,5 +123,5 @@ func (s *Store) Import(ctx context.Context, path, verifier string)(Release,error
  if e=cmd.Run();e!=nil{return r,fmt.Errorf("espsecure signature verification failed: %w",e)}
  verified,e:=readLimited(image,MaxImage);if e!=nil||digest(verified)!=r.SHA256{return r,errors.New("staged image changed during verification")}
  r.KeySHA256=fp;r.ImportedAt=time.Now().UTC()
- return r,s.publish(ctx,r,image)
+ return s.publish(ctx,r,image,channel)
 }

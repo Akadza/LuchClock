@@ -22,7 +22,7 @@ var (
  ErrMissing=errors.New("ota_not_found")
 )
 const MaxReleases=32
-const MaxJobs=1000
+const KeepTestReleases=10
 
 type Store struct { db *sql.DB; dir string }
 const schema=`
@@ -44,40 +44,20 @@ func Open(dir string)(*Store,error){
  var version,appID int
  e=tx.QueryRow("PRAGMA user_version").Scan(&version)
  if e==nil{e=tx.QueryRow("PRAGMA application_id").Scan(&appID)}
- if e==nil&&((version==0&&appID!=0)||(version==1&&appID!=1280267329)){e=errors.New("not a LuchClock OTA database")}
- if e==nil&&version!=0&&version!=1{e=errors.New("unsupported OTA database schema")}
+ if e==nil&&((version==0&&appID!=0)||(version>0&&appID!=1280267329)){e=errors.New("not a LuchClock OTA database")}
+ if e==nil&&version!=0&&version!=1&&version!=2{e=errors.New("unsupported OTA database schema")}
  if e==nil&&version==0{_,e=tx.Exec(schema+"PRAGMA application_id=1280267329; PRAGMA user_version=1;")}
+ if e==nil&&version<2{e=migrateReleases(tx)}
  if e==nil{e=tx.Commit()}else{tx.Rollback()}
  if e!=nil{db.Close();return nil,e}
  return &Store{db:db,dir:dir},nil
 }
 func (s *Store) Close()error{return s.db.Close()}
 func (s *Store) imagePath(sha string)string{return filepath.Join(s.dir,sha+".bin")}
-func (s *Store) publish(ctx context.Context,r Release,stage string)error{
- tx,e:=s.db.BeginTx(ctx,nil);if e!=nil{return e};defer tx.Rollback()
- var old []byte
- e=tx.QueryRowContext(ctx,"SELECT payload FROM release WHERE sha=?",r.SHA256).Scan(&old)
- if e==nil{return tx.Commit()};if !errors.Is(e,sql.ErrNoRows){return e}
- var n int
- if e=tx.QueryRowContext(ctx,"SELECT count(*) FROM release").Scan(&n);e!=nil{return e};if n>=MaxReleases{return errors.New("release capacity reached")}
- // Hold the writer transaction through publication; never overwrite a release.
- // A crash before commit can leave an orphan file; reimport validates it.
- target:=s.imagePath(r.SHA256)
- if e=os.Link(stage,target);e!=nil {
-  if !errors.Is(e,os.ErrExist){return e}
-  existing,err:=readLimited(target,MaxImage);if err!=nil||digest(existing)!=r.SHA256{return errors.New("existing image differs")}
- }
- if e=os.Chmod(target,0400);e!=nil{return e}
- f,e:=os.Open(target);if e!=nil{return e};e=f.Sync();f.Close();if e!=nil{return e}
- d,e:=os.Open(s.dir);if e!=nil{return e};e=d.Sync();d.Close();if e!=nil{return e}
- data,e:=json.Marshal(r);if e!=nil{return e}
- if _,e=tx.ExecContext(ctx,"INSERT INTO release(sha,version,payload) VALUES(?,?,?)",r.SHA256,r.Version,data);e!=nil{return e}
- return tx.Commit()
-}
 type queryer interface{QueryRowContext(context.Context,string,...any)*sql.Row}
 func release(ctx context.Context,q queryer,sha string)(Release,error){
  var r Release;var data []byte
- e:=q.QueryRowContext(ctx,"SELECT payload FROM release WHERE sha=?",sha).Scan(&data)
+ e:=q.QueryRowContext(ctx,"SELECT payload FROM release WHERE sha=? AND available=1",sha).Scan(&data)
  if errors.Is(e,sql.ErrNoRows){return r,ErrMissing};if e!=nil{return r,e};e=json.Unmarshal(data,&r);return r,e
 }
 type Transition struct { State string `json:"state"`; At time.Time `json:"at"`; Code string `json:"code,omitempty"` }
@@ -115,7 +95,6 @@ func (s *Store) Schedule(ctx context.Context,id,sha string)(Job,error){
  tx,e:=s.db.BeginTx(ctx,nil);if e!=nil{return j,e};defer tx.Rollback()
  var n int
  if e=tx.QueryRowContext(ctx,"SELECT count(*) FROM job WHERE active=1").Scan(&n);e!=nil{return j,e};if n>0{return j,ErrConflict}
- if e=tx.QueryRowContext(ctx,"SELECT count(*) FROM job").Scan(&n);e!=nil{return j,e};if n>=MaxJobs{return j,errors.New("job history capacity reached")}
  r,e:=release(ctx,tx,sha);if e!=nil{return j,e}
  _,fp,e:=s.key();if e!=nil||fp!=r.KeySHA256{return j,errors.New("release signing key does not match configured public key")}
  // Validate the immutable image again when an operator schedules it.
@@ -138,17 +117,16 @@ func (s *Store) End(ctx context.Context,id string,resolve bool)(Job,error){
 type Status struct{
  Enabled bool `json:"enabled"`
  ProtocolVersion int `json:"protocol_version"`
- Releases []Release `json:"releases"`
+ Releases []ReleaseInfo `json:"releases"`
  Jobs []Job `json:"jobs"`
 }
 func (s *Store) Status(ctx context.Context)(Status,error){
- result:=Status{true,Version,[]Release{},[]Job{}}
+ result:=Status{true,Version,[]ReleaseInfo{},[]Job{}}
  // Use a single read snapshot to avoid showing half a transition.
  tx,e:=s.db.BeginTx(ctx,nil);if e!=nil{return result,e};defer tx.Rollback()
- rows,e:=tx.QueryContext(ctx,"SELECT payload FROM release ORDER BY rowid DESC");if e!=nil{return result,e}
- for rows.Next(){var data []byte;var r Release;if e=rows.Scan(&data);e==nil{e=json.Unmarshal(data,&r)};if e!=nil{rows.Close();return result,e};result.Releases=append(result.Releases,r)}
- e=rows.Err();rows.Close();if e!=nil{return result,e}
- rows,e=tx.QueryContext(ctx,"SELECT payload FROM job ORDER BY active DESC,rowid DESC LIMIT 50");if e!=nil{return result,e}
+ result.Releases,e=releaseCatalog(ctx,tx)
+ if e!=nil{return result,e}
+ rows,e:=tx.QueryContext(ctx,"SELECT payload FROM job ORDER BY active DESC,rowid DESC LIMIT 50");if e!=nil{return result,e}
  for rows.Next(){var data []byte;var j Job;if e=rows.Scan(&data);e==nil{e=json.Unmarshal(data,&j)};if e!=nil{rows.Close();return result,e};result.Jobs=append(result.Jobs,j)}
  e=rows.Err();rows.Close();if e!=nil{return result,e};return result,tx.Commit()
 }

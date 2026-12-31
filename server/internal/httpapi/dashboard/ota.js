@@ -41,7 +41,7 @@ async function refresh() {
       const last = job.history[job.history.length-1];
       row(jobsEl, job.device+' · '+job.release.firmware_version, (labels[job.state] || job.state)+' · '+percent+'%'+(stale?' · нет новых отчётов':'')+(job.blocked?' · '+job.blocked:'')+(last.code?' · '+last.code:''));
     }
-    for (const release of data.releases) row(releasesEl, release.firmware_version, release.idf_version+' · '+(release.size_bytes/1048576).toFixed(2)+' МиБ · '+release.sha256.slice(0,12));
+    for (const release of data.releases) row(releasesEl, release.firmware_version, (release.channel==='stable'?'Стабильная':'Тестовая')+(release.protected&&release.channel==='test'?' · защищена':'')+' · '+(release.size_bytes/1048576).toFixed(2)+' МиБ · '+release.sha256.slice(0,12));
     if (!data.jobs.length) row(jobsEl,'Нет заданий','');
     if (!data.releases.length) row(releasesEl,'Нет прошивок','');
   } catch {

@@ -48,7 +48,7 @@ func registerOTAController(mux *http.ServeMux,registry *devices.Registry,store *
 }
 func registerOTAStatus(mux *http.ServeMux,store *ota.Store,protect func(http.HandlerFunc)http.HandlerFunc){
  mux.HandleFunc("GET /api/v1/ota",protect(func(w http.ResponseWriter,r *http.Request){
-  if store==nil{otaReply(w,ota.Status{Enabled:false,ProtocolVersion:ota.Version,Releases:[]ota.Release{},Jobs:[]ota.Job{}},nil);return}
+  if store==nil{otaReply(w,ota.Status{Enabled:false,ProtocolVersion:ota.Version,Releases:[]ota.ReleaseInfo{},Jobs:[]ota.Job{}},nil);return}
   value,e:=store.Status(r.Context());otaReply(w,value,e)
  }))
  registerOTAPage(mux,protect)
