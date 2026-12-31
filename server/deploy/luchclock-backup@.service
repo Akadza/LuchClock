@@ -1,0 +1,20 @@
+[Unit]
+Description=LuchClock verified local backup (%i)
+After=luchclock@%i.service
+
+[Service]
+Type=oneshot
+User=%i
+WorkingDirectory=/home/%i/LuchClock/server
+EnvironmentFile=/etc/luchclock/lan.conf
+ExecStart=/usr/bin/python3 /home/%i/LuchClock/server/tools/backup.py create --server /home/%i/LuchClock/server --journal /home/%i/.local/share/luchclock/journals.sqlite3
+TimeoutStartSec=10min
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=full
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX
+Nice=10
+IOSchedulingClass=idle

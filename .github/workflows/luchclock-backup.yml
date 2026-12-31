@@ -1,0 +1,29 @@
+name: LuchClock backup tests
+
+on:
+  push:
+    paths:
+      - 'server/tools/backup.py'
+      - 'server/tests/backup_test.py'
+      - 'server/internal/journal/*.sql'
+      - 'server/internal/ota/**'
+      - 'server/deploy/luchclock-backup@.*'
+      - '.github/workflows/luchclock-backup.yml'
+  pull_request:
+    paths:
+      - 'server/tools/backup.py'
+      - 'server/tests/backup_test.py'
+      - 'server/internal/journal/*.sql'
+      - 'server/internal/ota/**'
+      - 'server/deploy/luchclock-backup@.*'
+      - '.github/workflows/luchclock-backup.yml'
+permissions:
+  contents: read
+
+jobs:
+  backup-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s server/tests -p backup_test.py -v
+      - run: systemd-analyze verify server/deploy/luchclock-backup@.service server/deploy/luchclock-backup@.timer

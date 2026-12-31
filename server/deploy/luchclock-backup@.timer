@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily LuchClock backup (%i)
+
+[Timer]
+OnCalendar=*-*-* 03:15:00
+Persistent=true
+AccuracySec=1min
+Unit=luchclock-backup@%i.service
+
+[Install]
+WantedBy=timers.target
