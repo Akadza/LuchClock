@@ -50,6 +50,7 @@ type Status struct {
 	OffsetMS *float64 `json:"offset_ms,omitempty"`
 	DelayMS *float64 `json:"delay_ms,omitempty"`
 	Stratum *uint32 `json:"stratum,omitempty"`
+	PacketSpike *bool `json:"packet_spike,omitempty"`
 }
 
 type cached struct {
@@ -180,16 +181,19 @@ func packetMetrics(p map[string]variant,s *Status) {
 	}
 	leap,a:=get(0); stratum,b:=get(3)
 	t1,c:=get(8); t2,d:=get(9); t3,e:=get(10); t4,f:=get(11); count,g:=get(13)
-	var ignored bool
-	flag:=!bytes.Equal(bytes.TrimSpace((*v)[12]),[]byte("null")) && json.Unmarshal((*v)[12],&ignored)==nil
+	var spike bool
+	flag:=!bytes.Equal(bytes.TrimSpace((*v)[12]),[]byte("null")) && json.Unmarshal((*v)[12],&spike)==nil
 	const maxTimestamp = uint64(1<<62)
-	if !(a&&b&&c&&d&&e&&f&&g&&flag) || ignored || leap>2 || stratum<1 || stratum>15 || count==0 ||
+	if !(a&&b&&c&&d&&e&&f&&g&&flag) || leap>2 || stratum<1 || stratum>15 || count==0 ||
 		t1==0 || t2==0 || t3==0 || t4==0 || t1>maxTimestamp || t2>maxTimestamp || t3>maxTimestamp || t4>maxTimestamp || t4<t1 || t3<t2 { return }
 	delay:=float64((int64(t4)-int64(t1))-(int64(t3)-int64(t2)))/1000
 	if delay<0 { return }
 	offset:=(float64(int64(t2)-int64(t1))+float64(int64(t3)-int64(t4)))/2000
 	level:=uint32(stratum)
-	s.DelayMS,s.OffsetMS,s.Stratum=&delay,&offset,&level
+	// systemd exposes the last response even when its clock filter rejected
+	// it as a spike. Keep the raw measurement, and mark it explicitly.
+	// Never advance LastSyncAt or derive the sync state from this packet.
+	s.DelayMS,s.OffsetMS,s.Stratum,s.PacketSpike=&delay,&offset,&level,&spike
 }
 
 func collect(ctx context.Context, run func(context.Context,string,...string)([]byte,error), marker func()(time.Time,error), now func()time.Time) Status {

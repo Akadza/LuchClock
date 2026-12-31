@@ -234,6 +234,7 @@ function drawNTP(value, live) {
   setDiagnostic('ntp-poll',number(d?.poll_seconds,' с'));
   setDiagnostic('ntp-last',ntpDate(d?.last_sync_at));
   setDiagnostic('ntp-age',number(d?.last_sync_age_seconds,' с'));
+  setDiagnostic('ntp-packet',typeof d?.packet_spike==='boolean' ? (d.packet_spike ? 'Отброшен: выброс' : 'Без выброса') : '—');
   setDiagnostic('ntp-offset',number(d?.offset_ms,' мс',3));
   setDiagnostic('ntp-delay',number(d?.delay_ms,' мс',3));
   setDiagnostic('ntp-stratum',number(d?.stratum,''));

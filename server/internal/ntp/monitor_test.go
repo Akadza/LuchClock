@@ -60,7 +60,7 @@ func TestCollect(t *testing.T) {
 			if s.CheckedAt==nil || !s.CheckedAt.Equal(now) {t.Fatal("missing collection time")}
 			if tc.name=="fresh" {
 				if s.ServerAddress!="192.168.3.2" || s.PollSeconds==nil || *s.PollSeconds!=32 ||
-					s.OffsetMS==nil || *s.OffsetMS!=1 || s.DelayMS==nil || *s.DelayMS!=5 || s.Stratum==nil || *s.Stratum!=2 || calls!=2 {
+					s.OffsetMS==nil || *s.OffsetMS!=1 || s.DelayMS==nil || *s.DelayMS!=5 || s.Stratum==nil || *s.Stratum!=2 || s.PacketSpike==nil || *s.PacketSpike || calls!=2 {
 					t.Fatalf("bad properties: %+v",s)
 				}
 			}
@@ -71,7 +71,6 @@ func TestCollect(t *testing.T) {
 
 func TestPacketMetricsRejectInvalidSample(t *testing.T) {
 	for _,bad:=range []string{
-		strings.Replace(sample,",false,1,0",",true,1,0",1),
 		strings.Replace(sample,",false,1,0",",false,0,0",1),
 		strings.Replace(sample,"[0,4,4,2","[3,4,4,2",1),
 		strings.Replace(sample,"1006000","1000001",1),
@@ -82,7 +81,7 @@ func TestPacketMetricsRejectInvalidSample(t *testing.T) {
 		if err!=nil {t.Fatal(err)}
 		var s Status
 		packetMetrics(p,&s)
-		if s.DelayMS!=nil || s.OffsetMS!=nil || s.Stratum!=nil {t.Fatalf("accepted invalid sample: %+v",s)}
+		if s.DelayMS!=nil || s.OffsetMS!=nil || s.Stratum!=nil || s.PacketSpike!=nil {t.Fatalf("accepted invalid sample: %+v",s)}
 	}
 }
 
@@ -118,4 +117,30 @@ func TestCappedOutput(t *testing.T) {
 	var b cappedBuffer
 	if _,err:=b.Write(make([]byte,maxOutput));err!=nil {t.Fatal(err)}
 	if _,err:=b.Write([]byte{1});err==nil {t.Fatal("unbounded output")}
+}
+
+// The actual Debian timesync1 response supplied by the towerclock operator.
+// It is a valid measurement, but the systemd filter did NOT apply it.
+func TestTowerclockSpike(t *testing.T) {
+ raw := strings.Replace(sample,`[0,4,4,2,-20,0,0,[1,2,3,4],1000000,1003500,1004500,1006000,false,1,0]`,
+  `[0,3,4,5,-23,33111,37887,[104,40,149,189],1798703383811981,1798703383813059,1798703383813061,1798703383813015,true,92,740]`,1)
+ raw = strings.Replace(raw,"32000000","2048000000",1)
+ now:=time.Date(2026,12,31,8,4,30,0,time.UTC)
+ last:=now.Add(-2938*time.Second)
+ run:=func(_ context.Context,path string,_ ...string)([]byte,error) {
+  if path=="/usr/bin/timedatectl" { return []byte("NTP=yes\nNTPSynchronized=yes\n"),nil }
+  return []byte(raw),nil
+ }
+ s:=collect(context.Background(),run,func()(time.Time,error){return last,nil},func()time.Time{return now})
+ if s.PacketSpike==nil || !*s.PacketSpike || s.OffsetMS==nil || *s.OffsetMS!=0.562 ||
+  s.DelayMS==nil || *s.DelayMS!=1.032 || s.Stratum==nil || *s.Stratum!=5 ||
+  s.State!=Synced || s.LastSyncAt==nil || !s.LastSyncAt.Equal(last) { t.Fatalf("towerclock: %+v",s) }
+ var c Cache
+ c.Set(s,now)
+ if got:=c.Snapshot(now);got.State!=Synced || got.LastSyncAgeSeconds==nil || *got.LastSyncAgeSeconds!=2938 {t.Fatalf("age: %+v",got)}
+ b,e:=json.Marshal(s);if e!=nil || !strings.Contains(string(b),`"packet_spike":true`) {t.Fatalf("wire: %s %v",b,e)}
+ // Fresh clock data must not be manufactured from a discarded sample.
+ old:=now.Add(-6145*time.Second)
+ s=collect(context.Background(),run,func()(time.Time,error){return old,nil},func()time.Time{return now})
+ if s.State!=Holdover || s.LastSyncAt==nil || !s.LastSyncAt.Equal(old) {t.Fatalf("spike masked stale sync: %+v",s)}
 }
