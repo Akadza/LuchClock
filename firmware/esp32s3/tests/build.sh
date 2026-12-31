@@ -13,6 +13,7 @@ defaults=sdkconfig.defaults
 if [[ $profile != virtual ]]; then defaults+=";tests/$profile.defaults"; fi
 build="build-ci-$profile"
 mkdir -p "$build"
+cp dependencies.lock "$build/expected.lock"
 idf.py --version
 idf.py -B "$build" -D "SDKCONFIG=$PWD/$build/sdkconfig" -D "SDKCONFIG_DEFAULTS=$defaults" build size
 grep -Fx "CONFIG_LUCH_${expected}=y" "$build/sdkconfig"
@@ -20,7 +21,7 @@ grep -Fx 'CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y' "$build/sdkconfig"
 grep -Fx 'CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y' "$build/sdkconfig"
 sha256sum "$build/luchclock.bin"
 if [[ $profile == as5600 ]]; then
-  cat dependencies.lock
+  cmp "$build/expected.lock" dependencies.lock
   json=$(find managed_components/espressif__cjson -name cJSON.c -print -quit)
   test -n "$json"
   gcc -O2 -c "$json" -o "$build/json.o"
@@ -30,3 +31,4 @@ if [[ $profile == as5600 ]]; then
       "$build/json.o" -lm -o "$build/client"
   "$build/client" >"$build/frames.jsonl"
 fi
+python3 -B tests/enroll_test.py

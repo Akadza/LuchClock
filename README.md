@@ -1,6 +1,21 @@
 # LuchClock
 
-**Ветка feature/esp32-server:** новая архитектура и сервер описаны в [плане](docs/09-esp32-server-plan.md), [архитектуре ESP32-S3](firmware/esp32s3/ARCHITECTURE.md) и [выборе SDK](firmware/esp32s3/SDK.md) и [аудите прежней прошивки](firmware/esp32s3/LEGACY-AUDIT.md). Сервер Go — каталог server/. Следующее описание относится к исторической ESP8266; новая прошивка ещё не реализована.
+Ветка `feature/esp32-server` содержит [сервер Go](server/),
+[стенд ESP32-S3 на ESP-IDF v6.1.1](firmware/esp32s3/README.md)
+и прежний проект ESP8266. Для S3 начинать с виртуального профиля.
+Проверить модель на ПК без платы можно из корня репозитория.
+
+```bash
+bash firmware/esp32s3/tests/run.sh
+```
+
+[Математика и эксперименты](firmware/esp32s3/CONTROL.md) ·
+[Архитектура](firmware/esp32s3/ARCHITECTURE.md) ·
+[Выбор SDK](firmware/esp32s3/SDK.md) ·
+[План проекта](docs/09-esp32-server-plan.md) ·
+[Аудит исходников](firmware/esp32s3/LEGACY-AUDIT.md).
+
+## Историческая прошивка ESP8266
 
 Контроллер башенных часов на ESP8266 с ACE-128 через PCF8574, локальным веб-интерфейсом и NTP. Двигатель только вперёд, безопасный старт OFF. Четыре независимых устройства. AS5600 и автоматический алгоритм движения — будущие этапы.
 

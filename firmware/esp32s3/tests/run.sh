@@ -5,13 +5,17 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 compiler=${CXX:-g++}
 flags=(-std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -fsanitize=undefined -fno-sanitize-recover=all -Icomponents/clock_core/include -I../../src/encoder)
-shopt -s nullglob
-sources=(components/clock_core/*.cpp)
+objects=()
+for source in components/clock_core/*.cpp; do
+  obj="$tmp/$(basename "$source" .cpp).o"
+  "$compiler" "${flags[@]}" -c "$source" -o "$obj"
+  objects+=("$obj")
+done
 for test in tests/*.cpp; do
-  "$compiler" "${flags[@]}" "$test" "${sources[@]}" -o "$tmp/test"
+  "$compiler" "${flags[@]}" "$test" "${objects[@]}" -o "$tmp/test"
   "$tmp/test"
 done
-"$compiler" "${flags[@]}" tools/bench.cpp "${sources[@]}" -o "$tmp/bench"
+"$compiler" "${flags[@]}" tools/bench.cpp "${objects[@]}" -o "$tmp/bench"
 "$tmp/bench" <tests/demo.txt >"$tmp/results"
 grep -q 'mode=auto run=1 fault=none' "$tmp/results"
 grep -q 'mode=off run=0 fault=no_motion' "$tmp/results"

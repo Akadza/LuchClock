@@ -38,7 +38,7 @@ class Transport {
     static esp_err_t event(esp_http_client_event_t* e) {
         auto& self=*static_cast<Transport*>(e->user_data);
         if (e->event_id==HTTP_EVENT_ON_FINISH) self.finished_=true;
-        if (e->event_id!=HTTP_EVENT_ON_DATA) return ESP_OK;
+        if (e->event_id!=HTTP_EVENT_ON_DATA || !e->data_len) return ESP_OK;
         if (e->data_len<0 || self.used_+std::size_t(e->data_len)>=sizeof(self.response_) ||
             millis()-self.started_>cfg::networkTimeoutMs || std::memchr(e->data,0,e->data_len)) {
             self.failed_=true;
@@ -152,8 +152,8 @@ void sender(void*) {
         } else {
             transport.close();
             if (!retries) ESP_LOGW(tag,"Exchange interrupted, retaining pending events");
-            const auto delay=(1000u<<retries)+esp_random()%250;
-            if (retries<3) ++retries;
+            const auto delay=(cfg::retryInitialMs<<retries)+esp_random()%cfg::retryJitterMs;
+            if (retries<cfg::retryMaxShift) ++retries;
             vTaskDelay(pdMS_TO_TICKS(delay));
         }
     }

@@ -19,7 +19,7 @@ void station(void*,esp_event_base_t base,int32_t id,void*) {
         (base==IP_EVENT && id==IP_EVENT_STA_LOST_IP)) connected.store(false);
 }
 void syncTime(timeval* tv) {
-    if (!tv || tv->tv_sec<1704067200 || tv->tv_usec<0 || tv->tv_usec>=1000000) return;
+    if (!tv || tv->tv_sec<cfg::earliestEpoch || tv->tv_usec<0 || tv->tv_usec>=1000000) return;
     const Reference ref{Ms(tv->tv_sec)*1000+Ms(tv->tv_usec/1000)+cfg::localUtcOffsetMs,millis()};
     xQueueOverwrite(times,&ref);
 }

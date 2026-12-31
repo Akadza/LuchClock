@@ -12,7 +12,8 @@ Notice notice(Entry e) {
     switch (e.kind) {
         case Event::Faulted: return {name(static_cast<Fault>(e.value)),"critical",e.value};
         case Event::LostSensor: case Event::SaveFailed: return {name(e.kind),"error",e.value};
-        case Event::LostHour: case Event::ClockJump: case Event::Limit:
+        case Event::LostHour: return {name(e.kind),e.value?"critical":"warning",e.value};
+        case Event::ClockJump: case Event::Limit:
         case Event::TimeLost: return {name(e.kind),"warning",e.value};
         default: return {name(e.kind),"info",e.value};
     }

@@ -30,7 +30,7 @@ void Controller::disarm() {
     mode_ = Mode::Off;
     const bool known = sensor_.known();
     sensor_.policy(true);
-    if (known && !sensor_.known()) event(Event::LostHour);
+    if (known && !sensor_.known()) event(Event::LostHour,!sensor_.valid());
     event(Event::Off);
 }
 void Controller::trip(Fault fault) {
@@ -162,7 +162,7 @@ void Controller::tick(Ms now, const Sample* sample, const Reference* sync) {
     sensor_.expire(now, running_);
     if (sample && sensor_.feed(*sample, now_, running_, offset(), active_.encoderStableSamples)
         && running_ && sample->at > started_) progress_ = sample->at;
-    if (known && !sensor_.known()) event(Event::LostHour);
+    if (known && !sensor_.known()) event(Event::LostHour,!sensor_.valid());
     if (observed && !sensor_.valid()) event(Event::LostSensor);
     if (deadline) trip(Fault::Deadline);
     else if (!sensor_.valid()) {

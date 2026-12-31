@@ -128,6 +128,17 @@ static void gaps() {
     boundary.read(300,100);
     for (int i=0;i<5;++i) boundary.read(0,100);
     CHECK(!boundary.c.sensor().known() && boundary.c.mode()==Mode::Off);
+    // A changed calibration can move the zero crossing away from raw zero.
+    Rig calibrated(Record{{},120,true});
+    calibrated.hold(3975);
+    CHECK(calibrated.c.hour(11));
+    calibrated.hold(3978);
+    CHECK(calibrated.c.sensor().known() && calibrated.c.sensor().position()==32);
+    calibrated.hold(4095);
+    CHECK(!calibrated.c.sensor().known() && calibrated.c.hour(3));
+    calibrated.hold(4095,40); // Replenish the physical budget after the hand adjustment.
+    calibrated.hold(2);
+    CHECK(calibrated.c.sensor().position()/cfg::turn==3);
     Rig slow;
     slow.manual();
     CHECK(slow.c.forward());

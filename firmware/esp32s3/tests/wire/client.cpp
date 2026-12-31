@@ -4,6 +4,8 @@
 
 using namespace luch;
 int main() {
+    CHECK(std::strcmp(v1::notice({0,Event::LostHour,1}).level,"critical")==0);
+    CHECK(std::strcmp(v1::notice({0,Event::LostHour,0}).level,"warning")==0);
     v1::Session s;
     constexpr auto boot="abcd0123456789abcdef0123456789ab";
     constexpr auto welcome=R"({"protocol_version":1,"session_id":"11111111111111111111111111111111"})";
