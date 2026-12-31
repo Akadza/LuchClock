@@ -1,0 +1,73 @@
+#pragma once
+#include <cstdint>
+#include <cstddef>
+
+namespace luch {
+using Ms = std::uint64_t;
+namespace cfg {
+constexpr std::uint32_t counts = 4096;
+constexpr std::uint32_t turn = 65536;
+constexpr std::uint32_t unit = turn / counts;
+constexpr std::uint32_t cycle = 12 * turn;
+constexpr Ms minuteMs = 60000;
+constexpr Ms hourMs = 60 * minuteMs;
+constexpr Ms cycleMs = 12 * hourMs;
+constexpr Ms nominalDriveMsPerMinute = 12000;
+constexpr std::uint32_t rate = 120; // normalized units / second
+constexpr std::uint16_t capacity = 128, initialCredit = 48;
+constexpr std::uint16_t reverseTolerance = 64, deadband = 32;
+constexpr Ms anomalyMs = 500, gapMs = 500, idleGapMs = 5000;
+constexpr Ms transitionMs = 1000, cooldownMs = 1000;
+constexpr Ms controlMs = 5, maxControlGapMs = 100, i2cTimeoutMs = 10;
+constexpr std::uint32_t i2cHz = 100000;
+constexpr std::uint8_t sensorAddress = 0x36, statusReg = 0x0b, rawReg = 0x0c;
+constexpr std::size_t journalSize = 100;
+constexpr Ms clockJumpMs = 2000, maxCorrectionMs = 15 * minuteMs;
+constexpr Ms autoStallMs = 5000, minStartErrorMs = 5000;
+constexpr Ms exchangeMs = 200, networkTimeoutMs = 3000;
+constexpr std::int64_t localUtcOffsetMs = 3 * 3600000;
+constexpr char ntpServer[] = "192.168.3.2";
+}
+
+// Single registry for defaults, allowed ranges, service console and storage.
+#define LUCH_SETTINGS(X) \
+    X(manualLimitSec, 900, 1, 900) \
+    X(autoLimitSec, 900, 1, 900) \
+    X(manualPauseSec, 15, 1, 300) \
+    X(calibrationGuardSec, 10, 0, 29) \
+    X(noMotionWarnSec, 300, 1, 900) \
+    X(autoStepMin, 2, 1, 10) \
+    X(wifiReconnectMs, 10000, 1000, 300000) \
+    X(wifiDiagnosticMs, 15000, 1000, 300000) \
+    X(ntpStaleSec, 86400, 60, 86400) \
+    X(encoderPollMs, 25, 5, 100) \
+    X(encoderProbeMs, 5000, 250, 10000) \
+    X(encoderStableSamples, 2, 2, 5) \
+    X(ntpRequestSec, 3600, 60, 86400)
+
+struct Settings {
+#define DECLARE(key,def,lo,hi) std::uint32_t key = def;
+    LUCH_SETTINGS(DECLARE)
+#undef DECLARE
+};
+struct Field {
+    const char* name;
+    std::uint32_t Settings::*member;
+    std::uint32_t min, max;
+};
+inline constexpr Field fields[] = {
+#define ENTRY(key,def,lo,hi) {#key, &Settings::key, lo, hi},
+    LUCH_SETTINGS(ENTRY)
+#undef ENTRY
+};
+#undef LUCH_SETTINGS
+inline bool valid(const Settings& s) {
+    for (const auto& f : fields)
+        if (s.*f.member < f.min || s.*f.member > f.max) return false;
+    return true;
+}
+inline bool operator==(const Settings& a, const Settings& b) {
+    for (const auto& f : fields) if (a.*f.member != b.*f.member) return false;
+    return true;
+}
+} // namespace luch
