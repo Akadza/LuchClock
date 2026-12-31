@@ -11,7 +11,7 @@
 <body>
   <header class="topbar"><div class="topbar-inner">
     <div class="brand"><!-- brand-logo --><span class="brand-divider"></span><span class="brand-subtitle">LuchClock</span></div>
-    <div class="topbar-actions"><div class="connection" id="connection" data-state="waiting" role="status"><span class="dot" aria-hidden="true"></span><span id="connection-text">Подключение…</span></div><button id="auth-button" class="action-button" type="button" aria-haspopup="dialog" aria-controls="auth-dialog" hidden>Войти</button><a id="ota-link" class="action-button" href="/ota" hidden>OTA</a></div>
+    <div class="topbar-actions"><div class="connection" id="connection" data-state="waiting" role="status"><span class="dot" aria-hidden="true"></span><span id="connection-text">Подключение…</span></div><button type="button" id="limits-open" class="settings-button admin-settings" aria-label="Лимиты журналов" title="Лимиты журналов" aria-haspopup="dialog" aria-controls="limits-dialog" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4l.6 2.6 1.8 1.1 2.6-.8 2 3.5-2 1.8v2l2 1.8-2 3.5-2.6-.8-1.8 1.1L14 21h-4l-.6-2.6-1.8-1.1-2.6.8-2-3.5 2-1.8v-2L3 9.4l2-3.5 2.6.8 1.8-1.1L10 3Z"/><circle cx="12" cy="12" r="3"/></svg></button><button id="auth-button" class="action-button" type="button" aria-haspopup="dialog" aria-controls="auth-dialog" hidden>Войти</button><a id="ota-link" class="action-button" href="/ota" hidden>OTA</a></div>
   </div></header>
   <main>
     <div class="overview">
@@ -48,8 +48,7 @@
       <section id="device-events" class="detail-panel journal-panel" aria-labelledby="events-title">
         <header class="detail-header">
           <h2 id="events-title">Журнал сервера</h2>
-          <span id="event-status" class="journal-status" role="status" title="Записей в журнале / лимит"></span>
-          <button type="button" class="action-button" id="limits-open" aria-haspopup="dialog" aria-controls="limits-dialog">Лимиты</button>
+          <span id="event-status" class="journal-status" role="status" title="Состояние журнала"></span>
         </header>
         <p id="event-empty" class="empty-state">Ожидание данных</p>
         <ol id="event-list" class="journal-list" tabindex="0" aria-labelledby="events-title" hidden></ol>

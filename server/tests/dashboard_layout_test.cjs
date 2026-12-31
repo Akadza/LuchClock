@@ -54,7 +54,7 @@ function measure() {
         row.innerHTML = '<time>29.12 15:57:10</time><span class="event-message">Циферблат 3 · Нет телеметрии более 10 с</span>';
         list.append(row);
       }
-      doc.getElementById('event-status').textContent = '1000 / 1000';
+      doc.getElementById('event-status').textContent = '';
       doc.getElementById('sample-time').textContent = '29.12.2026 15:57:10';
       doc.getElementById('sample-status').textContent = 'Последние данные';
     }

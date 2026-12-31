@@ -90,9 +90,11 @@ const adminSmoke = `
   const stage=sessionStorage.getItem('smoke-stage');
   if(!stage) {
     if(!get('ota-link').hidden)throw new Error('anonymous OTA link visible');
+    if(!get('limits-open').hidden)throw new Error('anonymous limits control visible');
     if((await fetch('/api/v1/ota')).status!==401)throw new Error('anonymous OTA API visible');
     sessionStorage.setItem('smoke-stage','login-for-limits');
-    get('limits-open').click();
+    await wait(()=>!get('auth-button').hidden);
+    get('auth-button').click();
     return;
   }
   await wait(()=>get('auth-dialog').open);
@@ -102,6 +104,9 @@ const adminSmoke = `
   if(location.search.includes('login='))throw new Error('stale login navigation');
   if(stage==='login-for-limits') {
     get('auth-submit').click();
+    await wait(()=>!get('auth-dialog').open&&!get('limits-open').hidden);
+    if(get('limits-open').closest('.journal-panel'))throw new Error('limits still in journal');
+    get('limits-open').click();
     await wait(()=>get('limits-dialog').open&&!get('limits-fields').disabled);
     const input=get('limits-fields').querySelector('[name=server]');
     input.value='120';input.dispatchEvent(new Event('input',{bubbles:true}));
@@ -115,6 +120,7 @@ const adminSmoke = `
     get('auth-button').click();
     await wait(()=>get('auth-button').textContent==='Войти');
     if(!get('ota-link').hidden)throw new Error('OTA still visible after logout');
+    if(!get('limits-open').hidden)throw new Error('limits still visible after logout');
     if((await fetch('/api/v1/ota')).status!==401)throw new Error('OTA still accessible after logout');
     const res=await fetch('/api/v1/auth/session');
     if((await res.json()).authenticated)throw new Error('logout failed');

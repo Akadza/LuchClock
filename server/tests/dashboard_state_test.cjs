@@ -159,7 +159,7 @@ console.log('PASS fake DOM: detail routing, selected device, diagnostics, stale 
   assert.equal(calls[0],'/api/v1/devices/clock-3/events');
   assert.equal(detailViews.get('event-list').children.length,1);
   assert.equal(detailViews.get('event-list').children[0].children[1].textContent,'Связь установлена');
-  assert.equal(value('event-status'),'1 / 100');
+  assert.equal(value('event-status'),'','hide healthy journal count');
   emit(frame(1)); await flush(); assert.equal(calls.length,1);
   journal={revision:2,limit:100,events:[{code:'link_offline',at:dataTime}]};
   emit(frame(2)); await flush(); assert.equal(calls.length,2);
@@ -285,12 +285,12 @@ console.log('PASS fake DOM: detail routing, selected device, diagnostics, stale 
   assert.equal(overviewCalls[0][0],'/api/v1/server/events');
   assert.equal(control('event-list').children[0].children[1].textContent,'Циферблат 3 · <b>Новый сигнал</b>');
   assert.equal(control('event-list').children[0].dataset.level,'warning');
-  assert.equal(value('event-status'),'2 / 100');
+  assert.equal(value('event-status'),'','hide healthy journal count');
   emit({...homeFrame,journal_degraded:true}); await flush();
   assert.equal(value('event-status'),'Ошибка записи');
   emit(homeFrame); await flush();
   assert.equal(overviewCalls.length,1,'no reload for unchanged server revision');
-  assert.equal(value('event-status'),'2 / 100');
+  assert.equal(value('event-status'),'','hide healthy journal count');
   assert.equal(control('limits-open').hidden,false);
   control('limits-open').clickHandler(); await flush();
   const inputs=()=>control('limits-fields').children.map(label=>label.children[0]);
@@ -309,7 +309,7 @@ console.log('PASS fake DOM: detail routing, selected device, diagnostics, stale 
   assert.equal(control('limits-dialog').open,false);
   assert.equal(config.limits.server,50);
   assert.equal(config.limits['clock-2'],250);
-  assert.equal(value('event-status'),'2 / 50');
+  assert.equal(value('event-status'),'','hide healthy journal count');
   control('limits-open').clickHandler(); await flush();
   assert.equal(inputs()[0].value,'50');
   conflict=true;

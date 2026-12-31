@@ -99,6 +99,7 @@ body[data-device] .device-grid { display:contents }
 .detail-header { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px }
 .detail-header h2 { font-size:var(--text-heading); font-weight:550; line-height:1.4 }
 .detail-muted,.journal-status { font-size:var(--text-meta); color:var(--muted); text-align:right }
+.journal-status:empty { display:none }
 .detail-muted[data-stale=true] { color:var(--yellow) }
 .diagnostic-list { margin:0; display:grid; grid-template-rows:repeat(4,1fr); flex:1 }
 .diagnostic-list>div { display:flex; justify-content:space-between; align-items:center; gap:8px; min-height:32px; border-bottom:1px solid var(--line) }
@@ -207,7 +208,7 @@ body.has-background { background:transparent }
   .device-settings { right:14px }
 }
 @media (max-width:699px) {
-  .device-settings,.settings-heading .settings-button { width:44px; height:44px }
+  .device-settings,.settings-heading .settings-button,.admin-settings { width:44px; height:44px }
 }
 /* At the compact mobile breakpoint the dial shrinks; use a real action row
    rather than overlaying the potentially wrapped reading note. */
@@ -289,7 +290,8 @@ body:not([data-device]) .journal-panel { margin-top:12px }
 @media (max-width:380px) {
   body[data-auth=admin] .brand-subtitle,body[data-auth=admin] .brand-divider { display:none }
   body[data-auth=admin] .topbar-actions { gap:6px }
-  body[data-auth=admin] .connection { max-width:8em }
+  body[data-auth=admin] .connection { max-width:8em; min-width:0; flex:1 }
+  body[data-auth=admin] .topbar-inner { gap:8px }
 }
 
 /* Diagnostics remain in the existing panels; additional detail is in a

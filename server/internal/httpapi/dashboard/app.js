@@ -44,7 +44,7 @@ function renderRoute(id) {
   }
   document.getElementById('device-events').hidden = false;
   document.getElementById('events-title').textContent = id ? 'Журнал событий' : 'Журнал сервера';
-  document.getElementById('limits-open').hidden = !!id || document.body.dataset.auth === 'readonly';
+  syncLimitsButton();
   detail.journalList.replaceChildren();
   detail.journalList.hidden = true;
   detail.journalEmpty.hidden = false;
@@ -338,7 +338,7 @@ async function refreshJournal(revision, force = false) {
     detail.journalList.hidden = items.length === 0;
     detail.journalEmpty.hidden = items.length !== 0;
     detail.journalEmpty.textContent = 'Событий нет';
-    detail.journalSummary = items.length + ' / ' + data.limit;
+    detail.journalSummary = '';
     journalStatus();
     detail.journalRevision = data.revision;
   } catch {
@@ -558,6 +558,12 @@ function openLimits() {
 }
 const authMode = document.body.dataset.auth;
 let adminAuth = null;
+function syncLimitsButton() {
+  // Public LAN and readonly dashboards do not expose the settings action.
+  // The local standalone development dashboard still has its editor.
+  document.getElementById('limits-open').hidden = !!selectedID ||
+    authMode === 'readonly' || (authMode === 'admin' && !adminAuth?.canManage);
+}
 document.getElementById('limits-open').addEventListener('click', () => {
   if (authMode === 'readonly') return;
   if (adminAuth) { adminAuth.requestLimits(); return; }
@@ -646,13 +652,15 @@ function installAdminUI() {
   const username = document.getElementById('auth-user');
   const password = document.getElementById('auth-password');
   const submit = document.getElementById('auth-submit');
-  let session = null, busy = false, pendingLimits = false, revision = 0;
+  let session = null, busy = false, pendingLimits = false, revision = 0, accessConfirmed = false;
   function showState(value) {
     session = value?.authenticated === true && typeof value.username === 'string' ? value.username : null;
     button.textContent = session ? 'Выйти' : 'Войти';
     button.title = session ? 'Администратор: ' + session : 'Вход администратора';
     button.hidden = false;
-    otaLink.hidden = !session;
+    accessConfirmed = !!session;
+    otaLink.hidden = !accessConfirmed;
+    syncLimitsButton();
   }
   async function check() {
     const current = ++revision;
@@ -663,7 +671,7 @@ function installAdminUI() {
       if (current === revision) showState(value);
       return session;
     } catch (error) {
-      if (current === revision) otaLink.hidden = true;
+      if (current === revision) { accessConfirmed=false; otaLink.hidden=true; syncLimitsButton(); }
       throw error;
     }
   }
@@ -697,7 +705,7 @@ function installAdminUI() {
     return fetch('/api/v1/auth/'+action, {method:'POST', cache:'no-store', signal:AbortSignal.timeout(5000),
       headers:{'Content-Type':'application/json','X-LuchClock':'dashboard'},body:JSON.stringify(body)});
   }
-  adminAuth = {needsLogin:false, showLogin, expired() { revision++; showState(null); this.needsLogin=true; },
+  adminAuth = {needsLogin:false, get canManage(){return accessConfirmed;}, showLogin, expired() { revision++; showState(null); this.needsLogin=true; },
     async requestLimits() {
       if (busy || dialog.open || limits.dialog.open || selectedID) return;
       button.disabled = true;

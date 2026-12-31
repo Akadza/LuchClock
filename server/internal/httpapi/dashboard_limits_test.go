@@ -117,7 +117,7 @@ const limitsSmoke = `
   if (!get('limits-feedback').textContent.includes('удалены')) throw new Error('confirmation missing');
   get('limits-save').click();
   await wait(() => !get('limits-dialog').open);
-  await wait(() => get('event-status').textContent === '1 / 40');
+  if (get('event-status').textContent.includes('/ 40')) throw new Error('journal count still visible');
   if (document.documentElement.scrollHeight > innerHeight) throw new Error('page overflow');
   document.body.dataset.smoke = 'saved';
 })().catch(err => {document.body.dataset.smoke = err.message;})
