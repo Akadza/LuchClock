@@ -17,9 +17,13 @@ jobs:
   idf:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [virtual, as5600, ace]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Build and measure ESP32-S3 using ESP-IDF v6.1.1
         run: |
           docker run --rm -v "$PWD:/project" -w /project/firmware/esp32s3 \
-            espressif/idf:v6.1.1 bash -ec 'idf.py --version && idf.py build && idf.py size'
+            espressif/idf:v6.1.1 bash tests/build.sh "${{ matrix.profile }}"

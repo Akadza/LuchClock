@@ -15,6 +15,7 @@ constexpr Ms cycleMs = 12 * hourMs;
 constexpr Ms nominalDriveMsPerMinute = 12000;
 constexpr std::uint32_t rate = 120; // normalized units / second
 constexpr std::uint16_t capacity = 128, initialCredit = 48;
+constexpr std::uint16_t aceCapacity = 1024, aceInitial = 512, aceReverse = 512;
 constexpr std::uint16_t reverseTolerance = 64, deadband = 32;
 constexpr Ms anomalyMs = 500, gapMs = 500, idleGapMs = 5000;
 constexpr Ms transitionMs = 1000, cooldownMs = 1000;

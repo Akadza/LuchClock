@@ -1,6 +1,8 @@
 #include "luch/observation.hpp"
 namespace luch {
 Observation::Filter Observation::make(std::uint16_t angle, std::uint8_t stable) {
+    if (legacy_) return Filter(angle, cfg::rate, cfg::aceCapacity, cfg::anomalyMs,
+                               cfg::aceReverse, stable, cfg::aceInitial, 0);
     return Filter(angle, cfg::rate, cfg::capacity, cfg::anomalyMs, cfg::reverseTolerance,
                   stable, cfg::initialCredit, cfg::deadband);
 }

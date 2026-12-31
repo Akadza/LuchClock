@@ -4,3 +4,4 @@ otadata,    data, ota,            , 0x2000
 ota_0,      app,  ota_0,          , 6M
 ota_1,      app,  ota_1,          , 6M
 luchcfg,    data, nvs,            , 128K
+luchkeys,   data, nvs,            , 64K

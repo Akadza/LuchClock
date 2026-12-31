@@ -1,14 +1,15 @@
 #include "luch/controller.hpp"
+#include "luch/ace.hpp"
 #include <algorithm>
 
 namespace luch {
-std::uint16_t minuteCenter(unsigned minute) {
-    const auto lo = (minute * cfg::counts + 59) / 60;
-    const auto hi = ((minute + 1) * cfg::counts + 59) / 60 - 1;
+std::uint16_t minuteCenter(unsigned minute, unsigned resolution) {
+    const auto lo = (minute * resolution + 59) / 60;
+    const auto hi = ((minute + 1) * resolution + 59) / 60 - 1;
     return lo + (hi-lo)/2;
 }
-Controller::Controller(const Record& boot) {
-    if (boot.sane()) saved_ = boot;
+Controller::Controller(const Record& boot, bool legacy) : sensor_(legacy) {
+    if (boot.sane() && (!legacy || boot.offset%aceScale==0)) saved_ = boot;
     active_ = saved_.settings;
     event(Event::Boot);
 }
@@ -43,7 +44,7 @@ bool Controller::setMode(Mode m) {
     if (m == Mode::Off) { disarm(); return true; }
     if (mode_ == m) return true;
     if (!ready() || (m != Mode::Manual && m != Mode::Auto)) return false;
-    if (m == Mode::Auto && (!sensor_.known() || !fresh() || pause())) return false;
+    if (m == Mode::Auto && (sensor_.legacy() || !sensor_.known() || !fresh() || pause())) return false;
     mode_ = m;
     sensor_.policy(false);
     waitUntil_ = now_ + cfg::transitionMs;
@@ -89,7 +90,8 @@ bool Controller::prepareSave(Record& out, bool calibrate) {
     if (calibrate) {
         if (!ready() || !fresh() || local()%cfg::minuteMs >= cfg::minuteMs-active_.calibrationGuardSec*1000)
             return false;
-        const auto target = minuteCenter((local()/cfg::minuteMs)%60);
+        const auto scale = sensor_.legacy() ? aceScale : 1;
+        const auto target = minuteCenter((local()/cfg::minuteMs)%60, cfg::counts/scale)*scale;
         const auto raw = (sensor_.angle()/cfg::unit+cfg::counts-offset()) % cfg::counts;
         pending_.offset = (target + cfg::counts - raw) % cfg::counts;
         if (saved_.calibrated && pending_.offset == offset()) return false;

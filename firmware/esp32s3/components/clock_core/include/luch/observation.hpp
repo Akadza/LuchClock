@@ -20,6 +20,8 @@ struct Sample {
 class Observation {
     using Filter = position_math::MovementFilter;
 public:
+    explicit Observation(bool legacy=false): legacy_(legacy) {}
+    bool legacy() const { return legacy_; }
     bool valid() const { return initialized_; }
     bool healthy(Ms now) const {
         return initialized_ && !gapRemaining_ && !switching_ && filter_.healthy()
@@ -37,7 +39,8 @@ public:
     bool hour(std::uint8_t h, Ms now) { return healthy(now) && tracker_.setHour(h); }
     void rebase(std::uint16_t newAngle);
 private:
-    static Filter make(std::uint16_t angle, std::uint8_t stable);
+    bool legacy_;
+    Filter make(std::uint16_t angle, std::uint8_t stable);
     Filter filter_ = make(0, Settings{}.encoderStableSamples);
     position_math::ClockTracker tracker_{0};
     Sample last_{};

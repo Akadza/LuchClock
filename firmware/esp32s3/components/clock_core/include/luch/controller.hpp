@@ -44,11 +44,11 @@ struct Reference {
     Ms localMs; // absolute local time at the sync, never used for elapsed deadlines
     Ms at;
 };
-std::uint16_t minuteCenter(unsigned minute);
+std::uint16_t minuteCenter(unsigned minute, unsigned resolution = cfg::counts);
 
 class Controller {
 public:
-    explicit Controller(const Record& boot = {});
+    explicit Controller(const Record& boot = {}, bool legacy = false);
     // One writer. All commands are processed just after tick on this same task.
     void tick(Ms now, const Sample* sample = nullptr, const Reference* sync = nullptr);
     bool setMode(Mode next);

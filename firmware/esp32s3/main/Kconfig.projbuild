@@ -1,0 +1,26 @@
+menu "LuchClock bench"
+    choice LUCH_PROFILE
+        prompt "Sensor and drive"
+        default LUCH_VIRTUAL
+        config LUCH_VIRTUAL
+            bool "Virtual AS5600 and motor, no GPIO"
+        config LUCH_AS5600
+            bool "Bench AS5600"
+        config LUCH_ACE
+            bool "Bench ACE-128 through PCF8574 (manual only)"
+    endchoice
+    if !LUCH_VIRTUAL
+        config LUCH_SDA
+            int "Bench SDA pin (-1 unassigned)"
+            default -1
+            range -1 47
+        config LUCH_SCL
+            int "Bench SCL pin (-1 unassigned)"
+            default -1
+            range -1 47
+        config LUCH_RUN_PIN
+            int "Active-high bench indicator pin (-1 read-only, NO power circuit)"
+            default -1
+            range -1 47
+    endif
+endmenu
