@@ -11,3 +11,10 @@ for test in tests/*.cpp; do
   "$compiler" "${flags[@]}" "$test" "${sources[@]}" -o "$tmp/test"
   "$tmp/test"
 done
+"$compiler" "${flags[@]}" tools/bench.cpp "${sources[@]}" -o "$tmp/bench"
+"$tmp/bench" <tests/demo.txt >"$tmp/results"
+grep -q 'mode=auto run=1 fault=none' "$tmp/results"
+grep -q 'mode=off run=0 fault=no_motion' "$tmp/results"
+tail -1 "$tmp/results" | grep -q 'mode=off run=0 fault=none'
+if grep -q 'blocked or invalid' "$tmp/results"; then cat "$tmp/results"; exit 1; fi
+echo 'PASS interactive virtual bench and fault recovery'

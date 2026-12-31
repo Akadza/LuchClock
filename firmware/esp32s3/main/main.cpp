@@ -1,6 +1,7 @@
+#include "uplink.hpp"
 #include "platform.hpp"
 #include "luch/console.hpp"
-#include "luch/plant.hpp"
+#include "luch/virtual.hpp"
 #include "esp_idf_version.h"
 #include "esp_log.h"
 #include "esp_heap_caps.h"
@@ -28,20 +29,6 @@ struct Reply {
     Record write;
     Entry entry;
     unsigned stack;
-};
-struct Virtual {
-    Plant motor;
-    Ms previous=0, next=0;
-    bool link=true;
-    std::uint8_t magnet=cfg::magnetGood;
-    bool poll(Sample& s, const Controller& c, Ms now) {
-        motor.advance(now-previous,c.running());
-        previous=now;
-        if (now<next) return false;
-        s={now,motor.raw(),magnet,link};
-        next=now+(link?c.settings().encoderPollMs:c.settings().encoderProbeMs);
-        return true;
-    }
 };
 void publish(const Settings& settings) {
     xQueueOverwrite(sensorSettings,&settings);
@@ -79,6 +66,7 @@ void control(void*) {
             if (ok && cmd.op==Op::Set) publish(c.settings());
         }
         if (wasRunning!=c.running()) drive(c.running());
+        publishTelemetry(c);
         if (request) {
             const auto& s=c.sensor();
             const auto* entry=c.journal().recent(cmd.op==Op::Event?cmd.value:0);
@@ -174,6 +162,7 @@ extern "C" void app_main() {
     times=mailbox<Reference>();
     sensorSettings=mailbox<Settings>();
     netSettings=mailbox<Settings>();
+    initLink();
     publish(startup.settings);
     ESP_LOGI("clock","profile=%s output_pin=%d startup=off",profile,runPin);
     run(control,"control",controlStack,controlPriority);

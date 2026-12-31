@@ -1,3 +1,4 @@
+#include "uplink.hpp"
 #include "platform.hpp"
 #include "esp_event.h"
 #include "esp_log.h"
@@ -12,8 +13,6 @@
 namespace bench {
 namespace {
 constexpr char tag[]="network";
-constexpr char enrollment[]="luchkeys";
-std::atomic_bool connected{false};
 void station(void*,esp_event_base_t base,int32_t id,void*) {
     if (base==IP_EVENT && id==IP_EVENT_STA_GOT_IP) connected.store(true);
     if ((base==WIFI_EVENT && id==WIFI_EVENT_STA_DISCONNECTED) ||
@@ -63,6 +62,9 @@ void networkTask(void*) {
         vTaskDelete(nullptr);
         return;
     }
+#if CONFIG_LUCH_AS5600
+    ESP_ERROR_CHECK(xTaskCreate(sender,"controller_https",senderStack,nullptr,networkPriority,nullptr)==pdPASS?ESP_OK:ESP_ERR_NO_MEM);
+#endif
     Settings settings;
     bool previous=false;
     Ms retry=0, diagnostic=0;

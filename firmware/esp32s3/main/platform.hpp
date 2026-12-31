@@ -32,7 +32,7 @@ static_assert(usable(sda) && usable(scl) && sda!=scl, "Choose explicit bench pin
 static_assert(runPin==-1 || (usable(runPin) && runPin!=sda && runPin!=scl), "Invalid bench output");
 #endif
 inline constexpr char partition[]="luchcfg";
-inline constexpr unsigned controlStack=5120, sensorStack=4096, networkStack=6144;
+inline constexpr unsigned controlStack=5120, sensorStack=4096, networkStack=6144, senderStack=9216;
 inline constexpr unsigned controlPriority=12, sensorPriority=9, networkPriority=4;
 inline constexpr unsigned consolePollMs=20, networkPollMs=250;
 extern QueueHandle_t samples, sensorSettings, netSettings, times;

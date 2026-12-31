@@ -1,9 +1,9 @@
 name: ESP32-S3 firmware
 on:
   push:
-    paths: ['firmware/esp32s3/**', 'src/encoder/**', '.github/workflows/esp32s3.yml']
+    paths: ['firmware/esp32s3/**', 'src/encoder/**', 'server/internal/deviceproto/**', '.github/workflows/esp32s3.yml']
   pull_request:
-    paths: ['firmware/esp32s3/**', 'src/encoder/**', '.github/workflows/esp32s3.yml']
+    paths: ['firmware/esp32s3/**', 'src/encoder/**', 'server/internal/deviceproto/**', '.github/workflows/esp32s3.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,3 +27,11 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/project" -w /project/firmware/esp32s3 \
             espressif/idf:v6.1.1 bash tests/build.sh "${{ matrix.profile }}"
+      - name: Validate S3 JSON against the real Go protocol
+        if: matrix.profile == 'as5600'
+        run: |
+          cd server
+          test_dir=$(mktemp -d "$PWD/wiretest-XXXXXX")
+          trap 'rm -rf "$test_dir"' EXIT
+          cp ../firmware/esp32s3/tests/wire/contract.go "$test_dir/"
+          go run "$test_dir/contract.go" <../firmware/esp32s3/build-ci-as5600/frames.jsonl

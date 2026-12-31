@@ -30,6 +30,7 @@ constexpr std::uint8_t magnetMask = 0x38, magnetGood = 0x20;
 constexpr Ms exchangeMs = 200, networkTimeoutMs = 3000;
 constexpr std::int64_t localUtcOffsetMs = 3 * 3600000;
 constexpr char ntpServer[] = "192.168.3.2";
+constexpr char controllerAddress[] = "192.168.3.86:8443";
 }
 
 // Single registry for defaults, allowed ranges, service console and storage.

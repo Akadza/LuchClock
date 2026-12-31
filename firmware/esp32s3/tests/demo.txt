@@ -1,0 +1,11 @@
+# Physical position 00:00:00, target 00:01:00
+time 60
+hour 0
+auto
+advance 21000
+# Wait for the next Auto start, jam the motor. Observe latched fault and manual reset.
+jam 1
+advance 106000
+jam 0
+reset
+status
