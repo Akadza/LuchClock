@@ -1,5 +1,6 @@
 #include "luch/controller.hpp"
 #include "luch/ace.hpp"
+#include "luch/correction.hpp"
 #include <algorithm>
 
 namespace luch {
@@ -52,8 +53,10 @@ bool Controller::setMode(Mode m) {
     event(m == Mode::Auto ? Event::Auto : Event::Manual);
     return true;
 }
-bool Controller::forward() {
+bool Controller::forward(Ms limitSec) {
     if (mode_ != Mode::Manual || !ready() || pause()) return false;
+    if (limitSec>active_.manualLimitSec) return false;
+    manualLimit_=(limitSec ? limitSec : active_.manualLimitSec)*1000;
     start();
     return true;
 }
@@ -147,8 +150,11 @@ void Controller::automatic() {
     const auto lag = std::int64_t(whole)*std::int64_t(cfg::hourMs) + std::int64_t(scaled%cfg::hourMs);
     if (lag > std::int64_t(cfg::maxCorrectionMs*cfg::turn)) { trip(Fault::Excess); return; }
     if (running_) {
-        if (lag <= std::int64_t(cfg::stopMargin*cfg::hourMs)) halt();
+        if (lag <= correction::stopThreshold(lead_)) halt();
     } else if (now_ >= nextAuto_ && lag >= std::int64_t(cfg::minStartErrorMs*cfg::turn)) {
+        // Do not extend an already large catch-up beyond the correction window.
+        lead_ = correction::lead(active_);
+        if (lag > correction::scaled(cfg::maxCorrectionMs-lead_)) lead_=0;
         start();
         nextAuto_ = now_ + active_.autoStepMin*cfg::minuteMs;
     }
@@ -178,7 +184,7 @@ void Controller::tick(Ms now, const Sample* sample, const Reference* sync) {
     if (running_) {
         const bool automaticMode = mode_ == Mode::Auto;
         const Ms stall = active_.noMotionWarnSec*1000;
-        const Ms limit = (automaticMode ? active_.autoLimitSec : active_.manualLimitSec)*1000;
+        const Ms limit = automaticMode ? Ms(active_.autoLimitSec)*1000 : manualLimit_;
         if (now_-progress_ >= (automaticMode ? std::min(stall,cfg::autoStallMs) : stall))
             trip(Fault::Stall);
         else if (runtime() >= limit) {

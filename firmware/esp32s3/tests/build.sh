@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 profile=${1:-virtual}
 case "$profile" in
+  signed) exec bash tests/signed.sh ;;
   virtual) expected=VIRTUAL ;;
   as5600) expected=AS5600 ;;
   ace) expected=ACE ;;
@@ -30,5 +31,8 @@ if [[ $profile == as5600 ]]; then
       components/clock_link/link.cpp components/clock_core/*.cpp tests/wire/client.cpp \
       "$build/json.o" -lm -o "$build/client"
   "$build/client" >"$build/frames.jsonl"
+  g++ -std=c++17 -O2 -Wall -Wextra -Werror -DLUCH_TEST_OTA_JSON -I"$(dirname "$json")" \
+      tests/ota.cpp "$build/json.o" -lm -o "$build/ota-test"
+  "$build/ota-test"
 fi
 python3 -B tests/enroll_test.py

@@ -13,6 +13,7 @@ constexpr Ms minuteMs = 60000;
 constexpr Ms hourMs = 60 * minuteMs;
 constexpr Ms cycleMs = 12 * hourMs;
 constexpr Ms nominalDriveMsPerMinute = 12000;
+constexpr Ms fastDriveMsPerMinute = 11000, slowDriveMsPerMinute = 13000;
 constexpr std::uint32_t rate = 120; // normalized units / second
 constexpr std::uint16_t capacity = 128, initialCredit = 48;
 constexpr std::uint16_t aceCapacity = 1024, aceInitial = 512, aceReverse = 512;
@@ -49,7 +50,9 @@ constexpr char controllerAddress[] = "192.168.3.86:8443";
     X(encoderPollMs, 25, 5, 100) \
     X(encoderProbeMs, 5000, 250, 10000) \
     X(encoderStableSamples, 2, 2, 5) \
-    X(ntpRequestSec, 3600, 60, 86400)
+    X(ntpRequestSec, 3600, 60, 86400) \
+    X(correctionPolicy, 0, 0, 1) \
+    X(groupEnabled, 0, 0, 1)
 
 struct Settings {
 #define DECLARE(key,def,lo,hi) std::uint32_t key = def;

@@ -15,6 +15,7 @@ public:
         const Ms revolution = Ms(drive_) * 720;
         phase_ = (phase_ + (elapsed % revolution) * cfg::minuteMs) % (cfg::cycleMs * drive_);
     }
+    Ms phase() const { return phase_; } // Exact numerator for repeat-state checks.
     Ms dialMs() const { return phase_ / drive_; }
     std::uint16_t raw(int noise = 0) const {
         const Ms period = cfg::hourMs * drive_;

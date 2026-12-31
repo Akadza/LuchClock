@@ -2,7 +2,7 @@
 #include "controller.hpp"
 namespace luch {
 enum class Op : std::uint8_t {
-    Status, Settings, Event, Off, Manual, Auto, Forward, Stop, Reset, Hour,
+    Status, Settings, Event, Off, Manual, Auto, Forward, Timed, Stop, Reset, Hour,
     Set, Save, Calibrate, Commit, SimTime, SimJam, SimMagnet, SimLink
 };
 struct Command {

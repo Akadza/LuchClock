@@ -7,7 +7,7 @@ struct Spec { const char* keyword; Op op; std::uint32_t max; };
 constexpr Spec commands[] = {
     {"status",Op::Status,0}, {"settings",Op::Settings,0}, {"event",Op::Event,cfg::journalSize-1},
     {"off",Op::Off,0}, {"manual",Op::Manual,0}, {"auto",Op::Auto,0},
-    {"forward",Op::Forward,0}, {"stop",Op::Stop,0}, {"reset",Op::Reset,0},
+    {"forward",Op::Forward,0}, {"run_for",Op::Timed,UINT32_MAX}, {"stop",Op::Stop,0}, {"reset",Op::Reset,0},
     {"hour",Op::Hour,11}, {"set",Op::Set,UINT32_MAX}, {"save",Op::Save,0},
     {"calibrate",Op::Calibrate,0}, {"time",Op::SimTime,43199}, {"jam",Op::SimJam,1},
     {"magnet",Op::SimMagnet,255}, {"link",Op::SimLink,1}
@@ -62,6 +62,7 @@ bool execute(Controller& c, Command cmd, Record& out) {
         case Op::Manual: return c.setMode(Mode::Manual);
         case Op::Auto: return c.setMode(Mode::Auto);
         case Op::Forward: return c.forward();
+        case Op::Timed: return cmd.value && c.forward(cmd.value);
         case Op::Stop: return c.stop();
         case Op::Reset: return c.resetFault();
         case Op::Hour: return c.hour(cmd.value);

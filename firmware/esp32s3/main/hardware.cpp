@@ -17,7 +17,7 @@ bool loadRecord(Record& boot) {
     std::size_t n=sizeof(words);
     err=nvs_get_blob(nvs,"record",words.data(),&n);
     nvs_close(nvs);
-    return err==ESP_ERR_NVS_NOT_FOUND || (err==ESP_OK && n==sizeof(words) && decode(words,boot)
+    return err==ESP_ERR_NVS_NOT_FOUND || (err==ESP_OK && decode(words,boot,n)
         && (!legacy || boot.offset%aceScale==0));
 }
 bool saveRecord(const Record& next) {

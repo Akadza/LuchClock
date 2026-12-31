@@ -26,7 +26,7 @@ struct Bench {
                   << " raw=" << c.sensor().last().raw << " actual_ms=" << model.motor.dialMs();
         if (c.sensor().known()) std::cout << " measured_ms=" << Ms(c.sensor().position())*cfg::hourMs/cfg::turn;
         if (c.fresh()) std::cout << " target_ms=" << c.local()%cfg::cycleMs;
-        std::cout << " wait_ms=" << c.wait() << " pause_ms=" << c.pause() << '\n';
+        std::cout << " lead_ms=" << c.runLead() << " remaining_ms=" << c.remaining() << " wait_ms=" << c.wait() << " pause_ms=" << c.pause() << '\n';
     }
     bool command(const std::string& line) {
         if (line.rfind("advance ",0)==0) {
@@ -67,7 +67,7 @@ struct Bench {
 int main() {
     Bench bench;
     std::string line;
-    std::cout << "LuchClock virtual bench. advance MS (multiples of 5), time SEC, hour H, manual, forward, stop, auto, off, jam 0/1, link 0/1, magnet 0..255, reset, status, quit\n";
+    std::cout << "LuchClock virtual bench. advance MS (multiples of 5), time SEC, hour H, manual, forward, run_for SEC, stop, auto, off, jam 0/1, link 0/1, magnet 0..255, reset, status, quit\n";
     for (unsigned i=0;i<20;++i) bench.step();
     while (std::getline(std::cin,line)) {
         if (!line.empty() && line.back()=='\r') line.pop_back();

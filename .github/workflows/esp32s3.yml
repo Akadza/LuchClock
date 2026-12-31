@@ -1,9 +1,9 @@
 name: ESP32-S3 firmware
 on:
   push:
-    paths: ['firmware/esp32s3/**', 'src/encoder/**', 'server/internal/deviceproto/**', '.github/workflows/esp32s3.yml']
+    paths: ['firmware/esp32s3/**', 'src/encoder/**', 'server/**', '.github/workflows/esp32s3.yml']
   pull_request:
-    paths: ['firmware/esp32s3/**', 'src/encoder/**', 'server/internal/deviceproto/**', '.github/workflows/esp32s3.yml']
+    paths: ['firmware/esp32s3/**', 'src/encoder/**', 'server/**', '.github/workflows/esp32s3.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,13 +14,21 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - run: bash firmware/esp32s3/tests/run.sh
+      - run: bash firmware/esp32s3/tests/years.sh
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: cd server && CGO_ENABLED=1 go test -count=1 ./...
+      - run: cd server && node tests/dashboard_state_test.cjs && node tests/ota_view_test.mjs
   idf:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        profile: [virtual, as5600, ace]
+        profile: [virtual, as5600, ace, signed]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Build and measure ESP32-S3 using ESP-IDF v6.1.1

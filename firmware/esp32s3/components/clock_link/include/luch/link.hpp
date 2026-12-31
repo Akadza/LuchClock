@@ -28,6 +28,7 @@ bool hex(const char* s, std::size_t len);
 class Session {
 public:
     bool established() const { return connected_; }
+    const char* sessionID() const { return established() ? id_ : ""; }
     void reconnect() { connected_=false; result_[0]=0; }
     bool hello(const char* boot, const char* version);
     bool exchange(const Snapshot& state, const Notice* next);

@@ -52,7 +52,7 @@ public:
     // One writer. All commands are processed just after tick on this same task.
     void tick(Ms now, const Sample* sample = nullptr, const Reference* sync = nullptr);
     bool setMode(Mode next);
-    bool forward();
+    bool forward(Ms limitSec = 0);
     bool stop();
     bool resetFault();
     bool hour(unsigned h);
@@ -75,6 +75,11 @@ public:
     Ms local() const { return reference_.localMs + (now_-reference_.at); }
     Ms now() const { return now_; }
     Ms runtime() const { return running_ ? now_ - started_ : 0; }
+    Ms runLead() const { return running_ && mode_==Mode::Auto ? lead_ : 0; }
+    Ms remaining() const {
+        const Ms limit = mode_==Mode::Auto ? Ms(active_.autoLimitSec)*1000 : manualLimit_;
+        return running_ && runtime()<limit ? limit-runtime() : 0;
+    }
     Ms wait() const { return waitUntil_ > now_ ? waitUntil_ - now_ : 0; }
     Ms pause() const { return pauseUntil_ > now_ ? pauseUntil_ - now_ : 0; }
     bool healthy() const { return sensor_.healthy(now_); }
@@ -96,6 +101,7 @@ private:
     Mode mode_ = Mode::Off;
     Fault fault_ = Fault::None;
     Ms now_ = 0, started_ = 0, progress_ = 0, waitUntil_ = 0, pauseUntil_ = 0, nextAuto_ = 0;
+    Ms lead_ = 0, manualLimit_ = 0;
     Reference reference_{};
     bool synced_ = false, running_ = false, saving_ = false, savingCalibration_ = false;
 };

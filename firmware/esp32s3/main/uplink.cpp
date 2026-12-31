@@ -1,6 +1,7 @@
 #include "uplink.hpp"
 #if CONFIG_LUCH_AS5600
 #include "luch/link.hpp"
+#include "ota_client.hpp"
 #include "esp_http_client.h"
 #include "esp_app_desc.h"
 #include "esp_random.h"
@@ -146,6 +147,7 @@ void sender(void*) {
             session.exchange(s,queued?&notice:nullptr);
         if (built && transport.post(access,session)) {
             if (session.confirmed()>before) xQueueReceive(outbox,&notice,0);
+            ota::session(access.device,access.auth,access.ca,boot,session.sessionID());
             retries=0;
             const auto dt=millis()-start;
             vTaskDelay(pdMS_TO_TICKS(hello || dt>=cfg::exchangeMs ? 1 : cfg::exchangeMs-dt));

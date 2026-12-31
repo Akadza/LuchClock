@@ -1,5 +1,6 @@
 #include "uplink.hpp"
 #include "platform.hpp"
+#include "ota_client.hpp"
 #include "luch/console.hpp"
 #include "luch/virtual.hpp"
 #include "esp_idf_version.h"
@@ -55,14 +56,18 @@ void control(void*) {
         }
         const bool wasRunning=c.running();
         c.tick(now,received?&sample:nullptr,synced?&reference:nullptr);
+        const bool updating=ota::control(c);
         Record write{};
         bool ok=false;
         if (request) {
-            if (simulate && cmd.op==Op::SimTime) ok=true;
+            const bool allowed=cmd.op==Op::Off || cmd.op==Op::Stop || cmd.op==Op::Status ||
+                cmd.op==Op::Settings || cmd.op==Op::Event || cmd.op==Op::Commit;
+            if (updating && !allowed) ok=false;
+            else if (simulate && cmd.op==Op::SimTime) ok=true;
             else if (simulate && cmd.op==Op::SimJam) { model.motor.jammed=cmd.value!=0; ok=true; }
             else if (simulate && cmd.op==Op::SimMagnet) { model.magnet=cmd.value; ok=true; }
             else if (simulate && cmd.op==Op::SimLink) { model.link=cmd.value!=0; ok=true; }
-            else if (output || (cmd.op!=Op::Auto && cmd.op!=Op::Forward)) ok=execute(c,cmd,write);
+            else if (output || (cmd.op!=Op::Auto && cmd.op!=Op::Forward && cmd.op!=Op::Timed)) ok=execute(c,cmd,write);
             if (ok && cmd.op==Op::Set) publish(c.settings());
         }
         if (wasRunning!=c.running()) drive(c.running());
@@ -121,7 +126,7 @@ void service(const char* line) {
     }
 }
 void console() {
-    std::puts("status settings event N | off manual forward stop auto reset hour 0..11 | set KEY VALUE save calibrate");
+    std::puts("status settings event N | off manual forward run_for SEC stop auto reset hour 0..11 | set KEY VALUE save calibrate");
     if (simulate) std::puts("virtual only: time 0..43199 (local seconds) | jam 0/1 | magnet 0..255 | link 0/1");
     char line[lineBytes]{};
     unsigned n=0;
@@ -154,6 +159,7 @@ extern "C" void app_main() {
     setupOutput();
     if (!loadRecord(startup)) {
         ESP_LOGE("clock","Invalid NVS or unknown settings version. Output disabled, storage preserved.");
+        ota::bootFailure();
         return;
     }
     commands=mailbox<Command>();
@@ -163,6 +169,7 @@ extern "C" void app_main() {
     sensorSettings=mailbox<Settings>();
     netSettings=mailbox<Settings>();
     initLink();
+    ota::init();
     publish(startup.settings);
     ESP_LOGI("clock","profile=%s output_pin=%d startup=off",profile,runPin);
     run(control,"control",controlStack,controlPriority);
