@@ -20,6 +20,7 @@ import (
  "github.com/Akadza/LuchClock/server/internal/deviceauth"
 	"github.com/Akadza/LuchClock/server/internal/httpapi"
 	"github.com/Akadza/LuchClock/server/internal/journal"
+ "github.com/Akadza/LuchClock/server/internal/ota"
 )
 
 func newServer(addr string) *http.Server {
@@ -46,6 +47,7 @@ func main() {
 	deviceAddr:=flag.String("device-listen",os.Getenv("LUCHCLOCK_DEVICE_LISTEN"),"optional private HTTPS device listener")
  deviceCIDR:=flag.String("device-cidr",os.Getenv("LUCHCLOCK_DEVICE_CIDR"),"allowed device IPv4 client CIDRs")
  deviceDir:=flag.String("device-dir",os.Getenv("LUCHCLOCK_DEVICE_DIR"),"private device runtime directory")
+ otaDir:=flag.String("ota-dir",os.Getenv("LUCHCLOCK_OTA_DIR"),"optional private OTA store (requires HTTPS device listener)")
  flag.Parse()
 	if *limit < 1 || *limit > journal.MaxLimit || flag.NArg() != 0 || *path == ":memory:" {
 		log.Fatal("expected a file database and an initial event limit of 1–1000")
@@ -77,6 +79,10 @@ func main() {
 	}
 	ingress,err:=loadDeviceIngress(*deviceAddr,*deviceCIDR,*deviceDir)
  if err!=nil{log.Fatal(err)}
+ if *otaDir!=""{
+  if ingress==nil{log.Fatal("OTA requires the authenticated HTTPS device listener")}
+  updates,e:=ota.Open(*otaDir);if e!=nil{log.Fatal(e)};defer updates.Close();ingress.updates=updates
+ }
  ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	if err := runWithIngress(ctx, "127.0.0.1:8080", *path, *limit, lan, manager,ingress); err != nil {
@@ -109,6 +115,7 @@ type deviceIngress struct {
  access httpapi.LANAccess
  credentials *deviceauth.Credentials
  tlsConfig *tls.Config
+ updates *ota.Store
 }
 
 func loadDeviceIngress(address,cidr,dir string)(*deviceIngress,error){
@@ -158,15 +165,17 @@ func runWithIngress(ctx context.Context, addr, path string, limit int, lan *http
 	if lan != nil {
 		localHandler = httpapi.ReadOnlyLocalHandler(registry)
 	}
-	if ingress!=nil {localHandler=httpapi.DeviceReadOnlyLocalHandler(registry)}
+	if ingress!=nil {localHandler=httpapi.DeviceReadOnlyLocalHandler(registry,ingress.updates)}
  srv := serverFor(addr, localHandler)
 	servers := []*http.Server{srv}
+ var updates *ota.Store
+ if ingress!=nil{updates=ingress.updates}
 	if lan != nil {
-		servers = append(servers, serverFor(lan.Address(), lan.AdminHandler(registry, manager)))
+		servers = append(servers, serverFor(lan.Address(), lan.AdminHandler(registry, manager,updates)))
 	}
 	var deviceServer *http.Server
  if ingress!=nil {
-  deviceServer=serverFor(ingress.access.Address(),ingress.access.ControllerHandler(registry,ingress.credentials))
+  deviceServer=serverFor(ingress.access.Address(),ingress.access.ControllerHandler(registry,ingress.credentials,ingress.updates))
   deviceServer.TLSConfig=ingress.tlsConfig
   // ESP-IDF uses HTTP/1.1; do not negotiate HTTP/2 on this dedicated endpoint.
   deviceServer.TLSNextProto=map[string]func(*http.Server,*tls.Conn,http.Handler){}

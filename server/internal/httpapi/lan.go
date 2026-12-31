@@ -8,6 +8,7 @@ import (
 
 	"github.com/Akadza/LuchClock/server/internal/adminauth"
 	"github.com/Akadza/LuchClock/server/internal/devices"
+ "github.com/Akadza/LuchClock/server/internal/ota"
 )
 
 // LANAccess binds the authenticated dashboard to a private IPv4 address
@@ -64,8 +65,8 @@ func (a LANAccess) allowedHost(host string) bool {
 
 // AdminHandler exposes reads and authenticated writes on the same HTTP origin.
 // The simulator is never routed here; forwarded addresses and hosts are ignored.
-func (a LANAccess) AdminHandler(registry *devices.Registry, manager *adminauth.Manager) http.Handler {
-	h := handlerForRegistry(registry, false, sameOriginDashboard, "admin")
+func (a LANAccess) AdminHandler(registry *devices.Registry, manager *adminauth.Manager, updates ...*ota.Store) http.Handler {
+	h := handlerForRegistry(registry, false, sameOriginDashboard, "admin", updates...)
 	return a.restrict(adminDashboard(h, manager))
 }
 

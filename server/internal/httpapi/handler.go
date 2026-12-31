@@ -8,6 +8,7 @@ import (
 	"net/http"
 
 	"github.com/Akadza/LuchClock/server/internal/devices"
+ "github.com/Akadza/LuchClock/server/internal/ota"
 )
 
 const maxSampleBytes = 1024
@@ -27,8 +28,8 @@ func HandlerForRegistry(registry *devices.Registry) http.Handler {
 
 // Keep the simulator and health checks local while making administrative
 // writes impossible through the loopback dashboard when LAN administration is enabled.
-func DeviceReadOnlyLocalHandler(registry *devices.Registry) http.Handler {
- return handlerForRegistry(registry,false,func(*http.Request)bool{return false},"readonly")
+func DeviceReadOnlyLocalHandler(registry *devices.Registry, updates ...*ota.Store) http.Handler {
+ return handlerForRegistry(registry,false,func(*http.Request)bool{return false},"readonly",updates...)
 }
 func ReadOnlyLocalHandler(registry *devices.Registry) http.Handler {
 	h := handlerForRegistry(registry, false, func(*http.Request) bool { return false }, "readonly")
@@ -41,9 +42,12 @@ func ReadOnlyLocalHandler(registry *devices.Registry) http.Handler {
 	})
 }
 
-func handlerForRegistry(registry *devices.Registry, simulator bool, allowedDashboard func(*http.Request) bool, mode string) http.Handler {
+func handlerForRegistry(registry *devices.Registry, simulator bool, allowedDashboard func(*http.Request) bool, mode string, updates ...*ota.Store) http.Handler {
 	mux := http.NewServeMux()
 	registerDashboardWithBrandMode(mux, "brand", mode)
+ var updateStore *ota.Store
+ if len(updates)>0{updateStore=updates[0]}
+ registerOTAStatus(mux,updateStore)
 	registerSettings(mux, registry.HasDevice, nil)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)

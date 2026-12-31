@@ -136,3 +136,12 @@ func (r *Registry) exchange(id string, x deviceproto.Exchange, source string) (d
  reply.Commands=s.nextCommand()
 	return reply, nil
 }
+
+// ControllerSession authenticates the current boot context after transport
+// authorization. OTA has its own durable job sequence independent of telemetry.
+func (r *Registry) ControllerSession(id, sessionID, bootID, firmware string) bool {
+ i:=r.deviceIndex(id)
+ if i<0{return false}
+ s:=&r.sessions[i];s.mu.Lock();defer s.mu.Unlock()
+ return s.source=="controller"&&s.id!=""&&s.id==sessionID&&s.bootID==bootID&&s.firmware==firmware
+}

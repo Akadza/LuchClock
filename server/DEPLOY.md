@@ -117,3 +117,12 @@ sudo ip route flush cache
 
 См. [ZABBIX.md](ZABBIX.md): HTTP-мониторинг существующего API без агента
 на towerclock для действующего Zabbix 5.4.
+
+## Серверная OTA (опционально)
+См. [OTA.md](OTA.md). Соберите дополнительный локальный инструмент:
+`CGO_ENABLED=1 go build -o build/luchclock-ota ./cmd/luchclock-ota`.
+Для включения при работающем HTTPS device ingress задайте
+`LUCHCLOCK_OTA_DIR=/home/remchi/.local/share/luchclock/ota` в
+`/etc/luchclock/lan.conf` и перезапустите сервис. Каталог должен быть 0700.
+Без публичного ключа и прошивки нечего активировать. UDP/NTP, Zabbix
+и текущие LAN/HTTPS настройки остаются прежними.

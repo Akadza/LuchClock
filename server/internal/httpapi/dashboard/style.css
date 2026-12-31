@@ -303,3 +303,9 @@ body:not([data-device]) .journal-panel { margin-top:12px }
 .diagnostic-fault-list li { padding:8px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; color:var(--yellow) }
 .diagnostic-fault-list li:is([data-level=error],[data-level=critical]) { color:var(--red) }
 @media (max-width:699px) { .diagnostic-more { min-height:44px } }
+
+/* Dedicated read-only OTA page; the HD dashboard grid is unchanged. */
+.ota-page .detail-panel { margin-bottom:12px; }
+.ota-row { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 16px; padding:8px 0; border-top:1px solid var(--line); font-size:var(--text-row); overflow-wrap:anywhere; }
+.ota-row span:last-child { color:var(--muted); }
+.topbar a.action-button { color:var(--text); text-decoration:none; white-space:nowrap; }

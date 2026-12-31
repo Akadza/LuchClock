@@ -1,0 +1,28 @@
+name: LuchClock server checks
+on:
+  push:
+    branches: [feature/esp32-server]
+    paths:
+      - 'server/**'
+      - '.github/workflows/luchclock-server-ota.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
+    env:
+      CGO_ENABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - run: go mod download && go mod verify
+      - run: go test -count=1 ./...
+      - run: go build ./cmd/...
+      - run: node --test tests/*.cjs

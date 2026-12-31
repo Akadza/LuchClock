@@ -8,11 +8,12 @@ import (
  "github.com/Akadza/LuchClock/server/internal/deviceauth"
  "github.com/Akadza/LuchClock/server/internal/deviceproto"
  "github.com/Akadza/LuchClock/server/internal/devices"
+ "github.com/Akadza/LuchClock/server/internal/ota"
 )
 
-// ControllerHandler exposes exclusively the two v1 routes on the dedicated
+// ControllerHandler exposes exclusively authenticated controller routes on the dedicated
 // TLS listener. The IP allowlist is a network boundary, not authentication.
-func (a LANAccess) ControllerHandler(registry *devices.Registry, credentials *deviceauth.Credentials) http.Handler {
+func (a LANAccess) ControllerHandler(registry *devices.Registry, credentials *deviceauth.Credentials, updates ...*ota.Store) http.Handler {
  mux:=http.NewServeMux()
  authorized:=func(w http.ResponseWriter,req *http.Request) bool {
   peer,err:=netip.ParseAddrPort(req.RemoteAddr)
@@ -41,5 +42,6 @@ func (a LANAccess) ControllerHandler(registry *devices.Registry, credentials *de
   reply,err:=registry.ExchangeController(req.PathValue("id"),x)
   protocolReply(w,reply,err)
  })
+ if len(updates)>0 && updates[0]!=nil { registerOTAController(mux,registry,updates[0],authorized) }
  return mux
 }
